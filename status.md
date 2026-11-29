@@ -378,3 +378,7 @@ and original test logs take precedence over status prose.
 - A second manually authorized run used the same exact incident `libtorch_hip.so` SHA/Build ID and case-4 parameters **without ROCprof**. It returned `0`, produced correct values/indices, and measured 5.3415 ms median. Receipt: [`gfx803_case4_baseline_observation_20261129.json`](docs/receipts/gfx803_case4_baseline_observation_20261129.json).
 - The KFD probe recorded 15 successful returns (six fence waits, six unmaps, three quiesces; all `0`). This falsifies the narrow theory that the normal device-memory queue alone deterministically causes the fault. It does **not** make the historical hang disappear: device state, timing, allocation history, dispatch selection and the unrecorded original environment remain candidate conditions.
 - No ROCprof trace was collected in this baseline by design, and both the journal follower and child stdout files were empty. Thus it adds repeatability evidence, not historical kernel attribution. No further display-GPU repetition is authorized by this observation.
+
+## 29 Nov — case 4 frozen; exact incident ELF offline attribution
+
+Paired successful receipts reconciled with original core in [T1 A2.2](docs/GFX803_T1_DISPATCH_MEMORY_PROVENANCE.md). Earlier dd0b4030 static inventories are not the c1ad552a incident binary. Next: existing artifact comparison and exact incident ROCprim source/registration linkage, offline only. No further case-4 runs authorized. Historical dispatch, state-dependent trigger and durable recovery remain open.

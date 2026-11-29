@@ -82,3 +82,46 @@ The newly committed script tests are **not** reported kernel-built, CI-verified 
 The core's ROCr asynchronous hardware exception handler invoked `abort`. This verifies host runtime identity and exception path, **not the stalled GPU kernel/HSACO**, original grid/queue/PASID or first KFD internal errno. The diagrams above are **superseded on the loaded-ELF uncertainty only**. Exact host-loaded-lib proven; runtime GPU device dispatch and first stalled command remain **OPEN**.
 
 For deliberate operator-controlled evidence acquisition see [morning one-shot runbook](GFX803_CASE4_ONE_SHOT_TRIGGER_CAPTURE_RUNBOOK_20261114.md). The repro launcher checks the **core's actual incident SHA/Build ID**, unlike the earlier static `dd0b...` candidate. A profiler could capture a new run's dispatch if output survives; that is future-run evidence, not retroactive proof of the November packet.
+
+
+## A2.2 — 29 November paired successful observations: offline-only next cut
+
+Authoritative inputs: incident core provenance (d821899), instrumented
+receipt (5efe4e3), baseline receipt (bfa1142). Both successful summaries
+match incident SHA c1ad552aac76766b14ad78b993b5e3ee7a3b72c7fc48b7d72345516cf6fba7ff
+and Build ID 3d27b29d191725660bbc4b8a83cb2f4753a09921, case 4 f32
+[32,151936], k=50, warmup 10, iterations 50. Raw host artifacts not
+independently opened. Instrumented trace: 1283 records, 549 onesweep,
+61 fill index/segment, 61 postprocess; no readable mbtopk/sbtopk/warp/gather
+matches. Baseline has no dispatch trace. Both returned correct values and
+indices, 25 and 15 captured KFD returns respectively, all zero.
+Normal queue alone is not sufficient for deterministic failure; actual
+baseline queue placement is not independently traced, and KFD bpftrace
+and journal follower remain instrumentation. No probability estimate or
+stability/recovery acceptance follows.
+
+### Offline attribution workboard (case 4 frozen; no more runs)
+
+| Gate | Evidence required | State |
+|---|---|---|
+| T1 identity | core vs both successful summaries | matched |
+| T1 observed instrumented route | ROCprim sort-backed trace | scoped accepted |
+| T1 actual historical dispatch | incident packet/HSACO or existing trace | open |
+| T1 exact incident ELF static map | c1ad552a SHA/Build ID, host sort stubs and registration, code objects | open |
+| T1 environment delta | retained preflight, loader maps, kernel/module identity, allocator and queue state, source ownership | open |
+| T2 state dependence | existing allocation/copy/SVM/userptr/fence evidence | open |
+| KFD first original internal return | historical evidence | open |
+| R4/R5 recovery | actual correction and independently recoverable host validation | open/blocked |
+
+The 219-member and 6660-symbol/4525-relocation inventories belong to
+dd0b4030, NOT the incident ELF. Reuse parsing tools but not their candidate
+identity gates or conclusions. First acquire existing exact-incident
+source/build manifest and retained trace kernel names; statically map
+ROCprim onesweep, index/segment and postprocess symbols to original
+registration and fatbin only if identity verified. Preserve missing names
+and unavailable build logs as unknown. Do not infer historical dispatch
+from either successful run. Compare existing preflight and core records
+for environment/device state, preserving fields missing on either side.
+No new GPU work, no tracing activation, no reset, no patch deployment.
+The user explicitly instructed no further case-4 runs and to stop the
+existing bpftrace terminal if active; remote chat cannot stop host process.
