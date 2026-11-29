@@ -1,0 +1,97 @@
+{
+  "schema": 1,
+  "receipt_kind": "instrumented-one-shot-observation",
+  "recorded_on": "2026-11-29",
+  "case": {
+    "name": "TopK PR8 case 4",
+    "dtype": "float32",
+    "shape": [32, 151936],
+    "k": 50,
+    "warmup": 10,
+    "iterations": 50
+  },
+  "outcome": {
+    "result": "returned",
+    "returncode": 0,
+    "elapsed_monotonic_seconds": 13.956,
+    "values_ok": true,
+    "indices_ok": true,
+    "median_ms": 5.4599,
+    "min_ms": 5.1972
+  },
+  "runtime": {
+    "kernel_release": "7.3.0-2-cachyos-bore",
+    "torch_version": "2.14.0+gitd70fd61",
+    "hip_version": "7.16.26385",
+    "gpu_arch": "gfx803",
+    "libtorch_hip_sha256": "c1ad552aac76766b14ad78b993b5e3ee7a3b72c7fc48b7d72345516cf6fba7ff",
+    "libtorch_hip_build_id": "3d27b29d191725660bbc4b8a83cb2f4753a09921",
+    "original_binary_match": true,
+    "sgemm_shim_preloaded": true
+  },
+  "instrumentation": {
+    "mode": "rocprofv3 hip/hsa/kernel/memory traces plus KFD bpftrace returns",
+    "intercept_queue_notice": "rocprofv3 replaced requested device-memory ring with a system-memory InterceptQueue; priority and CU mask were not preserved",
+    "kernel_trace_records": 1283,
+    "kernel_name_substring_counts": {
+      "rocprim_radix_sort_onesweep": 549,
+      "fill_index_and_segment_kernel": 61,
+      "sort_postprocess_kernel": 61,
+      "mbtopk": 0,
+      "sbtopk": 0,
+      "warpMergeSortTopK": 0,
+      "gatherTopK": 0
+    },
+    "observed_sort_route": "sort-backed ROCprim radix-sort route",
+    "representative_dispatch_resources": [
+      {
+        "kernel_family": "radix_sort_onesweep_global_offsets<float>",
+        "grid_x": 607744,
+        "workgroup_x": 512,
+        "lds_bytes": 16384,
+        "vgpr_count": 32,
+        "sgpr_count": 80
+      },
+      {
+        "kernel_family": "radix_sort_onesweep_iteration<float>",
+        "grid_x": 607744,
+        "workgroup_x": 512,
+        "lds_bytes": 10752,
+        "vgpr_count": 52,
+        "sgpr_count": 64
+      }
+    ]
+  },
+  "kfd_return_probe": {
+    "captured_return_events": 25,
+    "event_counts": {
+      "fence_wait_return": 10,
+      "unmap_return": 10,
+      "quiesce_return": 5
+    },
+    "return_codes_observed": [0],
+    "maximum_elapsed_ns": 35959,
+    "first_child_fence_wait_return": {
+      "return_code": 0,
+      "elapsed_ns": 16173
+    }
+  },
+  "artifact_hashes": {
+    "preflight_json": "ef0596504de2722768953283f928ad2be468abb9e7618f63de54dcba3f978eb8",
+    "child_events_jsonl": "d682ffec2f3c9f7f76e456eafc7e8f0ae421014fbc0fe51713b1f0daefbe6395",
+    "child_output_log": "a1cf917fa06138cf3a23a22d14b19114b9e8d2fd72afc7a47cec2537ad3a75db",
+    "supervisor_result_json": "fe059acc15ba183a230abdddcb77b23c074edd0b128b57a24fb368ecba3a2f02",
+    "postmortem_gate_report_json": "55275afccb5934a0e5d79c439bc49efc942b175d154f765f1b02b4a876ec6597",
+    "kernel_trace_csv": "8d22ed3876ca76491a2a8677fb4d6d7b8d0f1a777d83950d3ed7d9ada2185a75",
+    "kfd_return_log": "e70dcb5d17207539b768d4f46a1da6c55d65f4b57c4f84096c3c0828b017cb6e"
+  },
+  "evidence_boundary": [
+    "This was one ROCprof-instrumented execution, not the uninstrumented November 14 failure.",
+    "ROCprof changed queue allocation and may have changed timing or dispatch behavior.",
+    "The successful trace establishes the instrumented sort-backed route, not the historical first stalled GPU instruction or historical selected HSACO.",
+    "All captured KFD return probes succeeded; this does not establish the historical failure return or durable post-reset recovery.",
+    "kernel-follow.log was empty; no journal reset evidence was captured in this run.",
+    "No SVM-range/PASID invalidation trace was collected."
+  ],
+  "raw_artifacts_location": "/mnt/truenas/comet-net/experiments/gfx803_case4_one_shot_20261129-103823"
+}
