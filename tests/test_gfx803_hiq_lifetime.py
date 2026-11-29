@@ -52,5 +52,15 @@ class HIQ(unittest.TestCase):
         self.assertFalse(self.m.free(self.a))
     def test_rollback_not_retirement(self):
         self.m.prepare([self.a]); self.m.submit(-5,None)
-        self.assertTrue(self.m.rollback(unpublished_verified=True))
+        self.assertFalse(self.m.rollback(unpublished_verified=True))
         self.assertFalse(self.m.free(self.a))
+        self.assertTrue(self.m.complete_unknown([self.a],retirement_verified=True))
+        self.assertTrue(self.m.free(self.a))
+    def test_unknown_publication_never_rolls_back(self):
+        self.m.prepare([self.a]); self.m.submit(-5,None)
+        self.assertFalse(self.m.rollback(unpublished_verified=True))
+        self.assertFalse(self.m.retire([self.a],dma_stopped=True))
+    def test_known_unpublished_rollback(self):
+        self.m.prepare([self.a]); self.m.submit(-5,False)
+        self.assertTrue(self.m.rollback(unpublished_verified=True))
+        self.assertTrue(self.m.free(self.a))

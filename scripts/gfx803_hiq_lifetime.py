@@ -17,6 +17,7 @@ class Lifetime:
     pending:set=field(default_factory=set)
     failed:bool=False
     dirty:set=field(default_factory=set)
+    unpublished:set=field(default_factory=set)
     active_hqd:set=field(default_factory=set)
     def reserve(self,a):
         if a in self.owned or a in self.retired: raise ValueError("allocation reused")
@@ -39,6 +40,7 @@ class Lifetime:
     def rollback(self,*,unpublished_verified):
         if unpublished_verified is not True:
             return False
+        if not self.dirty<=self.unpublished: return False
         self.dirty.clear()
         return True
     def prepare(self,refs):
@@ -50,10 +52,18 @@ class Lifetime:
         if not self.pending: raise ValueError("no prepared packet")
         if type(rc) is not int or (published is not True and published is not False and published is not None): raise ValueError("invalid outcome")
         if published is not False: self.exposed.update(self.pending)
+        else: self.unpublished.update(self.pending)
         if rc or published is not True: self.failed=True
         if rc or published is not True:
             self.dirty.update(self.pending)
         self.pending.clear()
+    def complete_unknown(self,refs,*,retirement_verified):
+        refs=set(refs)
+        if retirement_verified is not True or not refs or not refs<=self.dirty or refs&self.active_hqd:
+            return False
+        self.dirty.difference_update(refs)
+        self.retired.update(refs)
+        return True
     def retire(self,refs,*,dma_stopped):
         refs=set(refs)
         if dma_stopped is not True or not refs<=self.owned or refs&(self.pending|self.dirty|self.active_hqd):
