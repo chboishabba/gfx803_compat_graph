@@ -15,6 +15,10 @@ class Offline(unittest.TestCase):
         self.assertEqual(m.diff({"x":None},{"x":None},["x"])["x"]["status"],"unknown")
     def test_delta_known(self):
         self.assertEqual(m.diff({"x":1},{"x":2},["x"])["x"]["status"],"different")
+
+    def test_comparison_includes_capture_mode_and_profiler_identity(self):
+        self.assertIn("mode", m.FIELDS)
+        self.assertIn("rocprofiler", m.FIELDS)
     def test_empty_metadata_refused(self):
         with patch.object(m,"notes",return_value=[]):
             with self.assertRaises(ValueError): m.summarize(b"")

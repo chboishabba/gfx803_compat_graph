@@ -379,6 +379,12 @@ and original test logs take precedence over status prose.
 - The KFD probe recorded 15 successful returns (six fence waits, six unmaps, three quiesces; all `0`). This falsifies the narrow theory that the normal device-memory queue alone deterministically causes the fault. It does **not** make the historical hang disappear: device state, timing, allocation history, dispatch selection and the unrecorded original environment remain candidate conditions.
 - No ROCprof trace was collected in this baseline by design, and both the journal follower and child stdout files were empty. Thus it adds repeatability evidence, not historical kernel attribution. No further display-GPU repetition is authorized by this observation.
 
+## 29 Nov — incident ELF audit executed without GPU work
+
+- The incident-bound offline audit completed its 6/6 CPU-only tests and verified the exact `c1ad552a…` / `3d27b29d…` ELF identity. Its compact receipt is [`gfx803_incident_elf_offline_host_20261129.json`](docs/receipts/gfx803_incident_elf_offline_host_20261129.json); the large member-level reports remain on TrueNAS.
+- All 219 CCOB members were indexed: 211 decoded AMDGPU metadata, eight remain metadata-unknown, and ten decoded members contain the sort-family name matches. This is code inclusion only. Registration-call linkage, historical selected HSACO and historical first stalled instruction remain **OPEN**.
+- The successful baseline and ROCprof observations have matching pinned binary/runtime inputs but explicitly different capture modes. The baseline success therefore rules out neither a stateful fault nor an algorithm/dispatch-sensitive fault.
+
 ## 29 Nov — case 4 frozen; exact incident ELF offline attribution
 
 Paired successful receipts reconciled with original core in [T1 A2.2](docs/GFX803_T1_DISPATCH_MEMORY_PROVENANCE.md). Earlier dd0b4030 static inventories are not the c1ad552a incident binary. Next: existing artifact comparison and exact incident ROCprim source/registration linkage, offline only. No further case-4 runs authorized. Historical dispatch, state-dependent trigger and durable recovery remain open.

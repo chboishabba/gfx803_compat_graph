@@ -80,6 +80,7 @@
     "preflight_json": "ef0596504de2722768953283f928ad2be468abb9e7618f63de54dcba3f978eb8",
     "child_events_jsonl": "d682ffec2f3c9f7f76e456eafc7e8f0ae421014fbc0fe51713b1f0daefbe6395",
     "child_output_log": "a1cf917fa06138cf3a23a22d14b19114b9e8d2fd72afc7a47cec2537ad3a75db",
+    "host_heartbeat_jsonl": "6639d6450e6cd97995e894ad1084d239db93fd11060108ddaae036a42d0c03b3",
     "supervisor_result_json": "fe059acc15ba183a230abdddcb77b23c074edd0b128b57a24fb368ecba3a2f02",
     "postmortem_gate_report_json": "55275afccb5934a0e5d79c439bc49efc942b175d154f765f1b02b4a876ec6597",
     "kernel_trace_csv": "8d22ed3876ca76491a2a8677fb4d6d7b8d0f1a777d83950d3ed7d9ada2185a75",

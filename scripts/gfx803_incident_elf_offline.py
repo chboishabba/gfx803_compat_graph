@@ -17,7 +17,11 @@ from gfx803_mbtopk_elf_attribution import sha256, parse_sections
 SHA="c1ad552aac76766b14ad78b993b5e3ee7a3b72c7fc48b7d72345516cf6fba7ff"
 BUILD="3d27b29d191725660bbc4b8a83cb2f4753a09921"
 PAT=re.compile(r"radix_sort_onesweep|fill_index_and_segment|sort_postprocess|TensorTopK|mbtopk|sbtopk|warptopk|gatherTopK|__hipRegister(?:Function|FatBinary|Var)",re.I)
-FIELDS=("kernel_release","python_sha256","benchmark_sha256","child_sha256","environment_redacted","original_overlay")
+# Include both the mode and profiler identity.  They are the material known
+# difference between the baseline and ROCprof observations; omitting them
+# would make a successful-run comparison misleadingly look identical.
+FIELDS=("kernel_release","python_sha256","benchmark_sha256","child_sha256",
+        "environment_redacted","original_overlay","mode","rocprofiler")
 MAX=1024**3
 
 def identity(path):

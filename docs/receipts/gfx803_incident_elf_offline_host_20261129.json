@@ -1,0 +1,49 @@
+{
+  "schema": 1,
+  "receipt_kind": "cpu-only-incident-elf-audit",
+  "recorded_on": "2026-11-29",
+  "unit_tests": {
+    "suite": "test_gfx803_incident_elf_offline.py",
+    "passed": 6,
+    "failed": 0
+  },
+  "incident_elf": {
+    "sha256": "c1ad552aac76766b14ad78b993b5e3ee7a3b72c7fc48b7d72345516cf6fba7ff",
+    "gnu_build_id": "3d27b29d191725660bbc4b8a83cb2f4753a09921",
+    "identity_verified": true
+  },
+  "retained_run_comparison": {
+    "baseline_and_rocprof_core_artifacts_verified": true,
+    "benchmark_python_child_kernel_and_overlay_identity": "equal",
+    "mode": {
+      "baseline": "baseline",
+      "instrumented": "rocprof"
+    },
+    "historical_environment_delta": "unknown: no historical comparable preflight"
+  },
+  "fatbin_inventory": {
+    "ccob_members": 219,
+    "decoded_amdgpu_metadata_members": 211,
+    "metadata_unknown_members": 8,
+    "members_with_sort_family_name_matches": 10,
+    "sort_family_name_matches_per_matching_member": 108,
+    "complete": false
+  },
+  "host_inventory": {
+    "filtered_symbol_matches": 17467,
+    "filtered_relocation_matches": 5699,
+    "registration_argument_to_code_object_mapping_proven": false
+  },
+  "artifact_hashes": {
+    "comparison_json": "f80d0ad4a4cd5428f342c1d16d1842ceb5d4195b8ce3e209098e94e2850dbb3d",
+    "host_json": "79c1bab898e46a5735fd3b9e280321fb819324d088e687c02a1db83a45ac477b",
+    "device_json": "ca24bee3d7de1247f4fa4f59738a3964a73fa77b15bc4a9f5ddf5c477eadf3d8"
+  },
+  "evidence_boundary": [
+    "This audit does not identify the historical first stalled GPU instruction or prove the historical selected code object.",
+    "Device-code inclusion and sort-family names do not prove runtime registration-argument linkage or dispatch selection.",
+    "The eight metadata-unknown CCOB members remain unknown rather than absent.",
+    "No HIP initialization, GPU execution, active tracing, reset or recovery test occurred."
+  ],
+  "raw_artifacts_location": "/mnt/truenas/comet-net/experiments/gfx803_incident_elf_offline_20261129_r3"
+}
