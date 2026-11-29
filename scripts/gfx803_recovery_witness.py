@@ -90,18 +90,18 @@ class Recovery:
                 self.quarantined.clear(); ok=True
         elif kind=="start":
             n=event.get("node")
-            if n in self.nodes and n not in self.started and valid(self.state,"hardware"):
+            if n in self.nodes and n not in self.started and not self.quarantined and valid(self.state,"hardware"):
                 if not success(): self.reject(); self.quarantined.add(n); ok=True
                 else:
                     self.started.add(n)
                     self.deferred=self.writer
                     ok=True
         elif kind=="writer_release":
-            if self.writer and self.started==set(self.nodes):
+            if self.writer and self.started==set(self.nodes) and success():
                 self.writer=False; ok=True
         elif kind=="map_queue":
             n=event.get("node")
-            if not self.writer and n in self.started and n not in self.mapped and not self.quarantined:
+            if not self.writer and n in self.started and n not in self.mapped and not self.quarantined and not self.pending:
                 if not success(): self.reject(); ok=True
                 else:
                     self.mapped.add(n); ok=True
@@ -111,6 +111,12 @@ class Recovery:
             rid=event.get("range")
             if isinstance(rid,str) and rid and rid not in self.pending:
                 self.state=invalidate(self.state)
+                # Backing may itself change during MMU invalidation.
+                from dataclasses import replace
+                ws=list(self.state.witnesses)
+                from gfx803_recovery_generation import GATES
+                ws[GATES.index("backing")]=-1
+                self.state=replace(self.state,witnesses=tuple(ws))
                 self.epoch+=1
                 self.pending.add(rid); self.quiesced=False
                 self.mapped.clear()
