@@ -78,6 +78,27 @@ sudo bpftrace -q scripts/gfx803_case4_kfd_returns.bt \
   | python3 -u scripts/gfx803_durable_stream.py --out "$KFD_LOG"
 ```
 
+## T1a — baseline one-shot, without ROCprof interception
+
+Use this only after the KFD return probe above is writing a fresh log. It runs
+the same exact pinned child with `--mode baseline`: no ROCprof interceptor and
+therefore no profiler-induced system-memory queue substitution. It still keeps
+the durable journal/child records and requires the manual typed acknowledgement.
+It is a known display-GPU wedge risk and must not be repeated automatically.
+
+```bash
+OUT="/mnt/truenas/comet-net/experiments/gfx803_case4_baseline_$(date +%Y%m%d-%H%M%S)"
+
+bash scripts/run_gfx803_case4_baseline_one_shot.sh \
+  --python "$PY" --out "$OUT" --kfd-log "$KFD_LOG" \
+  --expect-kernel "$(uname -r)" \
+  --timeout 180 --tail-seconds 20 --core-limit-mib 1024 --arm
+```
+
+This is not a replacement for the instrumented result: a successful baseline
+run is only a successful baseline run, while a fault is still not an automatic
+proof of the first stalled GPU instruction.
+
 Leave this terminal collecting before proceeding. It must print a `kfd_probe_start` JSON line and remain running. The run captures **function return values**, not raw runtime SVM-range IDs/BOs. To prove the B1 two-invalidator race, a further lock-safe per-range/PASID structured capture is still required; the KFD program alone cannot adjudicate it.
 
 ## T2 — ONE manually armed reproduction

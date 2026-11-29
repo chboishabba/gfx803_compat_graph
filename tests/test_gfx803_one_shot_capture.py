@@ -12,6 +12,7 @@ import unittest
 from unittest import mock
 
 SCRIPTS = Path(__file__).resolve().parents[1] / "scripts"
+BASELINE_WRAPPER = SCRIPTS / "run_gfx803_case4_baseline_one_shot.sh"
 sys.path.insert(0, str(SCRIPTS))
 
 
@@ -132,6 +133,12 @@ class OneShotReproHarnessTests(unittest.TestCase):
 
     def test_confirmation_phrase_is_pinned(self):
         self.assertIn("WEDGE AND REQUIRE REBOOT", CAPTURE.CONFIRM)
+
+    def test_baseline_wrapper_cannot_enable_profiler_mode(self):
+        text = BASELINE_WRAPPER.read_text(encoding="utf-8")
+        self.assertIn("--mode baseline", text)
+        self.assertIn("--mode|--mode=*|--rocprof|--rocprof=*", text)
+        self.assertIn("gfx803_one_shot_repro_capture.py", text)
 
 
 if __name__ == "__main__":
