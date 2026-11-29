@@ -47,3 +47,11 @@ class OwnerTests(unittest.TestCase):
         self.o.fail([self.a])
         self.assertFalse(self.o.current_admissible())
         self.assertFalse(self.o.free(self.a))
+    def test_exposed_not_running_still_requires_retirement(self):
+        self.o.expose(self.a,hqd=False,dirty=False)
+        self.assertFalse(self.o.current_admissible())
+        self.assertTrue(self.o.retire(self.a,generation=0,
+            hqd_inactive=True,pending_packets_retired=True,dma_stopped=True))
+        self.assertFalse(self.o.current_admissible())
+        self.assertTrue(self.o.free(self.a))
+        self.assertTrue(self.o.current_admissible())

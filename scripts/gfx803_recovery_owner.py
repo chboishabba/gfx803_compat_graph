@@ -101,5 +101,5 @@ class Owner:
         # external completeness of the actual GPU inventory.
         return (not self.device_faulted and not self.quarantined
                 and all(row.freed or (row.generation == self.generation
-                        and not row.hqd_active and not row.packet_dirty)
+                        and not row.hqd_active and not row.packet_dirty and not row.exposed)
                         for row in self.records.values()))

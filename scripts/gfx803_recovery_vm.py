@@ -33,6 +33,7 @@ class VMReceipt:
     last_seq: int=-1
     submitted: dict=field(default_factory=dict)
     completed: set=field(default_factory=set)
+    consumed_fences: set=field(default_factory=set)
     fault: bool=False
 
     def reset(self, generation):
@@ -42,6 +43,7 @@ class VMReceipt:
         self.move_epoch+=1
         self.submitted.clear()
         self.completed.clear()
+        self.consumed_fences.clear()
         self.fault=False
         return True
 
@@ -51,6 +53,7 @@ class VMReceipt:
         self.move_epoch+=1
         self.submitted.clear()
         self.completed.clear()
+        self.consumed_fences.clear()
         return True
 
     def rebind(self, identity):
@@ -60,13 +63,14 @@ class VMReceipt:
         self.move_epoch+=1
         self.submitted.clear()
         self.completed.clear()
+        self.consumed_fences.clear()
 
     def submit(self, kind, *, identity, generation, epoch, seq, fence, rc=0):
         if (kind not in KINDS or identity!=self.identity
             or generation!=self.generation or epoch!=self.move_epoch
             or self.fault or type(seq) is not int or seq<=self.last_seq
             or type(rc) is not int or not isinstance(fence,str) or not fence
-            or fence in self.submitted):
+            or fence in self.submitted or fence in self.consumed_fences):
             return False
         self.last_seq=seq
         if rc:
@@ -89,6 +93,7 @@ class VMReceipt:
         if g!=generation or e!=epoch:
             return False
         self.completed.add(kind)
+        self.consumed_fences.add(fence)
         del self.submitted[fence]
         return True
 

@@ -63,3 +63,11 @@ class VMTests(unittest.TestCase):
     def test_missing_vm_refused(self):
         ep=self.endpoint()
         with self.assertRaises(ValueError):RecoveryEndpoint(ep.assembly,{}).admitted()
+    def test_completed_fence_cannot_certify_second_operation(self):
+        self.complete_kind("gart")
+        self.assertFalse(self.v.submit("bo_pte",identity=self.i,
+            generation=0,epoch=0,seq=self.seq+1,fence="f1"))
+    def test_external_submission_fail_does_not_admit(self):
+        self.assertFalse(self.v.submit("bo_pte",identity=self.i,
+            generation=0,epoch=0,seq=1,fence="f",rc=-5))
+        self.assertFalse(self.v.admitted())
