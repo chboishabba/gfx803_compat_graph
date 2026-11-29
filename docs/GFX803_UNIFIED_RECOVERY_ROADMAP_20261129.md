@@ -57,3 +57,7 @@ not an initiating-fault attribution.
 CPU test: python3 -m unittest discover -s tests -p 'test_gfx803_recovery_generation.py' -v
 Model receipt: python3 scripts/gfx803_recovery_generation.py
 New source written; no execution acceptance yet.
+
+## P0.3/P0.5 executable scoped witness contract
+
+New recovery_witness module consumes abstract return-code and identity witnesses, reuses generation admission, distinguishes reset-writer deferred queue mapping from actual successful mapping, retains partial-start nodes in quarantine until explicit DMA retirement, rejects early notifier returns and failed quiescence, and tracks invalidation epochs within a generation. Scope includes boot/device/PASID/VM/queue/BO/backing/mapping/fence and fresh context IDs. Ten synthetic regression cases. This is a one-chain model; complete device-wide quantification and raw kernel-event adapters remain open. It is not a kernel patch or authenticated evidence. No physical test requested. Existing C1b model and SVM interleaving source owners unchanged. Kernel resource lifetime and lock ordering remain review blockers.
