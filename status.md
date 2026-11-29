@@ -388,3 +388,7 @@ and original test logs take precedence over status prose.
 ## 29 Nov — case 4 frozen; exact incident ELF offline attribution
 
 Paired successful receipts reconciled with original core in [T1 A2.2](docs/GFX803_T1_DISPATCH_MEMORY_PROVENANCE.md). Earlier dd0b4030 static inventories are not the c1ad552a incident binary. Next: existing artifact comparison and exact incident ROCprim source/registration linkage, offline only. No further case-4 runs authorized. Historical dispatch, state-dependent trigger and durable recovery remain open.
+
+## 29 November — authoritative recovery next cut
+
+See [unified recovery roadmap](docs/GFX803_UNIFIED_RECOVERY_ROADMAP_20261129.md). Case 4 frozen, offline only. Cross-incident matrix and reset-generation admission model source written; tests pending. Exact incident ELF 219 indexed/211 decoded/8 unknown; 10 sort-family members; historical dispatch and recovery remain open. This supersedes earlier plans to repeat case 4; numerical and operator qualification remain separate.

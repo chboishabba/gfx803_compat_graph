@@ -20,3 +20,7 @@
   20-step trajectory.
 - Review runtime linkage and retained receipts before accepting a Cachix
   candidate.  Do not extrapolate to unrestricted training.
+
+## 29 November — authoritative recovery next cut
+
+See [unified recovery roadmap](docs/GFX803_UNIFIED_RECOVERY_ROADMAP_20261129.md). Case 4 frozen, offline only. Cross-incident matrix and reset-generation admission model source written; tests pending. Exact incident ELF 219 indexed/211 decoded/8 unknown; 10 sort-family members; historical dispatch and recovery remain open. This supersedes earlier plans to repeat case 4; numerical and operator qualification remain separate.

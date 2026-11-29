@@ -1,0 +1,59 @@
+# Unified GFX8 recovery correctness roadmap — 29 November 2026
+
+PR #7 owns recovery; PR #8 owns operator/numerical qualification.
+Case 4 frozen: no further execution, tracing activation, resets or deployment.
+Historical incident evidence is not a synthetic witness.
+
+## Historical matrix
+
+| Incident | First supported boundary | Recovery evidence | Missing |
+|---|---|---|---|
+| March 20 Ollama | correct response then visual corruption; userptr get-pages -1, compute timeout | KIQ -110, BACO, VRAM loss, recurring gfx timeouts | exact userptr ordering and first command |
+| March 25 Wayland | KWin gfx timeout | KIQ -110, BACO, repeated timeouts and shutdown | initiator, original dump decode |
+| March 27 WhisperX | transcribe started, no end | reported reset boundary | precise first GPU operation |
+| March 29 rocminfo | hsa_init 4096 before enumeration | not a reset incident | internal HSA error |
+| March 30 WhisperX | variable transcribe/align boundary, copy/wait and page fault | BACO, VRAM loss, repeated timeouts | exact fence and mapping; profiler confounder |
+| November 14 TopK | GPU exception; first reported KWin gfx timeout | KFD quiesce failure, KIQ -110, 88 reported soft resets, two full successes followed by faults in 2s | first stalled kernel and first internal errno |
+| November 29 controls | same actual c1ad552a ELF, both capture modes complete | 25 + 15 observed KFD returns zero, no recovery tested | original state delta |
+
+Sources: existing INCIDENT_2026-03-* notes, T1/T2 audit, reset count
+receipt, original core and 29 November receipts. ComfyUI archive is a
+separate numerical corruption lane; no causal identification here.
+
+## Generation contract
+
+A reset return is not a recovery witness. Track current generation for
+hardware, queues, buffer backing, mappings, fences, invalidation,
+KFD resume and fresh graphics/compute progress. Stale generation events
+cannot certify current recovery. Failed quiesce is not cured by
+serialization. Invalidation revokes dependent readiness; failure
+blocks admission. The new finite model is a conservative abstract
+acceptance contract, not a kernel patch. Existing C1b mock supplies
+start/return error ordering; existing SVM interleaving model supplies
+quiesce serialization counterexample; chronology parser supplies
+observed reset success followed by fault, not readiness witnesses.
+No arbitrary real-world recovery proof follows from bounded exploration.
+
+## Workboard
+
+| Gate | State / next exact weld |
+|---|---|
+| P0.1 cross-incident matrix | committed source summary; raw March artifacts not opened |
+| P0.2 generation validity | abstract model and tests implemented |
+| P0.3 C1b/SVM integration | conceptual interface mapped; executable witness adapters pending |
+| P0.4 error propagation | existing C1b mock/RFC; actual partial-node cleanup, deferred remap after reset writer, caller propagation pending |
+| P0.5 GPUVM | prove backing/VMID/PTE/TLB/fence freshness or explicit context rejection; kernel source weld pending |
+| P0.6 exact ELF | 219 indexed, 211 decoded, 8 unknown; classify unknowns without GPU |
+| P0.7 registration | 10 sort-family members, 17467 symbols, 5699 relocations; argument mapping open |
+| P0.8 correction | SVM RFC not sufficient on failed quiesce; source-specific fixes only |
+| P0.9 acceptance | kernel build/lockdep and independent recoverable host, blocked for display GPU |
+
+Use existing audited source and exact runtime provenance. Earlier dd0b4030
+inventory is not incident c1ad552a evidence. First original KFD errno
+unknown; later qcm -ETIME distinct. Do not revive rejected pre-reset
+lock reordering. Post-BACO VMID7/PASID7 TC3 fault is a recovery witness,
+not an initiating-fault attribution.
+
+CPU test: python3 -m unittest discover -s tests -p 'test_gfx803_recovery_generation.py' -v
+Model receipt: python3 scripts/gfx803_recovery_generation.py
+New source written; no execution acceptance yet.
