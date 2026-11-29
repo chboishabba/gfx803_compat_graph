@@ -16,29 +16,52 @@ class Lifetime:
     retired:set=field(default_factory=set)
     pending:set=field(default_factory=set)
     failed:bool=False
+    dirty:set=field(default_factory=set)
+    active_hqd:set=field(default_factory=set)
     def reserve(self,a):
         if a in self.owned or a in self.retired: raise ValueError("allocation reused")
         self.owned.add(a)
+    def load_hqd(self,refs,rc):
+        refs=set(refs)
+        if self.failed or self.active_hqd or not refs or not refs<=self.owned or refs&self.retired:
+            raise ValueError("invalid HQD load")
+        if type(rc) is not int: raise ValueError("invalid load return")
+        # Even a failed register-programming operation may expose backing.
+        self.exposed.update(refs)
+        self.active_hqd.update(refs)
+        if rc: self.failed=True
+    def destroy_hqd(self,rc,*,inactive_observed):
+        if type(rc) is not int or rc or inactive_observed is not True:
+            self.failed=True
+            return False
+        self.active_hqd.clear()
+        return True
+    def rollback(self,*,unpublished_verified):
+        if unpublished_verified is not True:
+            return False
+        self.dirty.clear()
+        return True
     def prepare(self,refs):
         refs=set(refs)
-        if self.failed or self.pending or not refs or not refs<=self.owned or refs&self.retired:
+        if self.failed or self.pending or self.dirty or not refs or not refs<=self.owned or refs&self.retired:
             raise ValueError("invalid preparation")
         self.pending=refs
     def submit(self,rc,published):
         if not self.pending: raise ValueError("no prepared packet")
-        if type(rc) is not int or published not in (True,False,None): raise ValueError("invalid outcome")
+        if type(rc) is not int or (published is not True and published is not False and published is not None): raise ValueError("invalid outcome")
         if published is not False: self.exposed.update(self.pending)
         if rc or published is not True: self.failed=True
-        # Failed submit may leave pending write pointer dirty in real driver.
+        if rc or published is not True:
+            self.dirty.update(self.pending)
         self.pending.clear()
     def retire(self,refs,*,dma_stopped):
         refs=set(refs)
-        if dma_stopped is not True or not refs<=self.owned or refs&self.pending:
+        if dma_stopped is not True or not refs<=self.owned or refs&(self.pending|self.dirty|self.active_hqd):
             return False
         self.retired.update(refs)
         return True
     def free(self,a):
-        if a not in self.owned or a in self.pending or (a in self.exposed and a not in self.retired):
+        if a not in self.owned or a in (self.pending|self.dirty|self.active_hqd) or (a in self.exposed and a not in self.retired):
             return False
         self.owned.remove(a)
         self.retired.add(a) # tombstone prevents identity reuse

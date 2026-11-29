@@ -15,6 +15,8 @@ class HIQ(unittest.TestCase):
         self.assertFalse(self.m.free(self.a))
     def test_unpublished(self):
         self.m.prepare([self.a]); self.m.submit(-5,False)
+        self.assertFalse(self.m.free(self.a))
+        self.assertTrue(self.m.rollback(unpublished_verified=True))
         self.assertTrue(self.m.free(self.a))
     def test_retire(self):
         self.m.prepare([self.a]); self.m.submit(0,True)
@@ -31,3 +33,24 @@ class HIQ(unittest.TestCase):
     def test_fence_not_enough(self):
         self.assertFalse(preemption(0,0,0,False,True)["runlist_retired"])
         self.assertTrue(preemption(0,0,0,True,True)["runlist_retired"])
+    def test_load_exposes_before_packet(self):
+        self.m.load_hqd([self.a],0)
+        self.assertFalse(self.m.free(self.a))
+        self.assertFalse(self.m.retire([self.a],dma_stopped=True))
+    def test_destroy_timeout(self):
+        self.m.load_hqd([self.a],0)
+        self.assertFalse(self.m.destroy_hqd(-62,inactive_observed=False))
+        self.assertFalse(self.m.free(self.a))
+    def test_destroy_then_retire(self):
+        self.m.load_hqd([self.a],0)
+        self.assertTrue(self.m.destroy_hqd(0,inactive_observed=True))
+        self.assertFalse(self.m.free(self.a))
+        self.assertTrue(self.m.retire([self.a],dma_stopped=True))
+        self.assertTrue(self.m.free(self.a))
+    def test_failed_load_may_expose(self):
+        self.m.load_hqd([self.a],-5)
+        self.assertFalse(self.m.free(self.a))
+    def test_rollback_not_retirement(self):
+        self.m.prepare([self.a]); self.m.submit(-5,None)
+        self.assertTrue(self.m.rollback(unpublished_verified=True))
+        self.assertFalse(self.m.free(self.a))

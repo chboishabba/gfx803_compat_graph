@@ -17,7 +17,7 @@ diff --git a/drivers/gpu/drm/amd/amdkfd/kfd_device_queue_manager.c b/drivers/gpu
 +	retval = pm_send_query_status(&dqm->packet_mgr, dqm->fence_gpu_addr,
  				KFD_FENCE_COMPLETED);
 +	if (retval) {
-+		dev_err(dev, "Failed to submit KFD preemption query: %d\\n", retval);
++		dev_err(dev, "Failed to submit KFD preemption query: %d\n", retval);
 +		kfd_hws_hang(dqm);
 +		goto out;
 +	}
