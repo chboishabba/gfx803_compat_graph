@@ -1,0 +1,149 @@
+#!/usr/bin/env python3
+"""CPU-only generation-indexed GPUVM completion-witness contract.
+
+External caller-supplied receipts are NOT authenticated kernel observations.
+Source geometry: Linux v7.3 amdgpu_vm_bo_update / amdgpu_vm_flush.
+"""
+from dataclasses import dataclass, field
+from copy import deepcopy
+
+KINDS=frozenset(("gart","bo_pte","vm_flush","pasid_map"))
+
+@dataclass(frozen=True)
+class VMIdentity:
+    boot: str
+    device: str
+    pasid: int
+    vmid: int
+    root_pd: str
+    backing: str
+    mapping: str
+    queue: str
+    def __post_init__(self):
+        if any(not getattr(self,k) for k in ("boot","device","root_pd","backing","mapping","queue")):
+            raise ValueError("incomplete identity")
+        if any(type(getattr(self,k)) is not int or getattr(self,k)<0 for k in ("pasid","vmid")):
+            raise ValueError("invalid PASID/VMID")
+
+@dataclass
+class VMReceipt:
+    identity: VMIdentity
+    generation: int=0
+    move_epoch: int=0
+    last_seq: int=-1
+    submitted: dict=field(default_factory=dict)
+    completed: set=field(default_factory=set)
+    fault: bool=False
+
+    def reset(self, generation):
+        if type(generation) is not int or generation!=self.generation+1:
+            return False
+        self.generation=generation
+        self.move_epoch+=1
+        self.submitted.clear()
+        self.completed.clear()
+        self.fault=False
+        return True
+
+    def move(self, *, identity, generation):
+        if identity!=self.identity or generation!=self.generation:
+            return False
+        self.move_epoch+=1
+        self.submitted.clear()
+        self.completed.clear()
+        return True
+
+    def rebind(self, identity):
+        if (identity.boot,identity.device,identity.pasid)!=(self.identity.boot,self.identity.device,self.identity.pasid):
+            raise ValueError("rebind crossed domain")
+        self.identity=identity
+        self.move_epoch+=1
+        self.submitted.clear()
+        self.completed.clear()
+
+    def submit(self, kind, *, identity, generation, epoch, seq, fence, rc=0):
+        if (kind not in KINDS or identity!=self.identity
+            or generation!=self.generation or epoch!=self.move_epoch
+            or self.fault or type(seq) is not int or seq<=self.last_seq
+            or type(rc) is not int or not isinstance(fence,str) or not fence
+            or fence in self.submitted):
+            return False
+        self.last_seq=seq
+        if rc:
+            self.fault=True
+            return False
+        self.submitted[fence]=(kind,generation,epoch)
+        return True
+
+    def complete(self, *, identity, generation, epoch, seq, fence, status):
+        if (identity!=self.identity or generation!=self.generation
+            or epoch!=self.move_epoch or type(seq) is not int
+            or seq<=self.last_seq or type(status) is not int
+            or fence not in self.submitted):
+            return False
+        kind,g,e=self.submitted[fence]
+        self.last_seq=seq
+        if status!=0:
+            self.fault=True
+            return False
+        if g!=generation or e!=epoch:
+            return False
+        self.completed.add(kind)
+        del self.submitted[fence]
+        return True
+
+    def admitted(self):
+        return not self.fault and KINDS<=self.completed
+
+@dataclass
+class RecoveryEndpoint:
+    """AND-weld: device, persistent owner, and all scope-bound VM receipts."""
+    assembly: object
+    vm: dict
+
+    def check(self):
+        chains=self.assembly.device.chains
+        if not chains or set(chains)!=set(self.vm):
+            raise ValueError("VM receipt universe incomplete")
+        for key,receipt in self.vm.items():
+            scope=chains[key].scope
+            if not isinstance(receipt,VMReceipt):
+                raise ValueError("wrong VM receipt type")
+            i=receipt.identity
+            if (i.boot,i.device,i.pasid,i.queue,i.mapping,i.backing)!=(scope.boot,scope.device,scope.pasid,scope.queue,scope.mapping,scope.backing):
+                raise ValueError("VM receipt scope mismatch")
+            if receipt.generation!=chains[key].state.generation:
+                raise ValueError("VM generation mismatch")
+        self.assembly._check()
+
+    def admitted(self):
+        self.check()
+        return self.assembly.admitted() and all(r.admitted() for r in self.vm.values())
+
+    def reset(self,seq):
+        self.check()
+        a=deepcopy(self.assembly)
+        v=deepcopy(self.vm)
+        if not a.reset(seq):
+            return False
+        for receipt in v.values():
+            if not receipt.reset(receipt.generation+1):
+                return False
+        staged=RecoveryEndpoint(a,v)
+        staged.check()
+        self.assembly,self.vm=a,v
+        return True
+
+    def rebind(self,key,scope,identity):
+        self.check()
+        if key not in self.vm:return False
+        a=deepcopy(self.assembly)
+        v=deepcopy(self.vm)
+        try:
+            a.rebind(key,scope)
+            v[key].rebind(identity)
+            RecoveryEndpoint(a,v).check()
+        except (ValueError,KeyError):
+            return False
+        self.assembly,self.vm=a,v
+        return True
