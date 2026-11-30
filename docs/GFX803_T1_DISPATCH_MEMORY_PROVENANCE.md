@@ -125,3 +125,8 @@ for environment/device state, preserving fields missing on either side.
 No new GPU work, no tracing activation, no reset, no patch deployment.
 The user explicitly instructed no further case-4 runs and to stop the
 existing bpftrace terminal if active; remote chat cannot stop host process.
+
+
+## 30 November — reconciled trigger/recovery dependency
+
+See the [unified roadmap](GFX803_UNIFIED_RECOVERY_ROADMAP_20261129.md) and [phase/deliverables ledger](GFX803_PHASE_DELIVERABLES_RECONCILIATION_20261114.md). Source correction, deterministic CPU fault injection and exact-target kernel build do not require reliable reproduction of the original crash. Original-trigger causal attribution is parallel P0, offline-only on this host; representative actual fault and fresh post-reset compute/graphics are required for physical acceptance on independent recoverable hardware. Original case4 remains frozen. Existing models are source-written, integrated kernel correction and verification pending. Three isolated RFCs are not production-ready. This section supersedes prior arming/replay guidance.

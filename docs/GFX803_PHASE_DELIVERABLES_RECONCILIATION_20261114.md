@@ -699,3 +699,100 @@ This is an **observation-gated hypothesis** until logs or reproduction receipts 
 ## 29 November — authoritative recovery next cut
 
 See [unified recovery roadmap](GFX803_UNIFIED_RECOVERY_ROADMAP_20261129.md). Case 4 frozen, offline only. Cross-incident matrix and reset-generation admission model source written; tests pending. Exact incident ELF 219 indexed/211 decoded/8 unknown; 10 sort-family members; historical dispatch and recovery remain open. This supersedes earlier plans to repeat case 4; numerical and operator qualification remain separate.
+
+## 30 November — superseding integrated phase/deliverables ledger
+
+This ledger supersedes stale workboard rows and earlier permission to arm
+the original case 4. PR #7 recovery head at reconciliation: 14116f88.
+PR #8 numerical/operator head: 5c700d9b (not fully re-audited here).
+No repeat of case 4, trace activation, reset or deployment on the display GPU.
+
+### Dependency decision: trigger and recovery are separate P0 lanes
+
+A reliably recurring original initiating crash is NOT a prerequisite to
+source audit, independent error-propagation fixes, lifecycle correctness,
+CPU fault injection, or kernel compile/static checks. It IS valuable to
+causal attribution and necessary (or equivalent causal evidence necessary)
+for a strong claim that the original trigger was eliminated. Physical
+recovery acceptance requires a representative actual hardware fault and
+fresh post-fault graphics AND compute completion without reboot; a
+synthetic errno or successful reset log alone cannot qualify it.
+
+Retain original-trigger lane in parallel. No deliberate reproduction on the
+sole display card. Existing case4 receipts (ROCprof and baseline) both
+completed once with correct values/indices and 25/15 observed zero KFD
+returns on the exact incident ELF. Baseline still had KFD return probe
+and journal follower; actual queue placement was not independently traced.
+ROCprof changed queue allocation. Neither is a fault reproduction,
+and two successes do not estimate crash probability or prove stability.
+The workload parameters and ordinary requested queue alone are not a
+deterministically sufficient explanation in these observations.
+
+| Phase | Current delivered evidence | Exact remaining deliverable | Dependency |
+|---|---|---|---|
+| P0.1/R0 historical RCA | March/Nov matrix, core identity, paired controls, 1308-line journal/88 reported soft resets/2 full-success entries with faults 2s later | Recover existing original logs/dumps/loader/allocator state if available; retain unknown historical dispatch/first errno | offline, independent |
+| P0.2 abstract generation | recovery_generation and tests | run and record bounded regressions | offline |
+| P0.3 scoped and device integration | recovery_witness/device/evidence/assembly, SVM model and C1b mock | real capture completeness/provenance adapters; exact queue/VM/allocation universe, no fabricated readiness | offline then independent host |
+| P0.4/R3 error propagation | exact upstream function audit, C lifecycle fixtures, C1b and query-status RFC | actual source patch series: HIQ publication/dirty pointer, startup/stop, destruction, owner/reaper, deferred remap, outer return propagation | source and compile independent of trigger |
+| P0.5/R1 VM and hardware | recovery_vm endpoint, existing reset-aware VMID/PASID flush and BO sync identified | dependency-ordered completed fences; shared fence handling, actual VM/BO/root identity, current epoch revocation, CP/MEC/KIQ/KCQ/SDMA/BACO retirement and reinit | source first; physical proof later |
+| P0.6 binary | 219 indexed, 211 decoded, 8 unknown on incident c1ad552a | classify unknown members using bounded offline decoding | existing artifacts |
+| P0.7 attribution | 10 sort-family members, 17467 matching symbols, 5699 relocations; instrumented sort route | static registration argument to member mapping, compare preflight/loader/queue/allocator state, preserve ambiguity | offline, no replay |
+| P0.8/R4 actual correction | three isolated RFCs, none deployable | integrated exact-target kernel patches; review resource/lock ordering, build and static checks; source-level fixes not proof of incident causality | no reliable crash prerequisite |
+| P0.9/R5/R6 acceptance | historical host remains nonrecovering; newer model suites unexecuted | unified CPU regression receipt, exact kernel build/lock checks, independent recoverable hardware validation, scoped release | hardware gate blocked pending suitable independent setup |
+
+### Kernel implementation acceptance sequence
+
+1. Consolidate existing model contracts rather than add new standalone layers.
+   Correct owner semantics to distinguish healthy active current-generation
+   resources from old quarantined resources; new generation allocation
+   registration and shared ownership; no free-and-admit of a required active
+   chain; ordered VM dependencies; atomic invalidation of VM receipts;
+   actual dma_fence status semantics (positive successful signal vs negative
+   error vs zero pending), distinct submission return; support one actual
+   hardware VM fence covering both flush and PASID when source proves it.
+2. Source-bound HIQ publication/rollback and safe teardown transaction:
+   preserve first errno, keep reachable owner across failed stop/destruction,
+   require matching retirement barrier, bound quarantine without unsafe
+   reclamation. Audit reset-domain writer/read locks and partial node starts.
+3. Integrate outer recovery with existing hardware reset and VM mechanisms;
+   do not blindly reorder reset locks or free resources when queue stalls.
+   Preserve emergency, guilty-signaled, SRIOV and XGMI branches.
+4. Run consolidated CPU fault-injection and exact-source patch checks,
+   then compile exact CachyOS target kernel, review lifetime and lockdep.
+   No GitHub CI or host GPU testing prerequisite for writing the changes.
+5. Only on independently recoverable hardware and with separate explicit
+   authorization: qualify representative fault recovery, compare stock vs
+   patched and require fresh accelerated graphics and compute, no reboot,
+   no post-reset faults, correct data and no leaked/unretired resources.
+   A fault that fails to exercise the affected retirement path is not a
+   qualifying positive control.
+
+### Parallel trigger research, no new destructive executions
+
+T0: inventory retained original March/November artifacts and paired 29 Nov
+preflights; hash and join boot/runtime/module/allocator/queue identities,
+preserve missing fields. Existing raw TrueNAS artifacts have not been
+reopened in this reconciliation.
+T1: finish offline exact-incident CCOB/registration linkage; distinguish
+inclusion from execution, last observed launch from first stalled command.
+T2: reconstruct state hypotheses (allocation/backing history, userptr/SVM,
+fences, queue/firmware state, prior visual corruption, runtime differences)
+with explicit falsifiers; userptr failure is not automatically SVM overlap.
+T3: design CPU-only deterministic failure injection at actual source return
+boundaries; preserve original error and ownership. This is a recovery
+mechanism test, not original-crash reproduction.
+T4: define independent-host capture and acceptance criteria only, no launch
+commands or activation. A representative controlled fault need not be case4
+to establish recovery-path behaviour; exact original trigger elimination
+remains separately unqualified absent matched causal evidence.
+If no original trace survives, label historical attribution unresolved;
+do not block independent source correctness on unavailable evidence.
+
+### Handoff status
+
+Offline contracts are source-written, not all executed. Three RFCs exist:
+C1b startup, SVM eviction serialization, HIQ query errno. Their context,
+kernel build, integrated lifetime and physical qualification remain open
+as applicable. SVM serialization alone is insufficient when quiesce fails.
+No physical acceptance, no deployment, no case4 replay. This reconciliation
+is documentation-only; no additional kernel code or tests executed.
