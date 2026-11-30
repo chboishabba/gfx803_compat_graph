@@ -200,3 +200,8 @@ See [host progress, scheduling and completion attribution](GFX803_HOST_PROGRESS_
 ## P0-H passive collector initial implementation
 
 Added scripts/gfx803_host_progress.py and gfx803_host_progress_join.py plus seven CPU-only tests. Bounded procfs sampling of CPU/PSI/VM/IRQ/softirq and explicit TIDs, boot and clock anchors, bounded separate writer queue and drop counts. Offline join computes counter deltas only across contiguous same-boot samples, rejects counter resets and TID reuse, reuses incident digest. No causal verdict from counters. Writer drain/fsync can still block on I/O; use local storage, not NFS. H0 raw artifacts, PSI/IRQ delta decoding, scoped dependency events and clock alignment, H6 richer synthetic controls, overhead validation and all execution remain outstanding. No GPU or trace access. No host handoff yet. Kernel correction lane unchanged.
+
+
+## P0-H counter and scoped event join
+
+Extended existing collector with bracketed realtime/monotonic anchor; extended join with PSI cumulative microsecond deltas, vmstat deltas and IRQ/softirq per-CPU count deltas keyed by IRQ label and CPU identity. Added offline supplied-event discrimination for worker dependency, lock wait, device writeback/host completion and device nonprogress with verified host service; requires matching boot/device/dependency and explicitly monotonic intervals. Overlapping intervals are not directional causal proof; nonoverlap remains ambiguous. Clock conversion from raw historical logs and authenticated source event adapters remain open. Thirteen new regression tests written, not executed. Collector persistence may still block; no host handoff. Case4 frozen, no GPU access or trace activation.

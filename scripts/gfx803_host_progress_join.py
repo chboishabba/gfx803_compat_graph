@@ -10,6 +10,77 @@ def delta(a,b):
     if len(a)!=len(b) or any(y<x for x,y in zip(a,b)):return None
     return [y-x for x,y in zip(a,b)]
 
+def psi(raw):
+    out={}
+    for line in (raw or "").splitlines():
+        parts=line.split()
+        if parts and parts[0] in ("some","full"):
+            for p in parts[1:]:
+                if p.startswith("total=") and p[6:].isdigit():
+                    out[parts[0]]=[int(p[6:])]
+    return out
+
+def irq(raw):
+    lines=(raw or "").splitlines()
+    if not lines:return {}
+    cpus=lines[0].split()
+    if not cpus or not all(c.startswith("CPU") and c[3:].isdigit() for c in cpus):
+        return {}
+    out={}
+    for line in lines[1:]:
+        key,sep,rest=line.partition(":")
+        if not sep:continue
+        parts=rest.split()
+        n=len(cpus)
+        if len(parts)<n or not all(x.isdigit() for x in parts[:n]):continue
+        # Include label and CPU identity to avoid joining reassigned IRQs.
+        label=key.strip()+":"+" ".join(parts[n:])
+        for cpu,val in zip(cpus,parts[:n]):
+            out[(label,cpu)]=[int(val)]
+    return out
+
+def mapped_delta(a,b):
+    return {str(k):d[0] for k in a.keys()&b.keys()
+            if (d:=delta(a[k],b[k])) is not None and len(d)==1}
+
+def relation(a,b):
+    """Only compare explicitly aligned monotonic intervals on the same boot."""
+    if not a.get("boot_id") or a.get("boot_id")!=b.get("boot_id"):
+        return "unobserved"
+    if a.get("clock")!="monotonic_ns" or b.get("clock")!="monotonic_ns":
+        return "unobserved"
+    if any(type(e.get(k)) is not int or e[k]<0 for e in (a,b)
+           for k in ("lo","hi")) or any(e["lo"]>e["hi"] for e in (a,b)):
+        return "unobserved"
+    if a["hi"]<b["lo"]:return "before"
+    if b["hi"]<a["lo"]:return "after"
+    return "overlap"
+
+def discriminate(events):
+    """Scoped supplied observations only; not live trace authentication.
+
+    Dependency IDs must denote the same actual operation, not mere proximity.
+    A timeout alone or counter silence never proves device nonprogress.
+    """
+    pairs=(("runnable_delayed","device_needs_worker","worker_starvation"),
+           ("lock_wait","dependency_blocked","lock_dependency"),
+           ("device_writeback","host_completion_delayed","completion_delay"),
+           ("device_nonprogress","host_service_verified","device_nonprogress"))
+    findings=[]
+    for left,right,label in pairs:
+        for a in events:
+            if a.get("kind")!=left:continue
+            for b in events:
+                if b.get("kind")!=right:continue
+                scope=("boot_id","device","dependency")
+                if any(not a.get(k) or a.get(k)!=b.get(k) for k in scope):continue
+                order=relation(a,b)
+                if order=="unobserved":continue
+                # These describe overlapping conditions, not a universal cause.
+                findings.append(dict(hypothesis=label,dependency=a["dependency"],
+                    order=order,status="candidate_supported" if order=="overlap" else "ambiguous"))
+    return dict(findings=findings,root_cause="unresolved")
+
 def analyse(rows):
     out=[]
     prev=None
@@ -38,6 +109,14 @@ def analyse(rows):
                     if old and old.get("schedstat") and t.get("schedstat"):
                         item["tasks"][str(t["tid"])]=dict(
                             delta=delta(old["schedstat"],t["schedstat"]),state=t["state"])
+                for name in ("cpu","memory","io"):
+                    key="pressure/"+name
+                    item.setdefault("psi_total_us_delta",{})[name]=mapped_delta(
+                        psi(a["raw"].get(key)),psi(b["raw"].get(key)))
+                item["vmstat_delta"]=mapped_delta(counters(a["raw"].get("vmstat")),
+                                                  counters(b["raw"].get("vmstat")))
+                for key in ("interrupts","softirqs"):
+                    item[key+"_count_delta"]=mapped_delta(irq(a["raw"].get(key)),irq(b["raw"].get(key)))
                 item["verdict"]="observed_counters_not_causal"
             out.append(item)
         prev=row
@@ -48,10 +127,14 @@ def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("--input",type=Path,required=True)
     p.add_argument("--output",type=Path,required=True)
+    p.add_argument("--events",type=Path,help="offline normalized scoped monotonic event JSONL")
     a=p.parse_args()
     rows=[json.loads(x) for x in a.input.read_text().splitlines() if x.strip()]
     report=analyse(rows)
     report["source"]=digest(a.input)
+    if a.events:
+        report["scoped_events"]=discriminate([json.loads(x) for x in a.events.read_text().splitlines() if x.strip()])
+        report["event_source"]=digest(a.events)
     with a.output.open("x") as fp:json.dump(report,fp,indent=2)
 
 if __name__=="__main__":main()

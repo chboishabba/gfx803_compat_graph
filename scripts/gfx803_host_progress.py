@@ -42,12 +42,13 @@ def task(root,tid):
 def snapshot(root,tids):
     start=time.monotonic_ns()
     wall=time.time_ns()
+    wall_after=time.monotonic_ns()
     names=("stat","pressure/cpu","pressure/memory","pressure/io","vmstat",
            "interrupts","softirqs","loadavg","meminfo")
     raw={n:read(root,n) for n in names}
     tasks=[task(root,t) for t in tids]
     return dict(event="host_sample",monotonic_ns=start,end_ns=time.monotonic_ns(),
-                realtime_ns=wall,boot_id=(read(root,"sys/kernel/random/boot_id") or "").strip(),
+                realtime_ns=wall,realtime_anchor_lo_ns=start,realtime_anchor_hi_ns=wall_after,boot_id=(read(root,"sys/kernel/random/boot_id") or "").strip(),
                 raw=raw,tasks=tasks,missing=[n for n,v in raw.items() if v is None])
 
 def collect(path,seconds,interval,tids,root=Path("/proc")):
