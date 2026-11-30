@@ -1,0 +1,37 @@
+# P0-H — host progress, scheduling and completion attribution (30 November 2026)
+
+Status: OPEN. Parallel to original-trigger attribution and kernel recovery correction. No destructive workload, trace activation, driver reset or deployment on the sole display GPU. Reliable original trigger is not a prerequisite for source fixes or CPU fault injection.
+
+## Evidence boundary
+
+March 25 records concurrent NFS stalls; March 30 records active host waits near copies and a summary-only blocking-lane success. November records failed GPU queue preemption, not a measurement of CPU preemption latency. Emergency TTY usability excludes persistent total host failure at the observed time only. It does not exclude transient host stalls before the first GPU timeout. Both November 29 controls passed; neither reproduces the crash. ROCprof altered queue placement and scheduling conditions. No comprehensive incident-time CPU, IRQ, workqueue, lock or pressure timeline has been acquired. Raw TrueNAS artifacts remain to be inspected.
+
+## State and causal geometry
+
+S=(W,M,Q,F,H,R,C,L,I), extending workload, memory, GPU queue, fences, hardware and runtime with CPU scheduling/execution C, lock/wait dependencies L, interrupt/completion progress I. Include CPU frequency/thermal throttling, affinity/cpuset/cgroup quota, scheduler policy/kernel config and BORE versus other scheduler configuration as covariates, not presumed causes. Distinguish CPU preemption from GPU queue preemption. Distinguish host wait on an unsignaled fence from host failure to service an already completed fence.
+
+| Gate | Deliverable / falsifier | Status |
+|---|---|---|
+| H0 provenance | Recover original journal, heartbeat, profiler/API logs and available CPU/NFS telemetry; boot ID, clocks, source hashes, gaps, uncertainty, no cross-boot join | OPEN |
+| H1 CPU progress | Per-core deltas, runnable/blocked state, CPU PSI, affinity/quota, schedstat and wake-to-run latency for relevant TIDs; overall idle CPU does not refute targeted starvation | OPEN |
+| H2 kernel waits | Identify actual task wait/lock owner, waiter and dependency chain; separate runnable delay, sleeping, busy poll, reclaim, I/O/NFS, MMU notifier and reset-domain locks | OPEN |
+| H3 interrupt progress | IRQ/softirq counters by CPU, expected device interrupt and handler/workqueue delivery; counters alone do not establish latency or fence completion | OPEN |
+| H4 resource pressure | Memory/I/O PSI, vmstat reclaim/compaction, blocked tasks, NFS/local storage and allocation history; local capture independent of NFS | OPEN |
+| H5 GPU/host discrimination | Join submitted packet, device read pointer or completion/writeback when existing evidence supports it, IRQ, fence signal, waiter wake/run; preserve unavailable observations | OPEN |
+| H6 controls | CPU-only synthetic traces: global pause, one-thread starvation, lock cycle, delayed IRQ, device nonprogress, collector I/O stall, ambiguous overlap; missing data must not certify exclusion | planned |
+| H7 acceptance | Matched capture windows, event identity and interval uncertainty, explicit supported/refuted/unobserved/ambiguous verdict per hypothesis, no single-cause promotion | planned |
+
+## Reuse and implementation order
+
+- scripts/watch-host-cpu-hotspots.sh already samples ps CPU hotspots; its process %CPU is not interval per-core or wake-to-run evidence. Retain and supplement, do not replace without need.
+- scripts/whisperx_rca_harness.py already records requested/resolved pressure controls. Recover existing matrix logs before designing new controls.
+- scripts/gfx803_one_shot_repro_capture.py has a two-second monotonic heartbeat and boot ID, per-line durable capture. Its fsync and parent-loop scheduling can themselves stall; heartbeat absence is not evidence of host lockup. Reuse format and offline readers only; do not arm launcher.
+- scripts/gfx803_durable_stream.py provides fsynced stream capture, not timing proof. Separate sampling from persistence; local bounded output, record dropped samples and observer effects.
+- Reuse gfx803_reset_wave_chronology.py, gfx803_incident_join.py and gfx803_kfd_event_correlation.py for existing-event joins. Add host-progress evidence adapters with monotonic intervals and explicit clock alignment/error bounds. Never order overlapping uncertain intervals as definite causal sequence.
+- First inventory retained artifacts; next implement CPU-only passive sampler and replay/negative-control fixtures; then check baseline overhead and capture availability without HIP/GPU operations. Scheduler, IRQ and lock instrumentation remains a separately reviewed independent-host proposal, not authorized activation. No CI; user runs locally when cohesive handoff ready.
+
+## Decision rule
+
+A runnable worker delayed while hardware needs that worker supports starvation only with a scoped causal dependency; CPU busy alone is correlation. A completed device writeback with delayed host signal supports completion-path latency, subject to identity and ordering. Confirmed absence of device progress despite relevant host service supports device nonprogress, but does not distinguish firmware from GPUVM or hardware. Missing intervals, unknown clocks, blocked collector, concurrent failures or absent device observations remain ambiguous. First reported timeout is not necessarily first stalled subsystem.
+
+Keep kernel correction P0.4/P0.5/P0.8 moving independently. Host-progress evidence may reprioritize causal hypotheses but does not invalidate independently established error-handling defects. Physical recovery acceptance and original-crash elimination remain distinct. No new telemetry or tests executed in this documentation cut.
