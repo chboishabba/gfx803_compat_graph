@@ -811,3 +811,8 @@ Added scripts/gfx803_host_progress.py and gfx803_host_progress_join.py plus seve
 ## P0-H counter and scoped event join
 
 Extended existing collector with bracketed realtime/monotonic anchor; extended join with PSI cumulative microsecond deltas, vmstat deltas and IRQ/softirq per-CPU count deltas keyed by IRQ label and CPU identity. Added offline supplied-event discrimination for worker dependency, lock wait, device writeback/host completion and device nonprogress with verified host service; requires matching boot/device/dependency and explicitly monotonic intervals. Overlapping intervals are not directional causal proof; nonoverlap remains ambiguous. Clock conversion from raw historical logs and authenticated source event adapters remain open. Thirteen new regression tests written, not executed. Collector persistence may still block; no host handoff. Case4 frozen, no GPU access or trace activation.
+
+
+## P0-H historical adapters and passive runner
+
+Added gfx803_host_progress_history.py, eight regression cases and run_gfx803_host_progress.sh. Journal JSON export preserves boot and receive timestamp separately from unknown actual occurrence; heartbeat requires original preflight boot identity. Conditional bracketed wall alignment rejects inconsistent offsets, cross-boot and extrapolation; cannot certify absence of unobserved clock steps. Offline join records malformed lines and capture footer status, never turns journal receive time into causal event time. Runner performs host-progress unit tests before passive capture and offline report; new local directory only. No execution yet; persistence blocking, full provenance and actual raw artifact join remain open. Case4 frozen; kernel correction separate.

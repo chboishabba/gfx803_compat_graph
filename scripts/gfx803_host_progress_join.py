@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 from gfx803_host_progress import counters
 from gfx803_incident_join import digest
+from gfx803_host_progress_history import historical,load_jsonl
 
 def delta(a,b):
     if len(a)!=len(b) or any(y<x for x,y in zip(a,b)):return None
@@ -128,10 +129,17 @@ def main():
     p.add_argument("--input",type=Path,required=True)
     p.add_argument("--output",type=Path,required=True)
     p.add_argument("--events",type=Path,help="offline normalized scoped monotonic event JSONL")
+    p.add_argument("--journal-json",type=Path)
+    p.add_argument("--heartbeat",type=Path)
+    p.add_argument("--preflight",type=Path)
     a=p.parse_args()
-    rows=[json.loads(x) for x in a.input.read_text().splitlines() if x.strip()]
+    rows,bad=load_jsonl(a.input)
     report=analyse(rows)
     report["source"]=digest(a.input)
+    report["malformed_lines"]=bad
+    report["capture_complete"]=not bad and bool(rows) and rows[-1].get("event")=="host_capture_end" and rows[-1].get("dropped")==0
+    if a.journal_json or a.heartbeat:
+        report["history"]=historical(a.journal_json,a.heartbeat,a.preflight)
     if a.events:
         report["scoped_events"]=discriminate([json.loads(x) for x in a.events.read_text().splitlines() if x.strip()])
         report["event_source"]=digest(a.events)
