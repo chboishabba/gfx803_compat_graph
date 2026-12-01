@@ -9,6 +9,7 @@ from copy import deepcopy
 from gfx803_hiq_lifetime import QueryWitness, query_outcome
 
 KINDS=frozenset(("gart","bo_pte","vm_flush","pasid_map"))
+GART_STAGES=("inventory","pte_write","hdp_visibility","tlb_completion")
 
 @dataclass(frozen=True)
 class VMIdentity:
@@ -36,6 +37,7 @@ class VMReceipt:
     completed: set=field(default_factory=set)
     consumed_fences: set=field(default_factory=set)
     fault: bool=False
+    gart_stages: tuple=()
 
     def reset(self, generation):
         if type(generation) is not int or generation!=self.generation+1:
@@ -44,6 +46,7 @@ class VMReceipt:
         self.move_epoch+=1
         self.submitted.clear()
         self.completed.clear()
+        self.gart_stages=()
         self.consumed_fences.clear()
         self.fault=False
         return True
@@ -54,6 +57,7 @@ class VMReceipt:
         self.move_epoch+=1
         self.submitted.clear()
         self.completed.clear()
+        self.gart_stages=()
         self.consumed_fences.clear()
         return True
 
@@ -64,10 +68,25 @@ class VMReceipt:
         self.move_epoch+=1
         self.submitted.clear()
         self.completed.clear()
+        self.gart_stages=()
         self.consumed_fences.clear()
 
+    def observe_gart(self, stage, *, identity, generation, epoch, seq, verified):
+        """CPU programming/visibility receipt, not a fabricated DMA fence."""
+        if (identity!=self.identity or generation!=self.generation or epoch!=self.move_epoch
+            or self.fault or type(seq) is not int or seq<=self.last_seq
+            or len(self.gart_stages)>=len(GART_STAGES)
+            or stage!=GART_STAGES[len(self.gart_stages)]):return False
+        self.last_seq=seq
+        if verified is not True:
+            self.fault=True
+            return False
+        self.gart_stages+=(stage,)
+        if self.gart_stages==GART_STAGES:self.completed.add("gart")
+        return True
+
     def submit(self, kind, *, identity, generation, epoch, seq, fence, rc=0):
-        if (kind not in KINDS or identity!=self.identity
+        if (kind not in KINDS-{"gart"} or identity!=self.identity
             or generation!=self.generation or epoch!=self.move_epoch
             or self.fault or type(seq) is not int or seq<=self.last_seq
             or type(rc) is not int or not isinstance(fence,str) or not fence
@@ -78,6 +97,7 @@ class VMReceipt:
             self.fault=True
             return False
         self.completed.discard(kind)
+        if kind=="bo_pte":self.completed.difference_update(("vm_flush","pasid_map"))
         self.submitted[fence]=(kind,generation,epoch)
         return True
 
@@ -185,4 +205,5 @@ class RecoveryEndpoint:
         except (ValueError,KeyError):
             return False
         self.assembly,self.vm=a,v
+        self.queries.clear()
         return True

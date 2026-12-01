@@ -260,3 +260,8 @@ Exact upstream v7.3 include/linux/dma-fence.h blob ffa99b930843e2d1eaf62e042eb47
 ## GTT backing lifetime
 
 See [backing audit](GFX803_GTT_BACKING_RECOVERY_20261201.md). stop_cpsch frees fence suballocation despite failed unmap; pool overlap witness added to existing Owner. Actual stale write unobserved, tests unexecuted, exact deployed source and complete retirement correction open.
+
+
+## GART visibility reconstruction
+
+See [GART audit](GFX803_GART_VISIBILITY_RCA_20261201.md). Existing GTT rebuild and normal IB HDP operations recovered; GART programming separated from DMA fence completion in VMReceipt. Five tests written, unexecuted. No hardware operation.

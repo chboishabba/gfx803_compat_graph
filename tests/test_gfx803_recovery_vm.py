@@ -3,7 +3,7 @@ from pathlib import Path
 from dataclasses import replace
 import unittest
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"scripts"))
-from gfx803_recovery_vm import VMIdentity,VMReceipt,RecoveryEndpoint
+from gfx803_recovery_vm import VMIdentity,VMReceipt,RecoveryEndpoint,GART_STAGES
 from gfx803_recovery_assembly import Assembly
 from gfx803_recovery_device import Device
 from gfx803_recovery_owner import Owner
@@ -16,6 +16,11 @@ class VMTests(unittest.TestCase):
         self.v=VMReceipt(self.i)
         self.seq=0
     def complete_kind(self,kind):
+        if kind=="gart":
+            for stage in GART_STAGES:
+                self.seq+=1
+                self.assertTrue(self.v.observe_gart(stage,identity=self.i,generation=self.v.generation,epoch=self.v.move_epoch,seq=self.seq,verified=True))
+            return
         self.seq+=1;f="f"+str(self.seq)
         self.assertTrue(self.v.submit(kind,identity=self.i,generation=self.v.generation,epoch=self.v.move_epoch,seq=self.seq,fence=f))
         self.seq+=1
@@ -42,7 +47,7 @@ class VMTests(unittest.TestCase):
         self.assertFalse(self.v.complete(identity=self.i,generation=0,epoch=0,seq=2,fence="f",status=-5))
         self.assertFalse(self.v.admitted())
     def test_duplicate_fence(self):
-        self.assertTrue(self.v.submit("gart",identity=self.i,generation=0,epoch=0,seq=1,fence="f"))
+        self.assertTrue(self.v.submit("bo_pte",identity=self.i,generation=0,epoch=0,seq=1,fence="f"))
         self.assertFalse(self.v.submit("bo_pte",identity=self.i,generation=0,epoch=0,seq=2,fence="f"))
     def test_rebind_revokes(self):
         self.fill();self.v.rebind(replace(self.i,root_pd="new"));self.assertFalse(self.v.admitted())
@@ -64,7 +69,7 @@ class VMTests(unittest.TestCase):
         ep=self.endpoint()
         with self.assertRaises(ValueError):RecoveryEndpoint(ep.assembly,{}).admitted()
     def test_completed_fence_cannot_certify_second_operation(self):
-        self.complete_kind("gart")
+        self.complete_kind("bo_pte")
         self.assertFalse(self.v.submit("bo_pte",identity=self.i,
             generation=0,epoch=0,seq=self.seq+1,fence="f1"))
     def test_external_submission_fail_does_not_admit(self):
@@ -105,3 +110,21 @@ class VMTests(unittest.TestCase):
         self.assertTrue(ep.observe_query("one",QueryWitness(a,1,0,100,1,a,True,True),epoch=0))
         self.assertTrue(ep.assembly.free(a))
         self.assertFalse(ep.query_ready("one"))
+
+    def test_gart_request_not_completion(self):
+        for n,stage in enumerate(GART_STAGES[:-1],1):
+            self.assertTrue(self.v.observe_gart(stage,identity=self.i,generation=0,epoch=0,seq=n,verified=True))
+        self.assertNotIn("gart",self.v.completed)
+    def test_gart_order(self):
+        self.assertFalse(self.v.observe_gart("tlb_completion",identity=self.i,generation=0,epoch=0,seq=1,verified=True))
+    def test_gart_unknown_visibility(self):
+        self.assertTrue(self.v.observe_gart("inventory",identity=self.i,generation=0,epoch=0,seq=1,verified=True))
+        self.assertFalse(self.v.observe_gart("pte_write",identity=self.i,generation=0,epoch=0,seq=2,verified=False))
+        self.assertTrue(self.v.fault)
+    def test_gart_reset(self):
+        self.complete_kind("gart")
+        self.v.reset(1)
+        self.assertEqual(self.v.gart_stages,())
+        self.assertNotIn("gart",self.v.completed)
+    def test_no_synthetic_gart_fence(self):
+        self.assertFalse(self.v.submit("gart",identity=self.i,generation=0,epoch=0,seq=1,fence="f"))
