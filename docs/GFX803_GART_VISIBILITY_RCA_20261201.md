@@ -7,3 +7,8 @@ vi.c blob e926d09128e0b0d92ea3c4b8ec2d2188c23f9456 direct HDP flush writes then 
 Historical November journal blob c26f8b400618dcbbd95916c2495b4848578742b6 lines 30/343 same 256M table address 0x000000F400380000; lines 33/346 VRAM lost; no MC idle warning or explicit firmware load failure. Address equality not PTE content validity. No new causal attribution.
 
 Existing VMReceipt now models GART CPU-side programming as ordered inventory/PTE/HDP visibility/TLB completion supplied witnesses rather than fictitious DMA fence. Reset/move/rebind revoke stages; repeated BO PTE submission revokes downstream readiness; endpoint rebind clears query evidence. Five tests written, migrated fixtures. These are abstract conservative requirements, not assertion that each hardware step requires an independent explicit acknowledgement. Shared VM flush/PASID fences, pending dependency ordering and exact backing inventory still open. No tests executed, no kernel change or GPU execution.
+
+
+## HIQ publication cache policy
+
+See [HIQ audit](GFX803_HIQ_PUBLICATION_RCA_20261201.md). Existing WC policy and publication barriers identified; narrow FED pre-publication rollback RFC, caller batching audit and exact deployed validation pending. No execution.

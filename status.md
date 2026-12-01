@@ -472,3 +472,8 @@ See [backing audit](docs/GFX803_GTT_BACKING_RECOVERY_20261201.md). stop_cpsch fr
 ## GART visibility reconstruction
 
 See [GART audit](docs/GFX803_GART_VISIBILITY_RCA_20261201.md). Existing GTT rebuild and normal IB HDP operations recovered; GART programming separated from DMA fence completion in VMReceipt. Five tests written, unexecuted. No hardware operation.
+
+
+## HIQ publication cache policy
+
+See [HIQ audit](docs/GFX803_HIQ_PUBLICATION_RCA_20261201.md). Existing WC policy and publication barriers identified; narrow FED pre-publication rollback RFC, caller batching audit and exact deployed validation pending. No execution.

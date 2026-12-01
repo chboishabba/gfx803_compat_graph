@@ -17,3 +17,8 @@ Exact upstream v7.3 include/linux/dma-fence.h blob ffa99b930843e2d1eaf62e042eb47
 ## GTT backing lifetime
 
 See [backing audit](GFX803_GTT_BACKING_RECOVERY_20261201.md). stop_cpsch frees fence suballocation despite failed unmap; pool overlap witness added to existing Owner. Actual stale write unobserved, tests unexecuted, exact deployed source and complete retirement correction open.
+
+
+## HIQ publication cache policy
+
+See [HIQ audit](GFX803_HIQ_PUBLICATION_RCA_20261201.md). Existing WC policy and publication barriers identified; narrow FED pre-publication rollback RFC, caller batching audit and exact deployed validation pending. No execution.
