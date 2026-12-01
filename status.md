@@ -417,3 +417,8 @@ Extended existing collector with bracketed realtime/monotonic anchor; extended j
 ## P0-H historical adapters and passive runner
 
 Added gfx803_host_progress_history.py, eight regression cases and run_gfx803_host_progress.sh. Journal JSON export preserves boot and receive timestamp separately from unknown actual occurrence; heartbeat requires original preflight boot identity. Conditional bracketed wall alignment rejects inconsistent offsets, cross-boot and extrapolation; cannot certify absence of unobserved clock steps. Offline join records malformed lines and capture footer status, never turns journal receive time into causal event time. Runner performs host-progress unit tests before passive capture and offline report; new local directory only. No execution yet; persistence blocking, full provenance and actual raw artifact join remain open. Case4 frozen; kernel correction separate.
+
+
+## P0-M memory transaction progress
+
+See [working document](docs/GFX803_MEMORY_PROGRESS_P0_20261201.md). Bounded CPU copy control and offline operation lifecycle join implemented; nine-lane matrix, GPU lanes declarative only. Seven tests written, not executed. Memory transaction hypothesis remains unproven; no SDMA attribution from copy API names. Case4 frozen, kernel correction independent.
