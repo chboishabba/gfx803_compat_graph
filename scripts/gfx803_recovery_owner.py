@@ -7,6 +7,19 @@ device observations. Nothing here calls HIP, KFD, IOCTLs or resets hardware.
 from dataclasses import dataclass, field
 from gfx803_hiq_lifetime import Allocation
 
+
+@dataclass(frozen=True)
+class BackingRange:
+    """Physical pool identity plus half-open byte interval, not a GPU VA."""
+    pool: str
+    start: int
+    end: int
+    def __post_init__(self):
+        if not self.pool or type(self.start) is not int or type(self.end) is not int or not 0<=self.start<self.end:
+            raise ValueError("invalid backing range")
+    def overlaps(self,other):
+        return self.pool==other.pool and self.start<other.end and other.start<self.end
+
 @dataclass
 class Record:
     allocation: Allocation
@@ -17,6 +30,7 @@ class Record:
     quarantined: bool = False
     retired: bool = False
     freed: bool = False
+    backing: BackingRange | None = None
 
 @dataclass
 class Owner:
@@ -32,19 +46,25 @@ class Owner:
         if not self.boot or not self.device or type(self.generation) is not int or self.generation < 0:
             raise ValueError("invalid owner identity")
 
-    def register(self, a):
+    def register(self, a, *, backing=None):
         if not isinstance(a, Allocation) or (a.boot, a.device, a.generation) != (self.boot, self.device, self.generation):
             raise ValueError("allocation does not belong to current owner generation")
         if a in self.records or a in self.released:
             raise ValueError("allocation identity reused")
         if a.serial < 0 or not a.kind:
             raise ValueError("invalid allocation")
-        self.records[a] = Record(a, self.generation)
+        if backing is not None:
+            if not isinstance(backing,BackingRange):raise ValueError("invalid backing")
+            for row in self.records.values():
+                if row.backing is not None and backing.overlaps(row.backing) and not row.freed:
+                    raise ValueError("overlapping live backing")
+        self.records[a] = Record(a, self.generation, backing=backing)
 
     def expose(self, a, *, hqd=False, dirty=False):
         row = self.records.get(a)
         if row is None or row.freed or row.retired or row.quarantined:
             raise ValueError("invalid allocation exposure")
+        if row.generation!=self.generation:raise ValueError("stale allocation exposure")
         row.exposed = True
         row.hqd_active |= bool(hqd)
         row.packet_dirty |= bool(dirty)

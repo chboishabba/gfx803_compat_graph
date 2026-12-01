@@ -12,3 +12,8 @@ Extend existing HIQ lifetime module with abstract per-attempt witness and six ne
 ## Completion origin weld
 
 Exact upstream v7.3 include/linux/dma-fence.h blob ffa99b930843e2d1eaf62e042eb4716a89bd889a: status 0 pending, 1 success, negative error. Corrected VMReceipt, require explicit hardware origin for positive completion; pending does not fault, new submission revokes same-kind readiness and outstanding operations block admission. RecoveryEndpoint now requires per-chain current epoch query witness bound to live owned fence allocation; stale, freed, dirty, retired or quarantined allocation cannot certify. Reset/rebind clear query witnesses. Six additional tests written, prior tests migrated. This is conservative abstract supplied evidence, not authenticated hardware proof. GART CPU programming versus actual DMA fences, shared flush/PASID fence, dependency ordering, healthy exposed owner admission and fresh allocation registration still need correction. No tests executed, no GPU or kernel operation.
+
+
+## GTT backing lifetime
+
+See [backing audit](GFX803_GTT_BACKING_RECOVERY_20261201.md). stop_cpsch frees fence suballocation despite failed unmap; pool overlap witness added to existing Owner. Actual stale write unobserved, tests unexecuted, exact deployed source and complete retirement correction open.
