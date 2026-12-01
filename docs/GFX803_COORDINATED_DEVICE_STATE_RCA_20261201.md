@@ -9,3 +9,8 @@ After line 350 all 86 gfx timeout records include distinct signaled sequence num
 Ten UFW network log records at 12:42:43 after second reset, six before first timeout; establishes some host-side logging during recovery, not worker or IRQ service guarantees. No raw fan/temperature history in retained kernel journal. Historical ComfyUI archive lines 480 onward reports attention-dependent power throttling and VRAM usage; speaker attribution and exact incident identity not established, not a timestamped sensor trace. User's current full-speed fan report remains separate.
 
 Next: reuse existing recovery witness/VM/HIQ models for origin-tagged fence outcomes, distinguish hardware fence success from forced cancellation and observe firmware/thermal acknowledgments per reset generation. No GPU operation or patch deployment. Connector text scan executed; no Python tests run.
+
+
+## Writeback query identity
+
+See [writeback audit](GFX803_WRITEBACK_RCA_20261201.md). Fixed KFD token 10 -> 100, explicit firmware write-ack request, ignored query errno; conditional late-write alias requires retirement/reuse evidence. Existing HIQ model extended, six tests unexecuted. No GPU launch.

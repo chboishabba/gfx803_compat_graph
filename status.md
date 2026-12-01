@@ -452,3 +452,8 @@ See [fan-control RCA](docs/GFX803_POLARIS_FAN_RECOVERY_RCA_20261201.md). Operato
 ## Coordinated device state / historical fence origin
 
 See [fence audit](docs/GFX803_COORDINATED_DEVICE_STATE_RCA_20261201.md). 86 post-second-reset gfx timeouts with advancing software sequences; force_completion can synthesize advancement with error status. Fixed reset masks are requested scope, not fault status. Actual hardware completion and initiating mechanism remain unknown. Historical scan executed; no GPU operations.
+
+
+## Writeback query identity
+
+See [writeback audit](docs/GFX803_WRITEBACK_RCA_20261201.md). Fixed KFD token 10 -> 100, explicit firmware write-ack request, ignored query errno; conditional late-write alias requires retirement/reuse evidence. Existing HIQ model extended, six tests unexecuted. No GPU launch.

@@ -84,3 +84,28 @@ def preemption(unmap_rc,query_rc,wait_rc,hiq_ok,sdma_ok):
     if not hiq_ok or not sdma_ok:
         return dict(phase="engine_check",rc=-62,runlist_retired=False)
     return dict(phase="complete",rc=0,runlist_retired=True)
+
+@dataclass(frozen=True)
+class QueryWitness:
+    """Abstract per-attempt identity, not a claim that hardware emits this ID."""
+    allocation: Allocation
+    attempt: int
+    submit_rc: int
+    observed_value: int
+    origin_attempt: int | None
+    origin_allocation: Allocation | None
+    published: bool | None
+    write_ack: bool | None
+
+def query_outcome(w):
+    # Fixed hardware token is not a unique attempt identifier.
+    if w.submit_rc != 0:
+        return "submission_failed"
+    if w.published is not True:
+        return "publication_unobserved"
+    if w.observed_value != 100:
+        return "expected_value_not_observed"
+    if (w.origin_attempt != w.attempt or w.origin_allocation != w.allocation
+            or w.write_ack is not True):
+        return "matching_value_origin_unproved"
+    return "scoped_ack_observed"
