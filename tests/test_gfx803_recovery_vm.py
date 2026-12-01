@@ -8,7 +8,7 @@ from gfx803_recovery_assembly import Assembly
 from gfx803_recovery_device import Device
 from gfx803_recovery_owner import Owner
 from gfx803_recovery_witness import Scope,Recovery
-from gfx803_hiq_lifetime import Allocation
+from gfx803_hiq_lifetime import Allocation,QueryWitness
 
 class VMTests(unittest.TestCase):
     def setUp(self):
@@ -19,7 +19,7 @@ class VMTests(unittest.TestCase):
         self.seq+=1;f="f"+str(self.seq)
         self.assertTrue(self.v.submit(kind,identity=self.i,generation=self.v.generation,epoch=self.v.move_epoch,seq=self.seq,fence=f))
         self.seq+=1
-        self.assertTrue(self.v.complete(identity=self.i,generation=self.v.generation,epoch=self.v.move_epoch,seq=self.seq,fence=f,status=0))
+        self.assertTrue(self.v.complete(identity=self.i,generation=self.v.generation,epoch=self.v.move_epoch,seq=self.seq,fence=f,status=1,origin="hardware"))
     def fill(self):
         for k in ("gart","bo_pte","vm_flush","pasid_map"): self.complete_kind(k)
     def test_complete(self):
@@ -32,7 +32,7 @@ class VMTests(unittest.TestCase):
     def test_old_completion_after_reset(self):
         self.v.submit("vm_flush",identity=self.i,generation=0,epoch=0,seq=1,fence="f")
         self.assertTrue(self.v.reset(1))
-        self.assertFalse(self.v.complete(identity=self.i,generation=0,epoch=0,seq=2,fence="f",status=0))
+        self.assertFalse(self.v.complete(identity=self.i,generation=0,epoch=0,seq=2,fence="f",status=1,origin="hardware"))
     def test_move_revokes(self):
         self.fill();self.v.move(identity=self.i,generation=0);self.assertFalse(self.v.admitted())
     def test_cross_pasid(self):
@@ -53,7 +53,7 @@ class VMTests(unittest.TestCase):
     def endpoint(self):
         s=Scope("boot","gpu",7,"vm","q","bo","back","pte","f","gfx","compute")
         d=Device({"one":Recovery(s,nodes=("n",))},frozenset({"one"}))
-        o=Owner("boot","gpu");a=Allocation("boot","gpu",0,1,"IB");o.register(a)
+        o=Owner("boot","gpu");a=Allocation("boot","gpu",0,1,"fence");o.register(a)
         return RecoveryEndpoint(Assembly(d,o,{"one":(a,)}),{"one":self.v})
     def test_endpoint_reset_all_three(self):
         ep=self.endpoint();self.assertFalse(ep.admitted());self.assertTrue(ep.reset(1))
@@ -71,3 +71,37 @@ class VMTests(unittest.TestCase):
         self.assertFalse(self.v.submit("bo_pte",identity=self.i,
             generation=0,epoch=0,seq=1,fence="f",rc=-5))
         self.assertFalse(self.v.admitted())
+
+    def test_pending_then_success(self):
+        self.v.submit("vm_flush",identity=self.i,generation=0,epoch=0,seq=1,fence="f")
+        self.assertFalse(self.v.complete(identity=self.i,generation=0,epoch=0,seq=2,fence="f",status=0))
+        self.assertFalse(self.v.fault)
+        self.assertTrue(self.v.complete(identity=self.i,generation=0,epoch=0,seq=3,fence="f",status=1,origin="hardware"))
+    def test_forced_not_hardware(self):
+        self.v.submit("vm_flush",identity=self.i,generation=0,epoch=0,seq=1,fence="f")
+        self.assertFalse(self.v.complete(identity=self.i,generation=0,epoch=0,seq=2,fence="f",status=1,origin="forced"))
+        self.assertFalse(self.v.admitted())
+    def test_pending_update_revokes(self):
+        self.fill()
+        self.assertTrue(self.v.submit("bo_pte",identity=self.i,generation=0,epoch=0,seq=self.seq+1,fence="new"))
+        self.assertFalse(self.v.admitted())
+    def test_query_reset_revokes(self):
+        ep=self.endpoint()
+        a=next(iter(ep.assembly.owner.records))
+        w=QueryWitness(a,1,0,100,1,a,True,True)
+        self.assertTrue(ep.observe_query("one",w,epoch=0))
+        self.assertTrue(ep.query_ready("one"))
+        self.assertTrue(ep.reset(1))
+        self.assertFalse(ep.query_ready("one"))
+    def test_query_stale_origin(self):
+        ep=self.endpoint()
+        a=next(iter(ep.assembly.owner.records))
+        w=QueryWitness(a,2,0,100,1,a,True,True)
+        self.assertFalse(ep.observe_query("one",w,epoch=0))
+        self.assertFalse(ep.query_ready("one"))
+    def test_query_freed_revokes(self):
+        ep=self.endpoint()
+        a=next(iter(ep.assembly.owner.records))
+        self.assertTrue(ep.observe_query("one",QueryWitness(a,1,0,100,1,a,True,True),epoch=0))
+        self.assertTrue(ep.assembly.free(a))
+        self.assertFalse(ep.query_ready("one"))
