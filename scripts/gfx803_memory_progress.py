@@ -56,6 +56,7 @@ def analyse(rows):
     groups={};warnings=[]
     for n,e in enumerate(rows,1):
         keys=("boot_id","run_id","backend","lane","operation")
+        if e.get("stage") not in STAGES:continue
         if any(k not in e for k in keys) or not all(isinstance(e[k],str) and e[k] for k in keys[:-1]) or type(e["operation"]) is not int:
             warnings.append(n);continue
         key=tuple(e[k] for k in keys)
