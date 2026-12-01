@@ -103,3 +103,8 @@ Use previously captured JSONL on a healthy host:
     python3 scripts/gfx803_kfd_event_correlation.py --events /path/to/existing-events.jsonl --out /tmp/gfx803_svm_witness_new.json
 
 **No such event stream survived the November GPU crash.** These inputs must be created with separately reviewed trace configuration on a recoverable host, then checked for completeness/drops and consistent monotonic clock domain. Listing available tracepoints is read-only; **enabling** ftrace is not. Missing events do not prove a negative when trace coverage is incomplete. Existing tests are committed, not claimed to have passed a Python or kernel test run.
+
+
+## Initiating fault implementation cut
+
+Existing SVM RFC declaration syntax corrected; userptr EFAULT restoration path distinguished from initial acquisition failure and failed quiesce. See [audit](GFX803_INITIATING_FAULT_IMPLEMENTATION_20261201.md). No compile or hardware execution.

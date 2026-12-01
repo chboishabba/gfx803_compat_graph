@@ -7,7 +7,7 @@ diff --git a/drivers/gpu/drm/amd/amdkfd/kfd_priv.h b/drivers/gpu/drm/amd/amdkfd/
  	spinlock_t			deferred_list_lock;
 -	atomic_t			evicted_ranges;
 +	/* Serialize XNACK-off SVM invalidation until queue quiesce finishes. */
-+	struct mutex			evict_lock
++	struct mutex			evict_lock;
 +	atomic_t			evicted_ranges;
  	atomic_t			drain_pagefaults;
  	struct delayed_work		restore_work;
