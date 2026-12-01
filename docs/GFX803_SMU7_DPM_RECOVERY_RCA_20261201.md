@@ -9,3 +9,8 @@ Upstream hwmgr_resume checks phm_enable_dynamic_state_management, pp_resume retu
 Historical EDC warning after VRAM loss is consistent with masked nonzero return, not proof of causality or exact errno. No SMU response message in retained log; debug-only unsupported command remains possible. New diagnostic-only RFC logs EDC returned errno at existing callsite, no behavior change. Review exact source patch application and error severity before deployment. Next: retain per-stage outcome ledger, classify optional unsupported versus required service failure, preserve first required error and verify unwind/thermal protection before proposing actual admission change. Independently continue KFD/HIQ/GPUVM corrections.
 
 No kernel build, patch application or GPU execution. Case4 frozen.
+
+
+## Fan-control recovery discriminator
+
+See [fan-control RCA](GFX803_POLARIS_FAN_RECOVERY_RCA_20261201.md). Operator reports full-speed fan during crashes versus roughly 80 C/40% normal load; timing unknown. Upstream fan-control flag can claim enabled on command failure, thermal start discards fan returns, Polaris fan-table fallback clears capability and returns zero. Separate valid fallback, thermal event, user control and masked SMU failure. Diagnostic-only errno RFC; no thermal settings changed, no GPU execution or case4 replay. Exact deployed source and acceptance remain open.
