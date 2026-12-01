@@ -487,3 +487,6 @@ See [coordinated-state reconciliation](docs/GFX803_CROSS_INCIDENT_COORDINATION_2
 ## Initiating fault implementation cut
 
 Existing SVM RFC declaration syntax corrected; userptr EFAULT restoration path distinguished from initial acquisition failure and failed quiesce. See [audit](docs/GFX803_INITIATING_FAULT_IMPLEMENTATION_20261201.md). No compile or hardware execution.
+
+
+HIQ implementation: new runlist unpublished cleanup RFC dependent on FED rollback; preserve existing IB on duplicate allocation. Higher-level suspend and uninit ignore stop errors; full quarantine still required. No build or GPU execution.
