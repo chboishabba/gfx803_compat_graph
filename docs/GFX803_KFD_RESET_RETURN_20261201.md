@@ -1,0 +1,3 @@
+# KFD reset return propagation
+
+Upstream v7.3 amdgpu_device.c 9269e780feb730d881697b0663318718c777d98a: sched_resume starts scheduler and logs ASIC success before gpu_resume invokes KFD post_reset. Existing gpu_recover publishes reset_res and emits DRM_WEDGE_RECOVERY_NONE only if r==0. New RFC returns first bare-metal KFD post-reset failure while preserving existing cleanup. Does not change early success print or scheduler restart. Pre-reset stop failure must not abort necessary hardware reset; device-owned quarantine still required. Crucially guilty job already signaled can skip hardware reset entirely; post_reset entry is not retirement evidence. SRIOV separate. Exact deployed source, compile, patch application and physical acceptance outstanding. No GPU operation.

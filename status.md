@@ -490,3 +490,6 @@ Existing SVM RFC declaration syntax corrected; userptr EFAULT restoration path d
 
 
 HIQ implementation: new runlist unpublished cleanup RFC dependent on FED rollback; preserve existing IB on duplicate allocation. Higher-level suspend and uninit ignore stop errors; full quarantine still required. No build or GPU execution.
+
+
+KFD post-reset return RFC staged; skipped hardware reset is not retirement evidence. Early scheduler restart and device-owned quarantine remain open. No build or GPU execution.
