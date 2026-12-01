@@ -9,3 +9,8 @@ Exact upstream v7.3 smu7_hwmgr.c blob bdf1e489369e6ef67ccf9dfa2ef45516c6062129, 
 smu7_enable_dpm_tasks uses PP_ASSERT_WITH_CODE to assign nonzero result and continue subsequent SCLK, voltage, ULV, deep sleep, DIDT and DPM work. Macro blob cea65093b6ad8ec685f4c7a4ba850c255a3452f6. hwmgr_resume (blob 4d553be56396f399c92511a3961744fcd80e9efc) propagates phm_enable_dynamic_state_management nonzero; pp_resume forwards hwmgr_resume. Need trace exact CachyOS source and reset-specific PM wrapper, not assume outer recovery ignored this return. Capture command ID, response, enable/disable branch, firmware identity and PM recovery result before changing any power settings. Do not disable thermal/EDC protections. No kernel change.
 
 Added offline parser and three tests including original journal fixture. JS scan executed via connector; Python tests not executed. No GPU access, case4 frozen.
+
+
+## SMU7 return-path audit
+
+See [SMU7 audit](GFX803_SMU7_DPM_RECOVERY_RCA_20261201.md). Upstream smu7_enable_dpm_tasks accumulates errors but returns zero; earlier result also overwritten by default-table setup. Outer bare-metal phase2/3 return gates already exist. EDC optional unsupported versus mandatory failure classification and unwind still open; diagnostic errno-only RFC, not a deployable recovery fix. No tests or hardware execution.
