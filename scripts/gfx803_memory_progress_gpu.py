@@ -12,6 +12,7 @@ import os
 from pathlib import Path
 import sys
 import time
+from gfx803_memory_runtime import mapped_identity,verify_expected,FAMILIES
 
 LANES=("resident_compute","h2d","d2h","d2d")
 ACK="INDEPENDENT RECOVERABLE GPU"
@@ -25,7 +26,7 @@ def validate(lane,size,iterations,pinned,renew):
     if renew and lane=="resident_compute":
         raise ValueError("resident compute requires stable buffers")
 
-def run(torch,fp,lane,size,iterations,pinned=False,renew=False,nonblocking=False):
+def run(torch,fp,lane,size,iterations,pinned=False,renew=False,nonblocking=False,expected_hashes=None):
     validate(lane,size,iterations,pinned,renew)
     props=torch.cuda.get_device_properties(0)
     arch=str(getattr(props,"gcnArchName",getattr(props,"gcn_arch_name","")))
@@ -38,7 +39,10 @@ def run(torch,fp,lane,size,iterations,pinned=False,renew=False,nonblocking=False
             lane=lane,backend="hip",monotonic_ns=time.monotonic_ns(),**kw))+"\n")
         fp.flush()
         os.fsync(fp.fileno())
-    emit("runtime",arch=arch,torch=str(torch.__version__),hip=str(torch.version.hip),
+    if expected_hashes is None:raise ValueError("expected runtime hashes required")
+    identity=mapped_identity(Path("/proc/self/maps").read_text().splitlines())
+    verify_expected(identity,expected_hashes)
+    emit("runtime",runtime_identity=identity,arch=arch,torch=str(torch.__version__),hip=str(torch.version.hip),
          kernel=os.uname().release,pid=os.getpid(),bytes=size,pinned=pinned,renew=renew,
          nonblocking=nonblocking,engine_attribution="unobserved",
          environment={k:os.environ.get(k) for k in ("HSA_ENABLE_SDMA","HIP_LAUNCH_BLOCKING","HSA_OVERRIDE_GFX_VERSION","ROCR_VISIBLE_DEVICES","HIP_VISIBLE_DEVICES")},
@@ -89,6 +93,7 @@ def main():
     p.add_argument("--iterations",type=int,default=2)
     for flag in ("pinned","renew","nonblocking","arm"):
         p.add_argument("--"+flag,action="store_true")
+    p.add_argument("--runtime-manifest",type=Path)
     a=p.parse_args()
     validate(a.lane,a.size,a.iterations,a.pinned,a.renew)
     if not a.arm:
@@ -97,7 +102,11 @@ def main():
     if not sys.stdin.isatty() or input("Independent recoverable hardware only. Type "+ACK+": ")!=ACK:
         print("Disarmed.")
         return 2
+    if a.runtime_manifest is None:p.error("runtime manifest required")
+    expected=json.loads(a.runtime_manifest.read_text())
+    if set(expected)!=set(FAMILIES) or any(not isinstance(v,str) or len(v)!=64 or any(c not in "0123456789abcdef" for c in v) for v in expected.values()):
+        p.error("manifest requires three lowercase SHA256 hashes")
     with a.output.open("x") as fp:
         import torch
-        return 0 if run(torch,fp,a.lane,a.size,a.iterations,a.pinned,a.renew,a.nonblocking) else 1
+        return 0 if run(torch,fp,a.lane,a.size,a.iterations,a.pinned,a.renew,a.nonblocking,expected) else 1
 if __name__=="__main__":sys.exit(main())
