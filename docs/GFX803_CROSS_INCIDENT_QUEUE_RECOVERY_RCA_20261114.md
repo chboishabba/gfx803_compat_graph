@@ -207,3 +207,8 @@ The [61-entry original source/URL ledger](GFX803_EXTERNAL_REFERENCE_LEDGER_20261
 ## 30 November — P0-H host-progress lane
 
 See [host progress, scheduling and completion attribution](GFX803_HOST_PROGRESS_P0_20261130.md). Host CPU saturation, per-thread starvation, CPU preemption latency, kernel lock waits, IRQ/workqueue completion, memory reclaim and I/O/NFS pressure are not comprehensively excluded. Emergency TTY usability bounds persistent total host lockup only; GPU queue preemption failure is not CPU preemption evidence. H0–H7 deliverables and falsifiers are authoritative in the linked working document. Reuse existing CPU hotspot, WhisperX pressure-control and durable heartbeat infrastructure. Extend causal state with CPU progress C, lock dependencies L and interrupt/completion progress I. Parallel P0 lane, not a prerequisite for independent kernel error-handling fixes. No reliable original crash reproduction prerequisite for implementation; case4 frozen. Raw telemetry not reopened; no tests or new capture executed.
+
+
+## December 1 cross-incident reconciliation
+
+See [coordinated-state reconciliation](GFX803_CROSS_INCIDENT_COORDINATION_20261201.md). Raw November journal and March notes reopened; EDC after first reported stall, successful matched binary controls do not test recovery. Prioritize coherent kernel retirement and error propagation; original trigger and actual writeback corruption remain unresolved. No tests or GPU access.

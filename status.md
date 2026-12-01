@@ -477,3 +477,8 @@ See [GART audit](docs/GFX803_GART_VISIBILITY_RCA_20261201.md). Existing GTT rebu
 ## HIQ publication cache policy
 
 See [HIQ audit](docs/GFX803_HIQ_PUBLICATION_RCA_20261201.md). Existing WC policy and publication barriers identified; narrow FED pre-publication rollback RFC, caller batching audit and exact deployed validation pending. No execution.
+
+
+## December 1 cross-incident reconciliation
+
+See [coordinated-state reconciliation](docs/GFX803_CROSS_INCIDENT_COORDINATION_20261201.md). Raw November journal and March notes reopened; EDC after first reported stall, successful matched binary controls do not test recovery. Prioritize coherent kernel retirement and error propagation; original trigger and actual writeback corruption remain unresolved. No tests or GPU access.
