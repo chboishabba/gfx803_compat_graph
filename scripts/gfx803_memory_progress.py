@@ -13,6 +13,7 @@ import time
 LANES={
  "host_copy":("cpu","host memory copy"),
  "resident_compute":("gpu","resident compute; validation readback separate"),
+ "tensor_switch":("gpu","reduced historical convolution switch; exact FP32 CPU reference"),
  "h2d":("gpu","host to device"),
  "d2h":("gpu","device to host"),
  "d2d":("gpu","device to device"),
@@ -33,6 +34,24 @@ def payload_receipt(expected, observed):
         observed_bytes=len(observed),first_mismatch=first,
         expected_byte=expected[first] if first is not None and first<len(expected) else None,
         observed_byte=observed[first] if first is not None and first<len(observed) else None)
+
+def comparison_plan():
+    """Declarative; each arm requires explicit independent hardware arming."""
+    base=dict(size=4096,iterations=3,pinned=False,renew=False,nonblocking=False)
+    arms={lane+"_base":dict(base,lane=lane) for lane in
+          ("resident_compute","h2d","d2h","d2d","tensor_switch")}
+    pairs=[]
+    for lane in ("h2d","d2h","d2d"):
+        for factor in ("renew","nonblocking")+(("pinned",) if lane!="d2d" else ()):
+            name=lane+"_"+factor
+            arms[name]=dict(arms[lane+"_base"],**{factor:True})
+            pairs.append(dict(reference=lane+"_base",variant=name,factor=factor))
+    return dict(arms=arms,pairs=pairs,auto_execute=False,case4="frozen",
+                runtime_control="same pinned manifest per pair",
+                limitations=["renewal is allocator-level, not physical reuse",
+                    "nonblocking is API request, not observed overlap",
+                    "pinning does not prove SVM activation",
+                    "reduced tensor switch does not identify solver"])
 
 def plan():
     return {k:dict(backend=v[0],question=v[1],executable=v[0]=="cpu",
@@ -150,11 +169,15 @@ def main():
     p.add_argument("--output",type=Path,required=True)
     p.add_argument("--cpu",action="store_true")
     p.add_argument("--audit-gpu",type=Path)
+    p.add_argument("--comparisons",action="store_true")
     p.add_argument("--size",type=int,default=65536)
     p.add_argument("--iterations",type=int,default=16)
     p.add_argument("--renew",action="store_true")
     a=p.parse_args()
-    if a.audit_gpu:
+    if a.comparisons:
+        if a.cpu or a.audit_gpu:p.error("choose one mode")
+        with a.output.open("x") as fp:json.dump(comparison_plan(),fp,indent=2)
+    elif a.audit_gpu:
         if a.cpu:p.error("choose one mode")
         try:rows=[json.loads(line) for line in a.audit_gpu.read_text().splitlines()]
         except (ValueError,OSError):rows=[]

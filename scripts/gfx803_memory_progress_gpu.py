@@ -15,20 +15,22 @@ import time
 from gfx803_memory_runtime import mapped_identity,verify_expected,FAMILIES
 from gfx803_memory_progress import payload_receipt
 
-LANES=("resident_compute","h2d","d2h","d2d")
+LANES=("resident_compute","h2d","d2h","d2d","tensor_switch")
 ACK="INDEPENDENT RECOVERABLE GPU"
-def validate(lane,size,iterations,pinned,renew):
+def validate(lane,size,iterations,pinned,renew,nonblocking=False):
     if lane not in LANES or type(size) is not int or not 256<=size<=65536:
         raise ValueError("single small lane only")
     if type(iterations) is not int or not 1<=iterations<=8:
         raise ValueError("iteration cap")
     if pinned and lane not in ("h2d","d2h"):
         raise ValueError("pinning only for host transfer")
+    if lane=="tensor_switch" and (size!=4096 or iterations!=3 or pinned or renew or nonblocking):
+        raise ValueError("tensor switch requires fixed plan and three synchronous operations")
     if renew and lane=="resident_compute":
         raise ValueError("resident compute requires stable buffers")
 
 def run(torch,fp,lane,size,iterations,pinned=False,renew=False,nonblocking=False,expected_hashes=None):
-    validate(lane,size,iterations,pinned,renew)
+    validate(lane,size,iterations,pinned,renew,nonblocking)
     props=torch.cuda.get_device_properties(0)
     arch=str(getattr(props,"gcnArchName",getattr(props,"gcn_arch_name","")))
     if not torch.version.hip or arch.split(":")[0]!="gfx803":
@@ -49,6 +51,8 @@ def run(torch,fp,lane,size,iterations,pinned=False,renew=False,nonblocking=False
          environment={k:os.environ.get(k) for k in ("HSA_ENABLE_SDMA","HIP_LAUNCH_BLOCKING","HSA_OVERRIDE_GFX_VERSION","ROCR_VISIBLE_DEVICES","HIP_VISIBLE_DEVICES")},
          mapped_libraries=sorted({line.split()[-1] for line in Path("/proc/self/maps").read_text().splitlines()
             if any(k in line for k in ("libamdhip64.so","libhsa-runtime64.so","libtorch_hip.so"))}))
+    if lane=="tensor_switch":
+        return run_tensor_switch(torch,emit)
     with torch.no_grad():
         a=b=host=out=None
         for i in range(iterations):
@@ -92,6 +96,48 @@ def run(torch,fp,lane,size,iterations,pinned=False,renew=False,nonblocking=False
     emit("run_end",ok=True)
     return True
 
+def run_tensor_switch(torch,emit):
+    """Reduced historical monitor -> transpose-conv -> monitor sequence.
+    Integer-valued FP32 operands give an exact CPU arithmetic oracle.
+    """
+    F=torch.nn.functional
+    with torch.no_grad():
+        mx0=(torch.arange(512,dtype=torch.int64)%7-3).float().reshape(1,8,8,8)
+        mw0=(torch.arange(64,dtype=torch.int64)%5-2).float().reshape(8,8,1,1)
+        tx0=(torch.arange(128,dtype=torch.int64)%7-3).float().reshape(1,8,4,4)
+        tw0=(torch.arange(1024,dtype=torch.int64)%5-2).float().reshape(8,8,4,4)
+        refs=(F.conv2d(mx0,mw0),F.conv_transpose2d(tx0,tw0,stride=2,padding=1))
+        for i,label in enumerate(("monitor_before","transpose_trigger","monitor_after")):
+            emit("setup_begin",i,tensor_role=label)
+            if i==0:mx,mw=mx0.cuda(),mw0.cuda()
+            if i==1:tx,tw=tx0.cuda(),tw0.cuda()
+            ref=refs[1 if i==1 else 0].contiguous()
+            ref[ref==0]=0.0
+            expected=ref.numpy().tobytes()
+            torch.cuda.synchronize()
+            emit("allocated",i,bytes=len(expected),allocation_epoch=0,
+                 expected_sha256=hashlib.sha256(expected).hexdigest(),
+                 tensor_role=label,backing_identity="unobserved")
+            emit("submitted",i)
+            result=F.conv_transpose2d(tx,tw,stride=2,padding=1) if i==1 else F.conv2d(mx,mw)
+            emit("api_return",i)
+            torch.cuda.synchronize()
+            emit("completed",i,completion="host_synchronize_return")
+            emit("verify_begin",i)
+            actual=result.cpu().contiguous()
+            torch.cuda.synchronize()
+            # Normalize signed zero; its sign is not a numerical divergence.
+            actual[actual==0]=0.0
+            receipt=payload_receipt(expected,actual.numpy().tobytes())
+            receipt["tensor_role"]=label
+            receipt["first_mismatch_element"]=None if receipt["first_mismatch"] is None else receipt["first_mismatch"]//4
+            emit("verified",i,**receipt)
+            if not receipt["ok"]:
+                emit("run_end",ok=False,first_failed_operation=i)
+                return False
+    emit("run_end",ok=True)
+    return True
+
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("--lane",choices=LANES,required=True)
@@ -102,7 +148,7 @@ def main():
         p.add_argument("--"+flag,action="store_true")
     p.add_argument("--runtime-manifest",type=Path)
     a=p.parse_args()
-    validate(a.lane,a.size,a.iterations,a.pinned,a.renew)
+    validate(a.lane,a.size,a.iterations,a.pinned,a.renew,a.nonblocking)
     if not a.arm:
         print("Plan only; no HIP initialized.")
         return 0

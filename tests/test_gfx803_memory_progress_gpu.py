@@ -7,7 +7,7 @@ from gfx803_memory_progress import analyse
 
 class GPUPlan(unittest.TestCase):
     def test_single_lane(self):
-        for lane in LANES:validate(lane,4096,2,False,False)
+        for lane in LANES:validate(lane,4096,3 if lane=="tensor_switch" else 2,False,False)
     def test_pressure_cap(self):
         with self.assertRaises(ValueError):validate("h2d",65537,2,False,False)
     def test_iteration_cap(self):

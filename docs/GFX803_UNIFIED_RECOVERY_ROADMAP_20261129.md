@@ -289,3 +289,6 @@ KFD post-reset return RFC staged; skipped hardware reset is not retirement evide
 
 
 P0 reproduction-first: see GFX803_REPRODUCTION_P0_20261202.md in docs. Strict versioned first-divergence audit and resident chain implemented in existing harness. Kernel RFC promotion frozen; tests written not executed; no GPU execution.
+
+
+P0 reproduction: matched one-factor plan, reduced historical convolution-switch oracle and strict host join source-written. No tests executed, no GPU launch. Pair receipt admission and independent evidence remain open.
