@@ -45,14 +45,14 @@ def verify_expected(observed,expected):
     if any(observed[k]["sha256"]!=expected[k] for k in FAMILIES):
         raise ValueError("runtime hash mismatch")
 
-def pci_identity(bdf,root=Path("/sys/bus/pci/devices")):
+def pci_identity(bdf,root=Path("/sys/bus/pci/devices"),allow_display=False):
     """Read-only PCI identity. Does not prove hardware is independent/recoverable."""
     import re
     if not isinstance(bdf,str) or not re.fullmatch(r"[0-9a-f]{4}:[0-9a-f]{2}:[0-9a-f]{2}\.[0-7]",bdf):
         raise ValueError("explicit PCI BDF required")
     p=root/bdf
     fields={k:(p/k).read_text().strip() for k in ("vendor","device","subsystem_vendor","subsystem_device","class","boot_vga")}
-    if fields["vendor"]!="0x1002" or not fields["class"].startswith("0x03") or fields["boot_vga"]!="0":
+    if fields["vendor"]!="0x1002" or not fields["class"].startswith("0x03") or fields["boot_vga"] not in ("0","1") or (fields["boot_vga"]=="1" and not allow_display):
         raise ValueError("refuse boot VGA or non-AMD display device")
     if (p/"driver").resolve().name!="amdgpu":raise ValueError("amdgpu device required")
     return dict(bdf=bdf,**fields)
@@ -66,6 +66,6 @@ def hip_pci_identity(identity,expected):
     fn.restype=ctypes.c_int
     buf=ctypes.create_string_buffer(32)
     if fn(buf,len(buf),0)!=0:raise ValueError("HIP PCI identity unavailable")
-    observed=pci_identity(buf.value.decode("ascii").lower())
+    observed=pci_identity(buf.value.decode("ascii").lower(),allow_display=expected.get("boot_vga")=="1")
     if observed!=expected:raise ValueError("HIP device differs from selected PCI identity")
     return observed

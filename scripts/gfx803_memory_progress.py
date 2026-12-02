@@ -40,6 +40,7 @@ def comparison_plan():
     base=dict(size=4096,iterations=3,pinned=False,renew=False,nonblocking=False)
     arms={lane+"_base":dict(base,lane=lane) for lane in
           ("resident_compute","h2d","d2h","d2d","tensor_switch")}
+    arms["historical_switch_base"]=dict(base,lane="historical_switch",iterations=5)
     pairs=[]
     for lane in ("h2d","d2h","d2d"):
         for factor in ("renew","nonblocking")+(("pinned",) if lane!="d2d" else ()):
@@ -198,7 +199,8 @@ def compare_gpu(reference, variant, reference_arm, variant_arm):
         device=run.get("device_identity")
         manifest=rows[0].get("runtime_manifest")
         observed=run.get("runtime_identity")
-        if (not isinstance(device,dict) or not device.get("bdf") or device.get("boot_vga")!="0" or
+        if (not isinstance(device,dict) or not device.get("bdf") or device.get("boot_vga") not in ("0","1") or
+            (device.get("boot_vga")=="1" and rows[0].get("display_risk_accepted") is not True) or
             device!=rows[0].get("device_identity") or not isinstance(manifest,dict) or
             not isinstance(observed,dict) or set(manifest)!=set(FAMILIES) or set(observed)!=set(FAMILIES)):
             return result("ineligible",reason="missing_device_or_runtime_provenance")

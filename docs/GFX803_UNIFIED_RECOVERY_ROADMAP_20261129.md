@@ -298,3 +298,6 @@ Repro pair receipt gate and explicit non-boot PCI identity check source-written;
 
 
 P0 reproduction: local CPU acceptance 38/38, exact full-size pair oracle and synchronized single-arm observer; receipt docs/receipts/gfx803_repro_cpu_acceptance_20261202.json. No full checkout or HIP run. Independent recoverable hardware required; sole display GPU and case4 remain disarmed.
+
+
+Historical shape switch arm and explicit display-risk acknowledgement, fsynced prelaunch checkpoint and durable kernel journal source-written. Reliable crash reproduction not established; no GPU execution or kernel changes.

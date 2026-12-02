@@ -15,8 +15,9 @@ import time
 from gfx803_memory_runtime import mapped_identity,verify_expected,FAMILIES,pci_identity,hip_pci_identity
 from gfx803_memory_progress import payload_receipt
 
-LANES=("resident_compute","h2d","d2h","d2d","tensor_switch")
+LANES=("resident_compute","h2d","d2h","d2d","tensor_switch","historical_switch")
 ACK="INDEPENDENT RECOVERABLE GPU"
+DISPLAY_ACK="I ACCEPT DISPLAY GPU WEDGE AND REBOOT RISK"
 def validate(lane,size,iterations,pinned,renew,nonblocking=False):
     if lane not in LANES or type(size) is not int or not 256<=size<=65536:
         raise ValueError("single small lane only")
@@ -26,6 +27,8 @@ def validate(lane,size,iterations,pinned,renew,nonblocking=False):
         raise ValueError("pinning only for host transfer")
     if lane=="tensor_switch" and (size!=4096 or iterations!=3 or pinned or renew or nonblocking):
         raise ValueError("tensor switch requires fixed plan and three synchronous operations")
+    if lane=="historical_switch" and (size!=4096 or iterations!=5 or pinned or renew or nonblocking):
+        raise ValueError("historical switch requires fixed five-operation plan")
     if renew and lane=="resident_compute":
         raise ValueError("resident compute requires stable buffers")
 
@@ -54,6 +57,8 @@ def run(torch,fp,lane,size,iterations,pinned=False,renew=False,nonblocking=False
             if any(k in line for k in ("libamdhip64.so","libhsa-runtime64.so","libtorch_hip.so"))}))
     if lane=="tensor_switch":
         return run_tensor_switch(torch,emit)
+    if lane=="historical_switch":
+        return run_historical_switch(torch,emit)
     with torch.no_grad():
         a=b=host=out=None
         for i in range(iterations):
@@ -139,6 +144,54 @@ def run_tensor_switch(torch,emit):
     emit("run_end",ok=True)
     return True
 
+# Original check_switch_corruption.py dimensions and sequence, not original RNG.
+HISTORICAL_SWITCH=(
+    ("monitor_before",(1,128,16,16),(128,128,1,1),1,0,False),
+    ("conv_64_64",(1,64,32,32),(64,64,3,3),1,1,False),
+    ("conv_64_128",(1,64,32,32),(128,64,3,3),2,1,False),
+    ("transpose_256_128",(1,256,8,8),(256,128,4,4),2,1,True),
+    ("monitor_after",(1,128,16,16),(128,128,1,1),1,0,False),
+)
+
+def run_historical_switch(torch,emit):
+    """Original dimensions; exact small-integer FP32 oracle, one switch cycle."""
+    import math
+    F=torch.nn.functional
+    monitor=None
+    with torch.no_grad():
+        for i,(label,xshape,wshape,stride,pad,transpose) in enumerate(HISTORICAL_SWITCH):
+            emit("setup_begin",i,tensor_role=label,input_shape=xshape,weight_shape=wshape)
+            if i==4:
+                x,w,gx,gw=monitor
+            else:
+                x=((torch.arange(math.prod(xshape),dtype=torch.int64)%7)-3).float().reshape(xshape)
+                w=((torch.arange(math.prod(wshape),dtype=torch.int64)%5)-2).float().reshape(wshape)
+                gx,gw=x.cuda(),w.cuda()
+                if i==0:monitor=(x,w,gx,gw)
+            conv=F.conv_transpose2d if transpose else F.conv2d
+            ref=conv(x,w,stride=stride,padding=pad).contiguous()
+            ref[ref==0]=0.0
+            expected=ref.numpy().tobytes()
+            torch.cuda.synchronize()
+            emit("allocated",i,bytes=len(expected),expected_sha256=hashlib.sha256(expected).hexdigest(),
+                 tensor_role=label,allocation_epoch=0,backing_identity="unobserved")
+            emit("submitted",i)
+            y=conv(gx,gw,stride=stride,padding=pad)
+            emit("api_return",i)
+            torch.cuda.synchronize()
+            emit("completed",i,completion="host_synchronize_return")
+            emit("verify_begin",i)
+            actual=y.cpu().contiguous()
+            torch.cuda.synchronize()
+            actual[actual==0]=0.0
+            receipt=payload_receipt(expected,actual.numpy().tobytes())
+            emit("verified",i,tensor_role=label,**receipt)
+            if not receipt["ok"]:
+                emit("run_end",ok=False,first_failed_operation=i)
+                return False
+    emit("run_end",ok=True)
+    return True
+
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("--lane",choices=LANES,required=True)
@@ -149,12 +202,14 @@ def main():
         p.add_argument("--"+flag,action="store_true")
     p.add_argument("--runtime-manifest",type=Path)
     p.add_argument("--pci-bdf")
+    p.add_argument("--accept-display-risk",action="store_true")
     a=p.parse_args()
     validate(a.lane,a.size,a.iterations,a.pinned,a.renew,a.nonblocking)
     if not a.arm:
         print("Plan only; no HIP initialized.")
         return 0
-    if not sys.stdin.isatty() or input("Independent recoverable hardware only. Type "+ACK+": ")!=ACK:
+    token=DISPLAY_ACK if a.accept_display_risk else ACK
+    if not sys.stdin.isatty() or input("Save work; this may wedge the GPU. Type "+token+": ")!=token:
         print("Disarmed.")
         return 2
     if a.runtime_manifest is None:p.error("runtime manifest required")
@@ -162,11 +217,11 @@ def main():
     if set(expected)!=set(FAMILIES) or any(not isinstance(v,str) or len(v)!=64 or any(c not in "0123456789abcdef" for c in v) for v in expected.values()):
         p.error("manifest requires three lowercase SHA256 hashes")
     if not a.pci_bdf:p.error("explicit non-boot PCI BDF required")
-    device=pci_identity(a.pci_bdf)
+    device=pci_identity(a.pci_bdf,allow_display=a.accept_display_risk)
     with a.output.open("x") as fp:
         fp.write(json.dumps(dict(stage="preflight",schema=2,lane=a.lane,iterations=a.iterations,
             boot_id=Path("/proc/sys/kernel/random/boot_id").read_text().strip(),
-            monotonic_ns=time.monotonic_ns(),pid=os.getpid(),runtime_manifest=expected,device_identity=device))+"\n")
+            monotonic_ns=time.monotonic_ns(),pid=os.getpid(),runtime_manifest=expected,device_identity=device,display_risk_accepted=a.accept_display_risk))+"\n")
         fp.flush();os.fsync(fp.fileno())
         import torch
         return 0 if run(torch,fp,a.lane,a.size,a.iterations,a.pinned,a.renew,a.nonblocking,expected,device) else 1
