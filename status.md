@@ -499,3 +499,6 @@ P0 reproduction-first: see GFX803_REPRODUCTION_P0_20261202.md in docs. Strict ve
 
 
 P0 reproduction: matched one-factor plan, reduced historical convolution-switch oracle and strict host join source-written. No tests executed, no GPU launch. Pair receipt admission and independent evidence remain open.
+
+
+Repro pair receipt gate and explicit non-boot PCI identity check source-written; CPU-only handoff documented, actual independent hardware not admitted. Six tests unexecuted. No GPU or kernel changes.

@@ -164,17 +164,71 @@ def audit_gpu(rows):
         return report("invalid_receipt")
     return report("payloads_verified",operations=count,host_completion="synchronize_returned")
 
+
+def compare_gpu(reference, variant, reference_arm, variant_arm):
+    """One-factor comparison of already captured receipts. Never launches HIP."""
+    from gfx803_memory_runtime import FAMILIES
+    plan=comparison_plan()
+    pair=next((p for p in plan["pairs"] if p["reference"]==reference_arm and p["variant"]==variant_arm),None)
+    def result(status,**kw):
+        return dict(status=status,root_cause="unresolved",**kw)
+    if pair is None:return result("ineligible",reason="unknown_pair")
+    audits=[audit_gpu(x) for x in (reference,variant)]
+    if any(a["status"] not in ("payloads_verified","payload_divergence") for a in audits):
+        return result("ineligible",reason="incomplete_or_invalid_receipt",audits=audits)
+    runtimes=[x[1] for x in (reference,variant)]
+    for rows,run,arm in zip((reference,variant),runtimes,(reference_arm,variant_arm)):
+        conf=dict(plan["arms"][arm])
+        conf["bytes"]=conf.pop("size")
+        if any(type(run.get(k)) is not type(val) or run[k]!=val for k,val in conf.items()):
+            return result("ineligible",reason="arm_configuration_mismatch")
+        device=run.get("device_identity")
+        manifest=rows[0].get("runtime_manifest")
+        observed=run.get("runtime_identity")
+        if (not isinstance(device,dict) or not device.get("bdf") or device.get("boot_vga")!="0" or
+            device!=rows[0].get("device_identity") or not isinstance(manifest,dict) or
+            not isinstance(observed,dict) or set(manifest)!=set(FAMILIES) or set(observed)!=set(FAMILIES)):
+            return result("ineligible",reason="missing_device_or_runtime_provenance")
+        for k in FAMILIES:
+            h=manifest[k]
+            if (not isinstance(h,str) or len(h)!=64 or any(c not in "0123456789abcdef" for c in h)
+                or not isinstance(observed[k],dict) or observed[k].get("sha256")!=h):
+                return result("ineligible",reason="runtime_hash_mismatch")
+        if not isinstance(run.get("environment"),dict) or any(not run.get(k) for k in ("kernel","arch","torch","hip")):
+            return result("ineligible",reason="missing_environment")
+    a,b=runtimes
+    if a["run_id"]==b["run_id"]:return result("ineligible",reason="same_run")
+    for k in ("boot_id","device_identity","kernel","arch","torch","hip","environment"):
+        if a[k]!=b[k]:return result("ineligible",reason="unmatched_"+k)
+    if reference[0]["runtime_manifest"]!=variant[0]["runtime_manifest"]:
+        return result("ineligible",reason="unmatched_runtime")
+    expected=[{e["operation"]:e["expected_sha256"] for e in rows if e.get("stage")=="allocated"} for rows in (reference,variant)]
+    shared=set(expected[0])&set(expected[1])
+    if not shared or any(expected[0][i]!=expected[1][i] for i in shared):
+        return result("ineligible",reason="unmatched_payload")
+    return result("matched_observation",factor=pair["factor"],reference=audits[0],variant=audits[1],
+                  shared_operations=sorted(shared),note="One pair is not causal proof; no automatic next arm.")
+
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("--output",type=Path,required=True)
     p.add_argument("--cpu",action="store_true")
     p.add_argument("--audit-gpu",type=Path)
     p.add_argument("--comparisons",action="store_true")
+    p.add_argument("--compare-gpu",nargs=4,metavar=("BASE_ARM","BASE_JSONL","VARIANT_ARM","VARIANT_JSONL"))
     p.add_argument("--size",type=int,default=65536)
     p.add_argument("--iterations",type=int,default=16)
     p.add_argument("--renew",action="store_true")
     a=p.parse_args()
-    if a.comparisons:
+    if a.compare_gpu:
+        if a.cpu or a.audit_gpu or a.comparisons:p.error("choose one mode")
+        base,bpath,var,vpath=a.compare_gpu
+        try:
+            rows=[[json.loads(line) for line in Path(path).read_text().splitlines()] for path in (bpath,vpath)]
+            report=compare_gpu(*rows,base,var)
+        except (ValueError,OSError):report=dict(status="ineligible",reason="unreadable_receipt")
+        with a.output.open("x") as fp:json.dump(report,fp,indent=2)
+    elif a.comparisons:
         if a.cpu or a.audit_gpu:p.error("choose one mode")
         with a.output.open("x") as fp:json.dump(comparison_plan(),fp,indent=2)
     elif a.audit_gpu:

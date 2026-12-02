@@ -12,7 +12,7 @@ import os
 from pathlib import Path
 import sys
 import time
-from gfx803_memory_runtime import mapped_identity,verify_expected,FAMILIES
+from gfx803_memory_runtime import mapped_identity,verify_expected,FAMILIES,pci_identity,hip_pci_identity
 from gfx803_memory_progress import payload_receipt
 
 LANES=("resident_compute","h2d","d2h","d2d","tensor_switch")
@@ -29,7 +29,7 @@ def validate(lane,size,iterations,pinned,renew,nonblocking=False):
     if renew and lane=="resident_compute":
         raise ValueError("resident compute requires stable buffers")
 
-def run(torch,fp,lane,size,iterations,pinned=False,renew=False,nonblocking=False,expected_hashes=None):
+def run(torch,fp,lane,size,iterations,pinned=False,renew=False,nonblocking=False,expected_hashes=None,expected_device=None):
     validate(lane,size,iterations,pinned,renew,nonblocking)
     props=torch.cuda.get_device_properties(0)
     arch=str(getattr(props,"gcnArchName",getattr(props,"gcn_arch_name","")))
@@ -45,10 +45,11 @@ def run(torch,fp,lane,size,iterations,pinned=False,renew=False,nonblocking=False
     if expected_hashes is None:raise ValueError("expected runtime hashes required")
     identity=mapped_identity(Path("/proc/self/maps").read_text().splitlines())
     verify_expected(identity,expected_hashes)
-    emit("runtime",schema=2,iterations=iterations,runtime_identity=identity,arch=arch,torch=str(torch.__version__),hip=str(torch.version.hip),
+    device=hip_pci_identity(identity,expected_device)
+    emit("runtime",schema=2,iterations=iterations,device_identity=device,runtime_identity=identity,arch=arch,torch=str(torch.__version__),hip=str(torch.version.hip),
          kernel=os.uname().release,pid=os.getpid(),bytes=size,pinned=pinned,renew=renew,
          nonblocking=nonblocking,engine_attribution="unobserved",
-         environment={k:os.environ.get(k) for k in ("HSA_ENABLE_SDMA","HIP_LAUNCH_BLOCKING","HSA_OVERRIDE_GFX_VERSION","ROCR_VISIBLE_DEVICES","HIP_VISIBLE_DEVICES")},
+         environment={k:os.environ.get(k) for k in ("HSA_ENABLE_SDMA","HIP_LAUNCH_BLOCKING","HSA_OVERRIDE_GFX_VERSION","ROCR_VISIBLE_DEVICES","HIP_VISIBLE_DEVICES","CUDA_VISIBLE_DEVICES","ROC_ENABLE_PRE_VEGA","LD_PRELOAD","LD_LIBRARY_PATH","MIOPEN_DEBUG_CONV_WINOGRAD","MIOPEN_DEBUG_CONV_FFT","MIOPEN_FIND_MODE","MIOPEN_USER_DB_PATH","MIOPEN_CUSTOM_CACHE_DIR")},
          mapped_libraries=sorted({line.split()[-1] for line in Path("/proc/self/maps").read_text().splitlines()
             if any(k in line for k in ("libamdhip64.so","libhsa-runtime64.so","libtorch_hip.so"))}))
     if lane=="tensor_switch":
@@ -147,6 +148,7 @@ def main():
     for flag in ("pinned","renew","nonblocking","arm"):
         p.add_argument("--"+flag,action="store_true")
     p.add_argument("--runtime-manifest",type=Path)
+    p.add_argument("--pci-bdf")
     a=p.parse_args()
     validate(a.lane,a.size,a.iterations,a.pinned,a.renew,a.nonblocking)
     if not a.arm:
@@ -159,11 +161,13 @@ def main():
     expected=json.loads(a.runtime_manifest.read_text())
     if set(expected)!=set(FAMILIES) or any(not isinstance(v,str) or len(v)!=64 or any(c not in "0123456789abcdef" for c in v) for v in expected.values()):
         p.error("manifest requires three lowercase SHA256 hashes")
+    if not a.pci_bdf:p.error("explicit non-boot PCI BDF required")
+    device=pci_identity(a.pci_bdf)
     with a.output.open("x") as fp:
         fp.write(json.dumps(dict(stage="preflight",schema=2,lane=a.lane,iterations=a.iterations,
             boot_id=Path("/proc/sys/kernel/random/boot_id").read_text().strip(),
-            monotonic_ns=time.monotonic_ns(),pid=os.getpid(),runtime_manifest=expected))+"\n")
+            monotonic_ns=time.monotonic_ns(),pid=os.getpid(),runtime_manifest=expected,device_identity=device))+"\n")
         fp.flush();os.fsync(fp.fileno())
         import torch
-        return 0 if run(torch,fp,a.lane,a.size,a.iterations,a.pinned,a.renew,a.nonblocking,expected) else 1
+        return 0 if run(torch,fp,a.lane,a.size,a.iterations,a.pinned,a.renew,a.nonblocking,expected,device) else 1
 if __name__=="__main__":sys.exit(main())
