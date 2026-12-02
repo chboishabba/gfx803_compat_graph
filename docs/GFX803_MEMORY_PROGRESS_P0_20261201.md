@@ -42,3 +42,6 @@ See [fence audit](GFX803_COORDINATED_DEVICE_STATE_RCA_20261201.md). 86 post-seco
 ## Writeback query identity
 
 See [writeback audit](GFX803_WRITEBACK_RCA_20261201.md). Fixed KFD token 10 -> 100, explicit firmware write-ack request, ignored query errno; conditional late-write alias requires retirement/reuse evidence. Existing HIQ model extended, six tests unexecuted. No GPU launch.
+
+
+P0 reproduction-first: see GFX803_REPRODUCTION_P0_20261202.md in docs. Strict versioned first-divergence audit and resident chain implemented in existing harness. Kernel RFC promotion frozen; tests written not executed; no GPU execution.

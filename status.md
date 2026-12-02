@@ -493,3 +493,6 @@ HIQ implementation: new runlist unpublished cleanup RFC dependent on FED rollbac
 
 
 KFD post-reset return RFC staged; skipped hardware reset is not retirement evidence. Early scheduler restart and device-owned quarantine remain open. No build or GPU execution.
+
+
+P0 reproduction-first: see GFX803_REPRODUCTION_P0_20261202.md in docs. Strict versioned first-divergence audit and resident chain implemented in existing harness. Kernel RFC promotion frozen; tests written not executed; no GPU execution.

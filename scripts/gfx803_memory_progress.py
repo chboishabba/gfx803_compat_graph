@@ -22,6 +22,18 @@ LANES={
  "pinning_compare":("gpu","pageable versus pinned backing"),
 }
 STAGES=("allocated","submitted","completed","verified")
+def payload_receipt(expected, observed):
+    """Independent CPU byte oracle; synchronization is not integrity."""
+    if not isinstance(expected,bytes) or not isinstance(observed,bytes):
+        raise TypeError("byte payloads required")
+    first=next((i for i,(a,b) in enumerate(zip(expected,observed)) if a!=b),None)
+    if first is None and len(expected)!=len(observed):first=min(len(expected),len(observed))
+    return dict(ok=expected==observed,sha256=hashlib.sha256(observed).hexdigest(),
+        expected_sha256=hashlib.sha256(expected).hexdigest(),expected_bytes=len(expected),
+        observed_bytes=len(observed),first_mismatch=first,
+        expected_byte=expected[first] if first is not None and first<len(expected) else None,
+        observed_byte=observed[first] if first is not None and first<len(observed) else None)
+
 def plan():
     return {k:dict(backend=v[0],question=v[1],executable=v[0]=="cpu",
         stages=STAGES,engine_attribution="unobserved" if v[0]=="gpu" else "not_applicable")
@@ -48,7 +60,7 @@ def run_cpu(path,size=65536,iterations=16,renew=False):
             dst[:]=src
             emit(i,"completed")
             ok=src==dst
-            emit(i,"verified",ok=ok,sha256=hashlib.sha256(dst).hexdigest())
+            emit(i,"verified",**payload_receipt(bytes(src),bytes(dst)))
             if not ok:break
         os.fsync(fp.fileno())
 
@@ -77,15 +89,77 @@ def analyse(rows):
     return dict(operations=result,malformed_lines=warnings,root_cause="unresolved",
                 note="Incomplete observation is not proof of hardware stall; CPU success does not qualify GPU.")
 
+GPU_STAGES=("setup_begin","allocated","submitted","api_return","completed","verify_begin","verified")
+def audit_gpu(rows):
+    """Strict schema2, one run. Missing evidence is not hardware failure."""
+    def report(status,**kw):
+        return dict(status=status,root_cause="unresolved",hardware_completion="unobserved",
+                    physical_backing="unobserved",engine_route="unobserved",**kw)
+    if not rows or any(not isinstance(e,dict) for e in rows):
+        return report("invalid_receipt")
+    pre=rows[0]
+    if pre.get("stage")!="preflight" or pre.get("schema")!=2:
+        return report("invalid_receipt")
+    stamps=[e.get("monotonic_ns") for e in rows]
+    if any(type(x) is not int or x<0 for x in stamps) or any(a>b for a,b in zip(stamps,stamps[1:])):
+        return report("invalid_receipt")
+    if len(rows)==1:return report("incomplete_observation",next_stage="runtime")
+    runtime=rows[1]
+    keys=("boot_id","run_id","backend","lane")
+    if (runtime.get("stage")!="runtime" or runtime.get("schema")!=2 or
+        runtime.get("backend")!="hip" or any(not isinstance(runtime.get(k),str) or not runtime[k] for k in keys)
+        or any(runtime.get(k)!=pre.get(k) for k in ("boot_id","lane","iterations","pid"))):
+        return report("invalid_receipt")
+    count=runtime.get("iterations")
+    if type(count) is not int or not 1<=count<=8:return report("invalid_receipt")
+    pos=2
+    def scoped(e):return all(e.get(k)==runtime[k] for k in keys)
+    def hash_valid(x):return isinstance(x,str) and len(x)==64 and all(c in "0123456789abcdef" for c in x)
+    for i in range(count):
+        expected_hash=None
+        for stage in GPU_STAGES:
+            if pos==len(rows):return report("incomplete_observation",operation=i,next_stage=stage)
+            e=rows[pos];pos+=1
+            if not scoped(e) or type(e.get("operation")) is not int or e["operation"]!=i or e.get("stage")!=stage:
+                return report("invalid_receipt",operation=i,next_stage=stage)
+            if stage=="allocated":expected_hash=e.get("expected_sha256")
+            if stage=="verified":
+                h=e.get("sha256");ok=e.get("ok")
+                if not all(hash_valid(x) for x in (h,expected_hash,e.get("expected_sha256"))):
+                    return report("invalid_receipt",operation=i)
+                if (type(ok) is not bool or e.get("expected_sha256")!=expected_hash or
+                    ok!=(h==expected_hash) or (ok and e.get("first_mismatch") is not None) or
+                    (not ok and type(e.get("first_mismatch")) is not int)):
+                    return report("invalid_receipt",operation=i)
+                if not ok:
+                    tail=rows[pos:]
+                    if tail and (len(tail)!=1 or tail[0].get("stage")!="run_end" or tail[0].get("ok") is not False or
+                        tail[0].get("first_failed_operation")!=i or not scoped(tail[0])):
+                        return report("invalid_receipt",operation=i)
+                    return report("payload_divergence",operation=i,first_mismatch=e["first_mismatch"],
+                        expected_byte=e.get("expected_byte"),observed_byte=e.get("observed_byte"),
+                        host_completion="synchronize_returned",footer_present=bool(tail))
+    tail=rows[pos:]
+    if not tail:return report("incomplete_observation",next_stage="run_end")
+    if len(tail)!=1 or tail[0].get("stage")!="run_end" or tail[0].get("ok") is not True or not scoped(tail[0]):
+        return report("invalid_receipt")
+    return report("payloads_verified",operations=count,host_completion="synchronize_returned")
+
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("--output",type=Path,required=True)
     p.add_argument("--cpu",action="store_true")
+    p.add_argument("--audit-gpu",type=Path)
     p.add_argument("--size",type=int,default=65536)
     p.add_argument("--iterations",type=int,default=16)
     p.add_argument("--renew",action="store_true")
     a=p.parse_args()
-    if a.cpu:
+    if a.audit_gpu:
+        if a.cpu:p.error("choose one mode")
+        try:rows=[json.loads(line) for line in a.audit_gpu.read_text().splitlines()]
+        except (ValueError,OSError):rows=[]
+        with a.output.open("x") as fp:json.dump(audit_gpu(rows),fp,indent=2)
+    elif a.cpu:
         run_cpu(a.output,a.size,a.iterations,a.renew)
     else:
         with a.output.open("x") as fp:json.dump(plan(),fp,indent=2)
