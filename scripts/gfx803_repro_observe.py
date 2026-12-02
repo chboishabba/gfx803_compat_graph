@@ -12,6 +12,7 @@ import threading
 from gfx803_durable_stream import record
 from gfx803_memory_progress import comparison_plan, audit_gpu
 from gfx803_memory_runtime import pci_identity
+from gfx803_incident_join import correlate_repro_journal
 
 
 def samples(path):
@@ -113,13 +114,20 @@ def observe(command,out,timeout=75,kernel_journal=False):
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--arm-name",choices=comparison_plan()["arms"],required=True)
+    p.add_argument("--arm-name",choices=comparison_plan()["arms"])
+    p.add_argument("--postmortem",action="store_true")
     p.add_argument("--output",type=Path,required=True)
     p.add_argument("--runtime-manifest",type=Path)
     p.add_argument("--pci-bdf")
     p.add_argument("--arm",action="store_true")
     p.add_argument("--accept-display-risk",action="store_true")
     a=p.parse_args()
+    if a.postmortem:
+        if a.arm or a.arm_name:p.error("postmortem is offline only")
+        report=json.loads((a.output/"supervisor.json").read_text())
+        result=correlate_repro_journal(samples(a.output/"memory.jsonl"),samples(a.output/"kernel.jsonl"),report)
+        print(json.dumps(result,indent=2));return 0
+    if not a.arm_name:p.error("arm name required")
     conf=comparison_plan()["arms"][a.arm_name]
     if not a.arm:
         print(json.dumps(dict(arm=a.arm_name,configuration=conf,auto_execute=False),indent=2));return 0
@@ -137,6 +145,8 @@ def main():
     except (OSError,ValueError):rows=[]
     result=audit_gpu(rows)
     (a.output/"audit.json").write_text(json.dumps(result,indent=2)+"\n")
-    return 0 if report.get("worker_rc")==0 and report["observer_coverage"] and result["status"]=="payloads_verified" else 2
+    joined=correlate_repro_journal(rows,samples(a.output/"kernel.jsonl"),report)
+    (a.output/"correlation.json").write_text(json.dumps(joined,indent=2)+"\n")
+    return 0 if report.get("worker_rc")==0 and report["observer_coverage"] and report.get("kernel_follower_alive_at_end") and result["status"]=="payloads_verified" else 2
 
 if __name__=="__main__":sys.exit(main())

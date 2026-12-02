@@ -301,3 +301,6 @@ P0 reproduction: local CPU acceptance 38/38, exact full-size pair oracle and syn
 
 
 Historical shape switch arm and explicit display-risk acknowledgement, fsynced prelaunch checkpoint and durable kernel journal source-written. Reliable crash reproduction not established; no GPU execution or kernel changes.
+
+
+P0 reproduction: dependent GEMM/copy chain and same-boot offline postmortem source-written. No hardware execution, reliable crash reproduction still open.

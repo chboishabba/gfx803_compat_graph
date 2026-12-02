@@ -14,6 +14,8 @@ LANES={
  "host_copy":("cpu","host memory copy"),
  "resident_compute":("gpu","resident compute; validation readback separate"),
  "tensor_switch":("gpu","reduced historical convolution switch; exact FP32 CPU reference"),
+ "historical_switch":("gpu","original convolution dimensions"),
+ "gemm_copy_chain":("gpu","dependent GEMM and host transfers"),
  "h2d":("gpu","host to device"),
  "d2h":("gpu","device to host"),
  "d2d":("gpu","device to device"),
@@ -41,6 +43,9 @@ def comparison_plan():
     arms={lane+"_base":dict(base,lane=lane) for lane in
           ("resident_compute","h2d","d2h","d2d","tensor_switch")}
     arms["historical_switch_base"]=dict(base,lane="historical_switch",iterations=5)
+    arms["gemm_copy_chain_base"]=dict(base,lane="gemm_copy_chain",iterations=6)
+    arms["gemm_copy_chain_pinned"]=dict(arms["gemm_copy_chain_base"],pinned=True)
+    arms["gemm_copy_chain_nonblocking"]=dict(arms["gemm_copy_chain_base"],nonblocking=True)
     pairs=[]
     for lane in ("h2d","d2h","d2d"):
         for factor in ("renew","nonblocking")+(("pinned",) if lane!="d2d" else ()):
@@ -158,6 +163,7 @@ def audit_gpu(rows):
                         return report("invalid_receipt",operation=i)
                     return report("payload_divergence",operation=i,first_mismatch=e["first_mismatch"],
                         expected_byte=e.get("expected_byte"),observed_byte=e.get("observed_byte"),
+                        tensor_role=e.get("tensor_role"),
                         host_completion="synchronize_returned",footer_present=bool(tail))
     tail=rows[pos:]
     if not tail:return report("incomplete_observation",next_stage="run_end")

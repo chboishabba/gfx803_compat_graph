@@ -239,3 +239,44 @@ def main() -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
+
+def correlate_repro_journal(memory, journal, supervisor):
+    """Same-boot journal timestamp proximity only; no causal promotion."""
+    from gfx803_memory_progress import audit_gpu
+    audit=audit_gpu(memory)
+    boot=supervisor.get("boot_id")
+    start=supervisor.get("worker_start_ns")
+    end=supervisor.get("worker_end_ns")
+    if not isinstance(boot,str) or not boot or type(start) is not int or start<0:
+        return dict(status="unscoped",audit=audit,events=[],root_cause="unresolved")
+    if type(end) is not int or end<start:end=None
+    stages=[e for e in memory if isinstance(e,dict) and e.get("boot_id")==boot and
+            type(e.get("monotonic_ns")) is int and e["monotonic_ns"]>=start and
+            (end is None or e["monotonic_ns"]<=end)]
+    stages.sort(key=lambda e:e["monotonic_ns"])
+    events=[]
+    excluded=0
+    for n,row in enumerate(journal,1):
+        if not isinstance(row,dict) or row.get("_BOOT_ID","").replace("-","")!=boot.replace("-",""):
+            excluded+=1;continue
+        stamp=row.get("__MONOTONIC_TIMESTAMP")
+        if not isinstance(stamp,str) or not stamp.isdecimal():
+            excluded+=1;continue
+        ns=int(stamp)*1000
+        if ns<start:continue
+        msg=row.get("MESSAGE")
+        if not isinstance(msg,str):continue
+        kinds=[kind for kind,pattern in PATTERNS.items() if pattern.search(msg)]
+        if RESET.search(msg):kinds.append("reset_reported_success")
+        if not kinds:continue
+        previous=next((e for e in reversed(stages) if e["monotonic_ns"]<=ns),None)
+        events.append(dict(line=n,monotonic_ns=ns,kinds=kinds,message=msg,
+             phase="post_worker" if end is not None and ns>end else "worker_window_or_interrupted",
+             prior_stage=previous.get("stage") if previous else None,
+             prior_operation=previous.get("operation") if previous else None))
+    events.sort(key=lambda e:(e["monotonic_ns"],e["line"]))
+    return dict(status="observed" if events else "no_matching_logged_event",
+        audit=audit,events=events,excluded_rows=excluded,
+        last_stage=stages[-1].get("stage") if stages else None,
+        root_cause="unresolved",hardware_completion="unobserved",
+        note="Journal receipt time and nearby stage are not proof of originating GPU instruction or queue.")

@@ -15,7 +15,7 @@ import time
 from gfx803_memory_runtime import mapped_identity,verify_expected,FAMILIES,pci_identity,hip_pci_identity
 from gfx803_memory_progress import payload_receipt
 
-LANES=("resident_compute","h2d","d2h","d2d","tensor_switch","historical_switch")
+LANES=("resident_compute","h2d","d2h","d2d","tensor_switch","historical_switch","gemm_copy_chain")
 ACK="INDEPENDENT RECOVERABLE GPU"
 DISPLAY_ACK="I ACCEPT DISPLAY GPU WEDGE AND REBOOT RISK"
 def validate(lane,size,iterations,pinned,renew,nonblocking=False):
@@ -23,12 +23,14 @@ def validate(lane,size,iterations,pinned,renew,nonblocking=False):
         raise ValueError("single small lane only")
     if type(iterations) is not int or not 1<=iterations<=8:
         raise ValueError("iteration cap")
-    if pinned and lane not in ("h2d","d2h"):
+    if pinned and lane not in ("h2d","d2h","gemm_copy_chain"):
         raise ValueError("pinning only for host transfer")
     if lane=="tensor_switch" and (size!=4096 or iterations!=3 or pinned or renew or nonblocking):
         raise ValueError("tensor switch requires fixed plan and three synchronous operations")
     if lane=="historical_switch" and (size!=4096 or iterations!=5 or pinned or renew or nonblocking):
         raise ValueError("historical switch requires fixed five-operation plan")
+    if lane=="gemm_copy_chain" and (size!=4096 or iterations!=6 or renew):
+        raise ValueError("GEMM copy chain uses fixed six-operation plan")
     if renew and lane=="resident_compute":
         raise ValueError("resident compute requires stable buffers")
 
@@ -59,6 +61,8 @@ def run(torch,fp,lane,size,iterations,pinned=False,renew=False,nonblocking=False
         return run_tensor_switch(torch,emit)
     if lane=="historical_switch":
         return run_historical_switch(torch,emit)
+    if lane=="gemm_copy_chain":
+        return run_gemm_copy_chain(torch,emit,pinned,nonblocking)
     with torch.no_grad():
         a=b=host=out=None
         for i in range(iterations):
@@ -189,6 +193,47 @@ def run_historical_switch(torch,emit):
             if not receipt["ok"]:
                 emit("run_end",ok=False,first_failed_operation=i)
                 return False
+    emit("run_end",ok=True)
+    return True
+
+def run_gemm_copy_chain(torch,emit,pinned,nonblocking):
+    """WhisperX-inspired dependent GEMM/D2H/H2D chain, not WhisperX replay."""
+    with torch.no_grad():
+        x=(torch.arange(1024,dtype=torch.int64)%7-3).float().reshape(32,32)
+        w=torch.eye(32,dtype=torch.float32)*2
+        gx,gw=x.cuda(),w.cuda()
+        host=torch.empty_like(x,pin_memory=pinned)
+        dst=torch.empty_like(gx)
+        expected=x
+        for i,role in enumerate(("gemm","d2h","h2d","gemm","d2h","h2d")):
+            emit("setup_begin",i,tensor_role=role)
+            if role=="gemm":
+                expected=expected*2
+            elif role=="d2h":
+                host.fill_(float("nan"))
+            else:
+                dst.fill_(float("nan"))
+            torch.cuda.synchronize()
+            expected_bytes=expected.contiguous().numpy().tobytes()
+            emit("allocated",i,bytes=len(expected_bytes),expected_sha256=hashlib.sha256(expected_bytes).hexdigest(),
+                 tensor_role=role,allocation_epoch=0,backing_identity="unobserved")
+            emit("submitted",i)
+            if role=="gemm":gx=torch.mm(gx,gw)
+            elif role=="d2h":host.copy_(gx,non_blocking=nonblocking)
+            else:dst.copy_(host,non_blocking=nonblocking)
+            emit("api_return",i)
+            torch.cuda.synchronize()
+            emit("completed",i,completion="host_synchronize_return")
+            emit("verify_begin",i)
+            actual=host if role=="d2h" else (dst if role=="h2d" else gx).cpu()
+            torch.cuda.synchronize()
+            actual[actual==0]=0.0
+            receipt=payload_receipt(expected_bytes,actual.contiguous().numpy().tobytes())
+            emit("verified",i,tensor_role=role,**receipt)
+            if not receipt["ok"]:
+                emit("run_end",ok=False,first_failed_operation=i)
+                return False
+            if role=="h2d":gx,dst=dst,gx
     emit("run_end",ok=True)
     return True
 
