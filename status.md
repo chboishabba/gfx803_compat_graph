@@ -511,3 +511,6 @@ Historical shape switch arm and explicit display-risk acknowledgement, fsynced p
 
 
 P0 reproduction: dependent GEMM/copy chain and same-boot offline postmortem source-written. No hardware execution, reliable crash reproduction still open.
+
+
+P0 runtime manifest CLI and per-scan hash deduplication; six local CPU regression tests passed. No GPU execution; case4 frozen.

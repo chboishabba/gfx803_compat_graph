@@ -1,35 +1,46 @@
 #!/usr/bin/env python3
 """Read-only runtime file provenance; no HIP initialization."""
 import hashlib
+import os
+import stat
 from pathlib import Path
 
 FAMILIES=("libamdhip64.so","libhsa-runtime64.so","libtorch_hip.so")
+def fingerprint(st):
+    return (st.st_dev,st.st_ino,st.st_size,st.st_mtime_ns,st.st_ctime_ns)
+
+def family(path):
+    name=Path(path).name.removesuffix(" (deleted)")
+    return next((x for x in FAMILIES if name==x or name.startswith(x+".")),None)
+
 def file_identity(path):
     h=hashlib.sha256()
     with Path(path).open("rb") as f:
-        import os
         a=os.fstat(f.fileno())
+        if not stat.S_ISREG(a.st_mode):raise ValueError("regular file required")
         for block in iter(lambda:f.read(1048576),b""):h.update(block)
         b=os.fstat(f.fileno())
-    if (a.st_dev,a.st_ino,a.st_size,a.st_mtime_ns)!=(b.st_dev,b.st_ino,b.st_size,b.st_mtime_ns):
+    if fingerprint(a)!=fingerprint(b) or fingerprint(b)!=fingerprint(Path(path).stat()):
         raise ValueError("file changed during hashing")
     return dict(path=str(Path(path).resolve()),sha256=h.hexdigest(),
-                inode=a.st_ino,device=a.st_dev,size=a.st_size)
+                inode=a.st_ino,device=a.st_dev,size=a.st_size,
+                mtime_ns=a.st_mtime_ns,ctime_ns=a.st_ctime_ns)
 
 def mapped_identity(lines):
-    result={}
+    result={};cache={}
     for line in lines:
         parts=line.split(None,5)
         if len(parts)!=6:continue
         path=parts[5]
-        names=[x for x in FAMILIES if Path(path).name.startswith(x)]
-        if not names:continue
+        name=family(path)
+        if name is None:continue
         if path.endswith(" (deleted)") or not path.startswith("/"):
             raise ValueError("unverifiable mapped library")
-        name=names[0]
-        identity=file_identity(path)
+        if path not in cache:cache[path]=file_identity(path)
+        identity=cache[path]
+        if fingerprint(Path(path).stat())!=tuple(identity[k] for k in ("device","inode","size","mtime_ns","ctime_ns")):
+            raise ValueError("mapped file changed after hashing")
         # Check file matches mapped inode and device, not just pathname.
-        import os
         maj,minr=(int(x,16) for x in parts[3].split(":"))
         if identity["inode"]!=int(parts[4]) or (os.major(identity["device"]),os.minor(identity["device"]))!=(maj,minr):
             raise ValueError("mapped library identity mismatch")
@@ -69,3 +80,27 @@ def hip_pci_identity(identity,expected):
     observed=pci_identity(buf.value.decode("ascii").lower(),allow_display=expected.get("boot_vga")=="1")
     if observed!=expected:raise ValueError("HIP device differs from selected PCI identity")
     return observed
+
+
+def manifest(paths):
+    """Explicit intended files, not an inference of the dynamic loader route."""
+    if set(paths)!=set(FAMILIES):raise ValueError("require all three runtime paths")
+    result={}
+    for name,path in paths.items():
+        if family(path)!=name:raise ValueError("runtime family mismatch")
+        result[name]=file_identity(path)["sha256"]
+    return result
+
+
+def main():
+    import argparse,json
+    p=argparse.ArgumentParser(description=__doc__)
+    for arg in ("hip","hsa","torch-hip","output"):
+        p.add_argument("--"+arg,type=Path,required=True)
+    a=p.parse_args()
+    try:result=manifest(dict(zip(FAMILIES,(a.hip,a.hsa,a.torch_hip))))
+    except (OSError,ValueError) as exc:p.error(str(exc))
+    with a.output.open("x") as f:
+        json.dump(result,f,indent=2);f.write("\n");f.flush();os.fsync(f.fileno())
+
+if __name__=="__main__":main()
