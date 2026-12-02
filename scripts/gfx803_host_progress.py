@@ -51,7 +51,7 @@ def snapshot(root,tids):
                 realtime_ns=wall,realtime_anchor_lo_ns=start,realtime_anchor_hi_ns=wall_after,boot_id=(read(root,"sys/kernel/random/boot_id") or "").strip(),
                 raw=raw,tasks=tasks,missing=[n for n,v in raw.items() if v is None])
 
-def collect(path,seconds,interval,tids,root=Path("/proc")):
+def collect(path,seconds,interval,tids,root=Path("/proc"),stop_file=None):
     if not 1<=seconds<=3600 or not .2<=interval<=10 or len(tids)>64:
         raise ValueError("bounded sampling only")
     # Exclusive local file; caller must choose local storage, not NFS.
@@ -75,7 +75,7 @@ def collect(path,seconds,interval,tids,root=Path("/proc")):
         target=time.monotonic()
         seq=0
         try:
-            while time.monotonic()<deadline and not errors:
+            while time.monotonic()<deadline and not errors and (stop_file is None or not stop_file.exists()):
                 s=snapshot(root,tids)
                 s.update(seq=seq,scheduled_ns=int(target*1e9),dropped_before=dropped)
                 try:q.put_nowait(s)
@@ -99,8 +99,9 @@ def main():
     p.add_argument("--seconds",type=float,default=30)
     p.add_argument("--interval",type=float,default=1)
     p.add_argument("--tid",type=int,action="append",default=[])
+    p.add_argument("--stop-file",type=Path)
     a=p.parse_args()
     if any(t<=0 for t in a.tid):p.error("positive TIDs required")
-    collect(a.output,a.seconds,a.interval,a.tid)
+    collect(a.output,a.seconds,a.interval,a.tid,stop_file=a.stop_file)
 
 if __name__=="__main__":main()

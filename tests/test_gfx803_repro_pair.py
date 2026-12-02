@@ -17,9 +17,10 @@ class Pair(unittest.TestCase):
                    runtime_identity={k:dict(sha256=h) for k,h in manifest.items()},
                    device_identity=device,kernel="k",arch="gfx803",torch="t",hip="h",environment={},**{k:v for k,v in conf.items() if k!="lane"})]
         for i in range(3):
-            receipt=payload_receipt(b"abc",b"abc")
+            expected=bytes((j%241+i)%241 for j in range(conf["bytes"]))
+            receipt=payload_receipt(expected,expected)
             for s in GPU_STAGES:
-                extra=dict(expected_sha256=receipt["expected_sha256"]) if s=="allocated" else receipt if s=="verified" else {}
+                extra=dict(bytes=conf["bytes"],expected_sha256=receipt["expected_sha256"]) if s=="allocated" else receipt if s=="verified" else {}
                 rows.append(dict(scope,stage=s,operation=i,monotonic_ns=len(rows),**extra))
         rows.append(dict(scope,stage="run_end",operation=-1,monotonic_ns=len(rows),ok=True))
         return rows
@@ -41,3 +42,14 @@ class Pair(unittest.TestCase):
         self.assertEqual(self.check(a,b)["status"],"ineligible")
     def test_invalid_bdf(self):
         with self.assertRaises(ValueError):pci_identity("../bad")
+    def test_wrong_payload_size(self):
+        a,b=self.rows("h2d_base","a"),self.rows("h2d_pinned","b")
+        next(e for e in b if e["stage"]=="verified")["observed_bytes"]=3
+        self.assertEqual(self.check(a,b)["reason"],"incorrect_payload_size")
+    def test_same_wrong_oracle(self):
+        a,b=self.rows("h2d_base","a"),self.rows("h2d_pinned","b")
+        for rows in (a,b):
+            receipt=payload_receipt(b"x"*4096,b"x"*4096)
+            next(e for e in rows if e["stage"]=="allocated")["expected_sha256"]=receipt["expected_sha256"]
+            next(e for e in rows if e["stage"]=="verified").update(receipt)
+        self.assertEqual(self.check(a,b)["reason"],"incorrect_expected_payload")

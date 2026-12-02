@@ -502,3 +502,6 @@ P0 reproduction: matched one-factor plan, reduced historical convolution-switch 
 
 
 Repro pair receipt gate and explicit non-boot PCI identity check source-written; CPU-only handoff documented, actual independent hardware not admitted. Six tests unexecuted. No GPU or kernel changes.
+
+
+P0 reproduction: local CPU acceptance 38/38, exact full-size pair oracle and synchronized single-arm observer; receipt docs/receipts/gfx803_repro_cpu_acceptance_20261202.json. No full checkout or HIP run. Independent recoverable hardware required; sole display GPU and case4 remain disarmed.

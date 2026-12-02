@@ -1,0 +1,113 @@
+#!/usr/bin/env python3
+"""Single-arm supervision; dry by default. No automatic replay or reset."""
+import argparse
+import json
+import os
+from pathlib import Path
+import signal
+import subprocess
+import sys
+import time
+from gfx803_memory_progress import comparison_plan, audit_gpu
+from gfx803_memory_runtime import pci_identity
+
+
+def samples(path):
+    try:
+        lines=path.read_text().splitlines()
+    except OSError:return []
+    out=[]
+    for line in lines:
+        try:e=json.loads(line)
+        except ValueError:continue
+        if isinstance(e,dict):out.append(e)
+    return out
+
+
+def wait_until(predicate,deadline):
+    while time.monotonic()<deadline:
+        if predicate():return True
+        time.sleep(.05)
+    return bool(predicate())
+
+
+def stop_process(p):
+    if p is None:return None
+    if p.poll() is None:
+        try:os.killpg(p.pid,signal.SIGKILL)
+        except ProcessLookupError:pass
+        try:p.wait(timeout=2)
+        except subprocess.TimeoutExpired:pass
+    return p.poll()
+
+
+def observe(command,out,timeout=75):
+    """CPU supervisor. CLI constructs only the fixed armed GPU worker command."""
+    if type(timeout) is not int or not 1<=timeout<=75:raise ValueError("worker cap 75s")
+    out.mkdir()
+    host=out/"host.jsonl"; stop=out/"stop-observer"
+    observer=Path(__file__).with_name("gfx803_host_progress.py")
+    boot=Path("/proc/sys/kernel/random/boot_id").read_text().strip()
+    report=dict(status="observer_not_ready",boot_id=boot,observer_coverage=False)
+    obs=worker=None
+    try:
+        obs=subprocess.Popen([sys.executable,str(observer),"--output",str(host),
+            "--seconds",str(timeout+10),"--interval","0.5","--stop-file",str(stop)],start_new_session=True)
+        def has_sample(after=0):
+            return any(e.get("event")=="host_sample" and e.get("boot_id")==boot and
+                       type(e.get("monotonic_ns")) is int and e["monotonic_ns"]>=after for e in samples(host))
+        if wait_until(has_sample,time.monotonic()+5) and obs.poll() is None:
+            report["worker_start_ns"]=time.monotonic_ns()
+            worker=subprocess.Popen(command,start_new_session=True)
+            report["worker_pid"]=worker.pid
+            try:
+                report["worker_rc"]=worker.wait(timeout=timeout)
+                report["status"]="worker_returned"
+            except subprocess.TimeoutExpired:
+                report["status"]="worker_timeout"
+                report["worker_rc"]=stop_process(worker)
+            report["worker_end_ns"]=time.monotonic_ns()
+            report["observer_coverage"]=wait_until(lambda:has_sample(report["worker_end_ns"]),time.monotonic()+2)
+    finally:
+        stop.touch()
+        if worker is not None and worker.poll() is None:stop_process(worker)
+        if obs is not None:
+            try:obs.wait(timeout=3)
+            except subprocess.TimeoutExpired:stop_process(obs)
+            report["observer_rc"]=obs.poll()
+        rows=samples(host)
+        footer=rows[-1] if rows else {}
+        report["observer_coverage"]=bool(report["observer_coverage"] and report.get("observer_rc")==0 and
+            footer.get("event")=="host_capture_end" and footer.get("dropped")==0)
+        report["note"]="Timeout is not hardware nonprogress proof; kill may not terminate a blocked kernel task."
+        (out/"supervisor.json").write_text(json.dumps(report,indent=2)+"\n")
+    return report
+
+
+def main():
+    p=argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--arm-name",choices=comparison_plan()["arms"],required=True)
+    p.add_argument("--output",type=Path,required=True)
+    p.add_argument("--runtime-manifest",type=Path)
+    p.add_argument("--pci-bdf")
+    p.add_argument("--arm",action="store_true")
+    a=p.parse_args()
+    conf=comparison_plan()["arms"][a.arm_name]
+    if not a.arm:
+        print(json.dumps(dict(arm=a.arm_name,configuration=conf,auto_execute=False),indent=2));return 0
+    if not a.runtime_manifest or not a.pci_bdf:p.error("runtime manifest and PCI BDF required")
+    if not sys.stdin.isatty():p.error("interactive independent hardware acknowledgement required")
+    pci_identity(a.pci_bdf)
+    worker=Path(__file__).with_name("gfx803_memory_progress_gpu.py")
+    command=[sys.executable,str(worker),"--arm","--lane",conf["lane"],"--size",str(conf["size"]),
+        "--iterations",str(conf["iterations"]),"--output",str(a.output/"memory.jsonl"),
+        "--runtime-manifest",str(a.runtime_manifest),"--pci-bdf",a.pci_bdf]
+    command.extend("--"+k for k in ("pinned","renew","nonblocking") if conf[k])
+    report=observe(command,a.output)
+    try:rows=[json.loads(line) for line in (a.output/"memory.jsonl").read_text().splitlines()]
+    except (OSError,ValueError):rows=[]
+    result=audit_gpu(rows)
+    (a.output/"audit.json").write_text(json.dumps(result,indent=2)+"\n")
+    return 0 if report.get("worker_rc")==0 and report["observer_coverage"] and result["status"]=="payloads_verified" else 2
+
+if __name__=="__main__":sys.exit(main())

@@ -182,6 +182,19 @@ def compare_gpu(reference, variant, reference_arm, variant_arm):
         conf["bytes"]=conf.pop("size")
         if any(type(run.get(k)) is not type(val) or run[k]!=val for k,val in conf.items()):
             return result("ineligible",reason="arm_configuration_mismatch")
+        # Pair arms are transfer probes with deterministic full-size payloads.
+        for e in rows[2:]:
+            stage=e.get("stage")
+            if stage not in ("allocated","verified"):continue
+            i=e["operation"]
+            expected=bytes((j%241+i)%241 for j in range(conf["bytes"]))
+            if e.get("expected_sha256")!=hashlib.sha256(expected).hexdigest():
+                return result("ineligible",reason="incorrect_expected_payload")
+            if stage=="allocated" and e.get("bytes")!=conf["bytes"]:
+                return result("ineligible",reason="incorrect_payload_size")
+            if stage=="verified" and (e.get("expected_bytes")!=conf["bytes"] or
+                e.get("observed_bytes")!=conf["bytes"]):
+                return result("ineligible",reason="incorrect_payload_size")
         device=run.get("device_identity")
         manifest=rows[0].get("runtime_manifest")
         observed=run.get("runtime_identity")
