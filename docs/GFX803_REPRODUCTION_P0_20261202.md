@@ -28,3 +28,19 @@ WhisperX-inspired six-operation chain GEMM -> D2H -> H2D repeated twice with exa
 ## Runtime manifest and bounded verifier overhead
 
 Mapped runtime verifier previously rehashed each file once per /proc/self/maps segment, potentially exhausting the 75-second worker budget before any workload stage. Cache within a single maps scan only, still validate mapped inode/device for every segment and file size/mtime/ctime against the hash-time fingerprint. Tighten family matching and reject deleted mappings. CPU-only intended-file manifest CLI: `python3 scripts/gfx803_memory_runtime.py --hip /actual/libamdhip64.so --hsa /actual/libhsa-runtime64.so --torch-hip /actual/libtorch_hip.so --output /var/tmp/gfx803-runtime.json` (substitute the actual staged paths, not guesses). This is intended-file provenance, not actual mapped identity until worker verification. Local CPU tests 6/6 in 0.015s on exact tested runtime blob c7ed054a725eefb084f8411dc3ed964a8675a632 and test blob 78f455e00275226b7cf759cf6fff1250d07ab7d2; no GPU or kernel operation. No new hardware claim; remaining timeout, clock, physical backing, actual engine and solver identity unknown. Case4 frozen. No full current-tree test suite run.
+
+
+## Capture closure and operator handoff
+
+Single-arm capture now uses one offline closure for live return and postmortem. Source digests and malformed line numbers retained; valid prefix is diagnostic only when capture is damaged. Host sequence, sample count, same boot and bracketing validated. Worker PID checkpoint immediately after spawn, arm and receipt configuration compared. Kernel writer failure or incomplete drain refuses finite closure. Matching incident patterns in the worker/post-worker window require review even if all payloads verified. Does not authenticate kernel journal completeness, prove device health or infer causality. Nine CPU tests written, not executed here. Previous 38+6 CPU results are not current-tree acceptance. Case4 and kernel deployment frozen. See operator handoff below.
+
+CPU-only acceptance (from PR branch, exact staged runtime shell only for subsequent physical work):
+
+```bash
+python3 -m unittest discover -s tests -p 'test_gfx803_repro*.py' -v
+python3 -m unittest discover -s tests -p 'test_gfx803_memory_progress*.py' -v
+python3 -m unittest discover -s tests -p 'test_gfx803_host_progress*.py' -v
+python3 scripts/gfx803_repro_observe.py --arm-name h2d_base --output /var/tmp/gfx803-plan
+```
+
+Dry plan creates no capture directory and imports no torch. Generate intended runtime manifest with the explicit actual three library paths (above). Use local persistent storage, not NFS. Physical work remains separately operator-armed; use independent recoverable hardware only, no case4 or automatic retries. First baseline should be selected only after current CPU suite succeeds; stop and inspect any nonzero return, missing footer, or kernel anomaly. Postmortem is read-only, even after reboot: `python3 scripts/gfx803_repro_observe.py --postmortem --output EXISTING_CAPTURE`. Preserve raw memory.jsonl, host.jsonl, kernel.jsonl, supervisor.json and closure.json. A finite complete observation is not release admission; actual engine, physical backing, independent fence origin, original initiating fault and recovery correctness remain open.

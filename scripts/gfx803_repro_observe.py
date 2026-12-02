@@ -12,7 +12,7 @@ import threading
 from gfx803_durable_stream import record
 from gfx803_memory_progress import comparison_plan, audit_gpu
 from gfx803_memory_runtime import pci_identity
-from gfx803_incident_join import correlate_repro_journal
+from gfx803_repro_bundle import close_capture
 
 
 def samples(path):
@@ -44,16 +44,20 @@ def stop_process(p):
     return p.poll()
 
 
-def observe(command,out,timeout=75,kernel_journal=False):
+def observe(command,out,timeout=75,kernel_journal=False,arm_name=None):
     """CPU supervisor. CLI constructs only the fixed armed GPU worker command."""
     if type(timeout) is not int or not 1<=timeout<=75:raise ValueError("worker cap 75s")
     out.mkdir()
     host=out/"host.jsonl"; stop=out/"stop-observer"
     observer=Path(__file__).with_name("gfx803_host_progress.py")
     boot=Path("/proc/sys/kernel/random/boot_id").read_text().strip()
-    report=dict(status="observer_not_ready",boot_id=boot,observer_coverage=False)
+    report=dict(status="observer_not_ready",boot_id=boot,observer_coverage=False,arm_name=arm_name)
     obs=worker=journal=None
     journal_thread=None
+    journal_errors=[]
+    def write_journal():
+        try:record(journal.stdout,out/"kernel.jsonl",echo=False)
+        except Exception as exc:journal_errors.append(str(exc))
     def checkpoint():
         tmp=out/"supervisor.tmp"
         with tmp.open("w") as f:
@@ -69,9 +73,9 @@ def observe(command,out,timeout=75,kernel_journal=False):
             if check.returncode or not any(line.startswith("{") for line in check.stdout.splitlines()):
                 raise ValueError("kernel journal unavailable; refuse blind run")
             journal=subprocess.Popen(["journalctl","-k","-b","-f","-n","1","--no-pager","-o","json"],stdout=subprocess.PIPE,text=True,start_new_session=True)
-            journal_thread=threading.Thread(target=record,args=(journal.stdout,out/"kernel.jsonl"),kwargs={"echo":False},daemon=True)
+            journal_thread=threading.Thread(target=write_journal,daemon=True)
             journal_thread.start()
-            if not wait_until(lambda:bool(samples(out/"kernel.jsonl")),time.monotonic()+5) or journal.poll() is not None:
+            if not wait_until(lambda:bool(samples(out/"kernel.jsonl")),time.monotonic()+5) or journal.poll() is not None or journal_errors:
                 raise ValueError("kernel journal follower not ready")
         obs=subprocess.Popen([sys.executable,str(observer),"--output",str(host),
             "--seconds",str(timeout+10),"--interval","0.5","--stop-file",str(stop)],start_new_session=True)
@@ -84,6 +88,7 @@ def observe(command,out,timeout=75,kernel_journal=False):
             checkpoint()
             worker=subprocess.Popen(command,start_new_session=True)
             report["worker_pid"]=worker.pid
+            checkpoint()
             try:
                 report["worker_rc"]=worker.wait(timeout=timeout)
                 report["status"]="worker_returned"
@@ -108,6 +113,8 @@ def observe(command,out,timeout=75,kernel_journal=False):
             report["kernel_follower_alive_at_end"]=journal.poll() is None
             stop_process(journal)
             if journal_thread is not None:journal_thread.join(timeout=2)
+            report["kernel_writer_drained"]=bool(journal_thread is not None and not journal_thread.is_alive() and not journal_errors)
+            report["kernel_writer_errors"]=journal_errors
         checkpoint()
     return report
 
@@ -125,7 +132,7 @@ def main():
     if a.postmortem:
         if a.arm or a.arm_name:p.error("postmortem is offline only")
         report=json.loads((a.output/"supervisor.json").read_text())
-        result=correlate_repro_journal(samples(a.output/"memory.jsonl"),samples(a.output/"kernel.jsonl"),report)
+        result=close_capture(a.output,report)
         print(json.dumps(result,indent=2));return 0
     if not a.arm_name:p.error("arm name required")
     conf=comparison_plan()["arms"][a.arm_name]
@@ -140,13 +147,11 @@ def main():
         "--runtime-manifest",str(a.runtime_manifest),"--pci-bdf",a.pci_bdf]
     command.extend("--"+k for k in ("pinned","renew","nonblocking") if conf[k])
     if a.accept_display_risk:command.append("--accept-display-risk")
-    report=observe(command,a.output,kernel_journal=True)
-    try:rows=[json.loads(line) for line in (a.output/"memory.jsonl").read_text().splitlines()]
-    except (OSError,ValueError):rows=[]
-    result=audit_gpu(rows)
-    (a.output/"audit.json").write_text(json.dumps(result,indent=2)+"\n")
-    joined=correlate_repro_journal(rows,samples(a.output/"kernel.jsonl"),report)
-    (a.output/"correlation.json").write_text(json.dumps(joined,indent=2)+"\n")
-    return 0 if report.get("worker_rc")==0 and report["observer_coverage"] and report.get("kernel_follower_alive_at_end") and result["status"]=="payloads_verified" else 2
+    report=observe(command,a.output,kernel_journal=True,arm_name=a.arm_name)
+    result=close_capture(a.output,report)
+    for name,value in (("audit",result["audit"]),("correlation",result["correlation"]),("closure",result)):
+        with (a.output/(name+".json")).open("x") as f:
+            json.dump(value,f,indent=2);f.write("\n");f.flush();os.fsync(f.fileno())
+    return 0 if result["status"]=="finite_observation_complete" else 2
 
 if __name__=="__main__":sys.exit(main())

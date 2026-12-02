@@ -514,3 +514,6 @@ P0 reproduction: dependent GEMM/copy chain and same-boot offline postmortem sour
 
 
 P0 runtime manifest CLI and per-scan hash deduplication; six local CPU regression tests passed. No GPU execution; case4 frozen.
+
+
+P0 capture closure: strict prefix/digest and host sample scope, worker arm/PID and kernel writer gates; incident patterns require review even after payload success. Nine CPU tests source-written; no current-tree execution or GPU launch.

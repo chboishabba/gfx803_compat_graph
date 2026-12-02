@@ -257,7 +257,7 @@ def correlate_repro_journal(memory, journal, supervisor):
     events=[]
     excluded=0
     for n,row in enumerate(journal,1):
-        if not isinstance(row,dict) or row.get("_BOOT_ID","").replace("-","")!=boot.replace("-",""):
+        if not isinstance(row,dict) or not isinstance(row.get("_BOOT_ID"),str) or row["_BOOT_ID"].replace("-","")!=boot.replace("-",""):
             excluded+=1;continue
         stamp=row.get("__MONOTONIC_TIMESTAMP")
         if not isinstance(stamp,str) or not stamp.isdecimal():
