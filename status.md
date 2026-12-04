@@ -520,3 +520,6 @@ P0 capture closure: strict prefix/digest and host sample scope, worker arm/PID a
 
 
 December 4 incident reconciled in docs/GFX803_GATE_F_HOST_MEMORY_RCA_20261205.md; global OOM and oomd selection markers added to existing parser, test source-written. Mixed HIP/Vulkan and D2H wait confirmed, causality open. No GPU or kernel operations.
+
+
+Cross-runtime P0: CPU exact six-stage GEMM/copy oracle, offline HIP and raw payload comparison, sampled host memory gauges and same-boot bounded bracketing. Actual Vulkan/coupled capture adapters still open; eight tests written, no execution.

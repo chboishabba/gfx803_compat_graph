@@ -82,6 +82,27 @@ def discriminate(events):
                     order=order,status="candidate_supported" if order=="overlap" else "ambiguous"))
     return dict(findings=findings,root_cause="unresolved")
 
+def memory_gauges(raw):
+    """MemAvailable and logical swap are gauges, not cumulative counters."""
+    fields={}
+    for line in (raw or "").splitlines():
+        parts=line.split()
+        if len(parts)==3 and parts[0].endswith(":") and parts[1].isdigit() and parts[2]=="kB":
+            fields[parts[0][:-1]]=int(parts[1])*1024
+    keys=("MemTotal","MemAvailable","SwapTotal","SwapFree")
+    if any(k not in fields for k in keys):return None
+    m,a,s,f=(fields[k] for k in keys)
+    if not 0<=a<=m or m<=0 or not 0<=f<=s:return None
+    return dict(mem_total_bytes=m,mem_available_bytes=a,swap_total_bytes=s,
+                swap_used_bytes=s-f,swap_used_fraction=(s-f)/s if s else None)
+
+def memory_counter_delta(a,b):
+    # Deliberately allowlist cumulative event counts; nr_* are gauges.
+    prefixes=("pgscan_","pgsteal_","allocstall_")
+    names={"pswpin","pswpout","pgfault","pgmajfault","oom_kill"}
+    x=counters(a);y=counters(b)
+    return mapped_delta({k:v for k,v in x.items() if k in names or k.startswith(prefixes)},y)
+
 def analyse(rows):
     out=[]
     prev=None
@@ -114,8 +135,9 @@ def analyse(rows):
                     key="pressure/"+name
                     item.setdefault("psi_total_us_delta",{})[name]=mapped_delta(
                         psi(a["raw"].get(key)),psi(b["raw"].get(key)))
-                item["vmstat_delta"]=mapped_delta(counters(a["raw"].get("vmstat")),
-                                                  counters(b["raw"].get("vmstat")))
+                item["vmstat_delta"]=memory_counter_delta(a["raw"].get("vmstat"),b["raw"].get("vmstat"))
+                item["memory_gauges"]={"start":memory_gauges(a["raw"].get("meminfo")),
+                                       "end":memory_gauges(b["raw"].get("meminfo"))}
                 for key in ("interrupts","softirqs"):
                     item[key+"_count_delta"]=mapped_delta(irq(a["raw"].get(key)),irq(b["raw"].get(key)))
                 item["verdict"]="observed_counters_not_causal"

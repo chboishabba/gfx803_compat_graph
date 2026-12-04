@@ -36,3 +36,10 @@ The important overlap with March 30 WhisperX is the D2H completion exposure, not
 4. Recovery endpoint remains complete hardware/queue/backing retirement, VM mapping and writeback evidence, then genuinely fresh workload acceptance. No kernel RFC deployment.
 
 Existing parser extended with two specific selection markers and one regression fixture. Tests written, not run. No GPU, workstation or LILA engine changes. Original raw artifact bytes not rehashed.
+
+
+## Cross-runtime offline first-divergence cut
+
+Reuse the actual existing gemm_copy_chain 32x32 FP32 integer inputs and 2I multiplier, six stages GEMM/D2H/H2D twice. CPU struct-based little-endian FP32 oracle reconstructs each expected hash without Torch, NumPy or device. gfx803_cross_runtime.py audits existing HIP schema2 results, compares raw Vulkan/coupled exports 00-gemm.f32 ... 05-h2d.f32 (4096 bytes each), normalizes signed zero and stops at first divergence. This is a payload comparison, not route qualification; actual Vulkan/coupled exporters and matched boot/device/ICD/runtime/phase receipt are still outstanding. Existing VulkanGroundTruth only stores NPY metadata and must not be treated as correctness authority. Leech pinned source ResidentAR uses DASHICORE ResidentStream, but imports Torch and explicitly stages CPU arrays, hence not pure Vulkan. Reuse native owner for subsequent export rather than introducing another Vulkan engine. No GPU runner added or launched.
+
+Host join now separates MemAvailable and logical swap gauges from allowlisted reclaim/fault/swap event deltas. scoped_host requires consecutive same-boot samples bracketing the entire specified window, an explicit maximum sampling gap and memory PSI/gauges; does not infer exact per-operation pressure or zram physical consumption. Eight CPU tests source-written, not executed. No historical raw logs supplied beyond original excerpt/receipt. Full current-tree acceptance pending.
