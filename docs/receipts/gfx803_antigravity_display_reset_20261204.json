@@ -14,7 +14,29 @@
       "module": "scripts.x369_geometric_p0",
       "subcommand": "preflight",
       "method": "adaptive_unified",
-      "objective": "ar"
+      "objective": "ar",
+      "core_observed_arguments": {
+        "prefix": 32,
+        "rounds": 4,
+        "sigma": 0.001,
+        "eval_rows": 32,
+        "preflight_case": "registered_update",
+        "spec": "/mnt/truenas/comet-net/experiments/x369_native_translation_20261126/gate_f_spv_b64_20261204.execution/b64_factored_bmm_t16_parallel2.json"
+      }
+    },
+    "operator_reported_outer_run": {
+      "command_family": "x369_gate_f_run prepare --select-execution",
+      "candidate_batch": 64,
+      "spv_tile": 16,
+      "spv_port_mode": "parallel2",
+      "min_training_tok_s": 900,
+      "dataset_windows": {
+        "train": [4096, 64],
+        "development": [256, 64],
+        "heldout": [256, 64],
+        "reported_cross_split_or_duplicate_drops": 0
+      },
+      "reported_stage": "Step 5 of prepare"
     }
   },
   "observed_timeline": [
@@ -66,6 +88,8 @@
   "evidence_boundary": [
     "The candidate Python workload was active and failed to suspend during recovery, but the preserved evidence does not prove it was the initiating GPU dispatch.",
     "PlasmaShell was the first named affected context in the journal; it is treated as the first visible victim, not the cause.",
+    "The report of KFD/Vulkan contention is not established by the retained evidence and is not treated as a causal finding.",
+    "The outer-run parameters are operator-reported; the core independently establishes the nested Python preflight command and its arguments.",
     "This receipt preserves available evidence and does not establish a TopK, KFD, SVM, userptr or application-level root cause.",
     "Raw journals and cores remain outside Git due to size and sensitivity; this receipt binds their paths and hashes."
   ]
