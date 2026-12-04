@@ -304,3 +304,8 @@ Historical shape switch arm and explicit display-risk acknowledgement, fsynced p
 
 
 P0 reproduction: dependent GEMM/copy chain and same-boot offline postmortem source-written. No hardware execution, reliable crash reproduction still open.
+
+
+## December 4 mixed-runtime incident
+
+See [December 4 reconciliation](GFX803_GATE_F_HOST_MEMORY_RCA_20261205.md). Two earlier global OOM kills and Firefox oomd selection separate from later compute timeout/BACO. Core repeats D2H host wait signature; exact application source confirms native proposal plus PyTorch guards and CPU staging. No pure Vulkan exclusion, no first stalled dispatch or contemporaneous pressure witness. Prioritize offline original stack/spec/dump and stage-scoped mixed-runtime discrimination; preserve recovery and throughput goals. No GPU or kernel operations.

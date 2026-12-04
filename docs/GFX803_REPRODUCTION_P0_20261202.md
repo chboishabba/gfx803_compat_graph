@@ -44,3 +44,8 @@ python3 scripts/gfx803_repro_observe.py --arm-name h2d_base --output /var/tmp/gf
 ```
 
 Dry plan creates no capture directory and imports no torch. Generate intended runtime manifest with the explicit actual three library paths (above). Use local persistent storage, not NFS. Physical work remains separately operator-armed; use independent recoverable hardware only, no case4 or automatic retries. First baseline should be selected only after current CPU suite succeeds; stop and inspect any nonzero return, missing footer, or kernel anomaly. Postmortem is read-only, even after reboot: `python3 scripts/gfx803_repro_observe.py --postmortem --output EXISTING_CAPTURE`. Preserve raw memory.jsonl, host.jsonl, kernel.jsonl, supervisor.json and closure.json. A finite complete observation is not release admission; actual engine, physical backing, independent fence origin, original initiating fault and recovery correctness remain open.
+
+
+## December 4 mixed-runtime incident
+
+See [December 4 reconciliation](GFX803_GATE_F_HOST_MEMORY_RCA_20261205.md). Two earlier global OOM kills and Firefox oomd selection separate from later compute timeout/BACO. Core repeats D2H host wait signature; exact application source confirms native proposal plus PyTorch guards and CPU staging. No pure Vulkan exclusion, no first stalled dispatch or contemporaneous pressure witness. Prioritize offline original stack/spec/dump and stage-scoped mixed-runtime discrimination; preserve recovery and throughput goals. No GPU or kernel operations.

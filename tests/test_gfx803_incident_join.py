@@ -111,6 +111,23 @@ class OfflineIncidentJoinTests(unittest.TestCase):
             self.assertNotEqual(second.returncode, 0)
             self.assertIn("refuse to overwrite", second.stderr)
 
+    def test_december_oom_selection_separate_from_gpu_timeout(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = self.write(Path(d) / "mixed.log", "\n".join((
+                "Dec 04 15:39:49 host kernel: oom-kill:constraint=CONSTRAINT_NONE,global_oom,task=antigravity",
+                "Dec 04 15:39:49 host kernel: Out of memory: Killed process 963294 (antigravity)",
+                "Dec 04 18:04:22 host systemd-oomd[1583]: Marked firefox for killing due to memory used (30295212032) / total (33602850816) and swap used (33602662400) / total (33602662400) being more than 90.00%",
+                "Dec 04 18:04:22 host systemd[1607]: firefox: systemd-oomd killed 661 process(es) in this unit.",
+                "Dec 04 18:34:01 host kernel: ring comp_1.1.0 timeout",
+                "Dec 04 18:34:02 host kernel: BACO reset",
+            )))
+            o = MOD.join([("dec4", p)])
+            self.assertEqual(sum(e["kind"] == "global_oom_selection" for e in o["events"]), 1)
+            self.assertEqual(sum(e["kind"] == "oomd_memory_swap_selection" for e in o["events"]), 1)
+            self.assertEqual(sum(e["kind"] == "oom_kill" for e in o["events"]), 2)
+            self.assertEqual(o["gates"]["dec4"]["raw_ring_timeout_count"], 1)
+            self.assertEqual(o["gates"]["dec4"]["first_stalled_dispatch"], "open-not-captured")
+
     def test_unsupported_input_fails_closed(self):
         with tempfile.TemporaryDirectory() as d:
             p = self.write(Path(d) / "trace.bin", "x")

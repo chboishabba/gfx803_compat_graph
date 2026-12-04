@@ -31,6 +31,8 @@ PATTERNS = {
     "svm_eviction": re.compile(r"\bsvm_range_evict\b", re.I),
     "svm_registration": re.compile(r"\bsvm_range_(?:register|add|create)\b|hsa_amd_memory_lock", re.I),
     "oom_kill": re.compile(r"Out of memory: Killed process|systemd-oomd.*killed", re.I),
+    "global_oom_selection": re.compile(r"\boom-kill:.*\bglobal_oom\b", re.I),
+    "oomd_memory_swap_selection": re.compile(r"\bsystemd-oomd\b.*\bMarked\b.*\bfor killing due to memory used\b.*\band swap used\b", re.I),
     "process_segv": re.compile(r"segfault at|\bSIGSEGV\b", re.I),
     "gpu_hang": re.compile(r"GPU Hang|HW Exception by GPU", re.I),
 }

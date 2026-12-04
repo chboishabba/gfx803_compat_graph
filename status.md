@@ -517,3 +517,6 @@ P0 runtime manifest CLI and per-scan hash deduplication; six local CPU regressio
 
 
 P0 capture closure: strict prefix/digest and host sample scope, worker arm/PID and kernel writer gates; incident patterns require review even after payload success. Nine CPU tests source-written; no current-tree execution or GPU launch.
+
+
+December 4 incident reconciled in docs/GFX803_GATE_F_HOST_MEMORY_RCA_20261205.md; global OOM and oomd selection markers added to existing parser, test source-written. Mixed HIP/Vulkan and D2H wait confirmed, causality open. No GPU or kernel operations.
