@@ -10,6 +10,23 @@ from dataclasses import dataclass, field
 from gfx803_recovery_device import Device
 from gfx803_recovery_owner import Owner
 
+@dataclass(frozen=True)
+class RetirementReceipt:
+    boot: str
+    device: str
+    generation: int
+    epoch: int
+    chain: str
+    allocations: frozenset
+    submission_closed: bool
+    hqd_inactive: bool
+    pending_packets_retired: bool
+    dma_stopped: bool
+    mm_access_revoked: bool
+    mappings_retired: bool
+    identifiers_retired: bool
+
+
 @dataclass
 class Assembly:
     device: Device
@@ -111,6 +128,41 @@ class Assembly:
         if ok:
             self._invalidate()
         return ok
+
+    def retire_transaction(self, receipt):
+        """Atomic supplied-witness retirement of one complete declared chain.
+
+        No reset or error status substitutes for physical witnesses. The
+        caller must authenticate inventory, MM isolation and observations.
+        An old-generation chain may retire after reset, but the receipt must
+        bind the current assembly epoch and each original allocation generation.
+        """
+        self._check()
+        if not isinstance(receipt, RetirementReceipt):
+            return False
+        if (receipt.boot, receipt.device, receipt.epoch) != (self.owner.boot, self.owner.device, self.inventory_epoch):
+            return False
+        refs = self.chains_to_allocations.get(receipt.chain)
+        if not refs or receipt.allocations != frozenset(refs):
+            return False
+        if not all(v is True for v in (receipt.submission_closed, receipt.hqd_inactive,
+                receipt.pending_packets_retired, receipt.dma_stopped, receipt.mm_access_revoked,
+                receipt.mappings_retired, receipt.identifiers_retired)):
+            return False
+        staged = deepcopy(self.owner)
+        for a in refs:
+            row = staged.records[a]
+            if row.freed or row.generation != receipt.generation:
+                return False
+            if not row.retired and not staged.retire(a, generation=receipt.generation,
+                    hqd_inactive=True, pending_packets_retired=True, dma_stopped=True):
+                return False
+        for a in refs:
+            if not staged.free(a):
+                return False
+        self.owner = staged
+        self._invalidate()
+        return True
 
     def free(self,a):
         ok=self.owner.free(a)
