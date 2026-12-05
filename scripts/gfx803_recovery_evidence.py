@@ -25,6 +25,29 @@ def evidence(journal_lines, svm_events):
 def lila_fault_handoff(raw, evidence_raw, assembly=None):
     """Negative/advisory handoff only. Model witnesses cannot authorize release."""
     fault=json.loads(raw)
+    if fault.get("schema")=="x369.supervisor-fault.v1":
+        # Parent latch exists independently of the child's lease lock.
+        # Its predecessor is not the actual child attempt identity.
+        if assembly is not None:raise ValueError("supervisor fault cannot bind a model assembly")
+        if (fault.get("reason")!="termination_required"
+                or fault.get("physical_retirement_certified") is not False
+                or type(fault.get("pid")) is not int or fault["pid"]<=0):
+            raise ValueError("invalid unresolved supervisor fault")
+        for key in ("device","boot_id","kernel_cursor"):
+            if not isinstance(fault.get(key),str) or not fault[key]:
+                raise ValueError("missing supervisor fault identity: "+key)
+        predecessor=fault.get("previous_attempt_id")
+        if predecessor is not None and (not isinstance(predecessor,str) or not predecessor):
+            raise ValueError("invalid predecessor identity")
+        return dict(schema="gfx803.lila-supervisor-fault-handoff.v1",
+            device=fault["device"],fault_boot_id=fault["boot_id"],child_pid=fault["pid"],
+            previous_attempt_id=predecessor,actual_child_attempt_id=None,
+            kernel_cursor=fault["kernel_cursor"],fault_generation=None,
+            supervisor_fault_sha256=hashlib.sha256(raw).hexdigest(),
+            evidence_sha256=hashlib.sha256(evidence_raw).hexdigest(),
+            physical_retirement_certified=False,live_inventory_authenticated=False,
+            recovery_admitted=False,gpu_commands=0,
+            reason="unresolved parent termination latch; native authority not deployed")
     if fault.get("schema")!="x369.device-lease.v1" or fault.get("status") not in ("active","blocked","workload_returned"):
         raise ValueError("unresolved LILA fault required")
     for key in ("device","boot_id","attempt_id"):
