@@ -1,0 +1,114 @@
+Subject: [RFC ONLY] amdgpu: retain userptr quiesce failure before restoring pages
+
+Reference Linux v7.3. Process-wide userptr restore containment, applies to
+all KFD userptr clients; not independently deployable. This only rejects
+known failed quiescence. HMM invalidation remains non-refusable, a worker
+already outside notifier_lock may still mutate pages, and SVM and process
+exit are not covered. No physical isolation or positive release authority.
+No new waits for reset. Do not deploy as a memory safety repair.
+
+diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd.h b/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd.h
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd.h
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd.h
+@@ -151,4 +151,6 @@
+ 	struct mutex notifier_lock;
+-	uint32_t evicted_bos;
+-	/* kfd context id */
++	uint32_t evicted_bos;
++	/* Protected by notifier_lock. Failed quiesce is not eviction. */
++	int userptr_quiesce_error;
++	/* kfd context id */
+ 	u16 context_id;
+diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.c b/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.c
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.c
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.c
+@@ -1647,4 +1647,9 @@
+ 	pr_debug("scheduling work\n");
+-	mutex_lock(&pinfo->notifier_lock);
+-	pinfo->evicted_bos++;
++	mutex_lock(&pinfo->notifier_lock);
++	if (pinfo->userptr_quiesce_error) {
++		ret = pinfo->userptr_quiesce_error;
++		mutex_unlock(&pinfo->notifier_lock);
++		goto out_unlock;
++	}
++	pinfo->evicted_bos++;
+ 	mutex_unlock(&pinfo->notifier_lock);
+@@ -2531,4 +2536,8 @@
+ 
+-	mem->invalid++;
+-	if (++process_info->evicted_bos == 1) {
++	mem->invalid++;
++	if (process_info->userptr_quiesce_error) {
++		r = process_info->userptr_quiesce_error;
++		goto out_notifier;
++	}
++	if (++process_info->evicted_bos == 1) {
+ 		/* First eviction, stop the queues */
+@@ -2537,6 +2546,10 @@
+ 
+-		if (r && r != -ESRCH)
+-			pr_err("Failed to quiesce KFD\n");
+-
+-		if (r != -ESRCH)
++		if (r) {
++			/* ESRCH is not a physical isolation receipt either. */
++			WRITE_ONCE(process_info->userptr_quiesce_error, r);
++			pr_err("KFD retirement: userptr quiesce failed: %d; restore refused\n", r);
++			goto out_notifier;
++		}
++
++		if (!r)
+ 			queue_delayed_work(system_freezable_wq,
+@@ -2545,8 +2558,10 @@
+ 	}
+-	mutex_unlock(&process_info->notifier_lock);
+-
+-	return r;
+-}
+-
+-/* Update invalid userptr BOs
++
++out_notifier:
++	mutex_unlock(&process_info->notifier_lock);
++
++	return r;
++}
++
++/* Update invalid userptr BOs
+  *
+@@ -2567,3 +2582,9 @@
+ 
+-	/* Move all invalidated BOs to the userptr_inval_list */
++	if (process_info->userptr_quiesce_error) {
++		ret = process_info->userptr_quiesce_error;
++		mutex_unlock(&process_info->notifier_lock);
++		return ret;
++	}
++
++	/* Move all invalidated BOs to the userptr_inval_list */
+ 	list_for_each_entry_safe(mem, tmp_mem,
+@@ -2831,5 +2852,5 @@
+ 	mutex_lock(&process_info->notifier_lock);
+-	evicted_bos = process_info->evicted_bos;
+-	mutex_unlock(&process_info->notifier_lock);
+-	if (!evicted_bos)
++	evicted_bos = process_info->userptr_quiesce_error ? 0 : process_info->evicted_bos;
++	mutex_unlock(&process_info->notifier_lock);
++	if (!evicted_bos)
+ 		return;
+@@ -2864,4 +2885,5 @@
+ 	mutex_lock(&process_info->notifier_lock);
+-	if (process_info->evicted_bos != evicted_bos)
+-		goto unlock_notifier_out;
++	if (process_info->userptr_quiesce_error ||
++	    process_info->evicted_bos != evicted_bos)
++		goto unlock_notifier_out;
+ 
+@@ -2887,4 +2909,4 @@
+ 	/* If validation failed, reschedule another attempt */
+-	if (evicted_bos) {
+-		queue_delayed_work(system_freezable_wq,
++	if (evicted_bos && !READ_ONCE(process_info->userptr_quiesce_error)) {
++		queue_delayed_work(system_freezable_wq,
+ 			&process_info->restore_userptr_work,
