@@ -309,3 +309,6 @@ P0 reproduction: dependent GEMM/copy chain and same-boot offline postmortem sour
 ## December 4 mixed-runtime incident
 
 See [December 4 reconciliation](GFX803_GATE_F_HOST_MEMORY_RCA_20261205.md). Two earlier global OOM kills and Firefox oomd selection separate from later compute timeout/BACO. Core repeats D2H host wait signature; exact application source confirms native proposal plus PyTorch guards and CPU staging. No pure Vulkan exclusion, no first stalled dispatch or contemporaneous pressure witness. Prioritize offline original stack/spec/dump and stage-scoped mixed-runtime discrimination; preserve recovery and throughput goals. No GPU or kernel operations.
+
+
+December 5: [executable-freeze RCA](GFX803_ROCR_EXECUTABLE_FREEZE_RCA_20261205.md). Actual stage trace/core/journal reopened; initial loader utility compute blit wait before Vulkan setup, first logged QCM timeout before BACO, later TC4 page-zero fault. Same boot as Dec4. Reference ROCr executable freeze masks returned segment failure; narrow propagation RFC, no claim of resolving hang or safe cleanup. Exact deployed source, actual queue/backing evidence and host-sample correlation remain open. No GPU operation.

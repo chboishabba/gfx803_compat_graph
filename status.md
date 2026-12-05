@@ -526,3 +526,6 @@ Cross-runtime P0: CPU exact six-stage GEMM/copy oracle, offline HIP and raw payl
 
 
 Vulkan/coupled source exporters now use pinned dashiCORE ResidentStream, exact existing tiled GEMM and real staged payload handoff. Four CPU fixtures unexecuted; no GPU launch. Route receipt admission and current-tree acceptance remain open.
+
+
+December 5: [executable-freeze RCA](GFX803_ROCR_EXECUTABLE_FREEZE_RCA_20261205.md). Actual stage trace/core/journal reopened; initial loader utility compute blit wait before Vulkan setup, first logged QCM timeout before BACO, later TC4 page-zero fault. Same boot as Dec4. Reference ROCr executable freeze masks returned segment failure; narrow propagation RFC, no claim of resolving hang or safe cleanup. Exact deployed source, actual queue/backing evidence and host-sample correlation remain open. No GPU operation.
