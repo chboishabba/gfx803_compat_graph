@@ -16,7 +16,7 @@ class RetirementReceipt:
     device: str
     generation: int
     epoch: int
-    chain: str
+    chain: str | frozenset
     allocations: frozenset
     submission_closed: bool
     hqd_inactive: bool
@@ -34,8 +34,10 @@ class Assembly:
     chains_to_allocations: dict
     inventory_verified: bool = False
     inventory_epoch: int = 0
+    retired_chains: set = field(default_factory=set, init=False)
 
     def __post_init__(self):
+        self.chains_to_allocations = {k: frozenset(v) for k,v in self.chains_to_allocations.items()}
         self._check()
         self.inventory_verified = False
 
@@ -45,8 +47,6 @@ class Assembly:
         if any(not refs for refs in self.chains_to_allocations.values()):
             raise ValueError("every chain needs explicit allocation ownership")
         allocations = [a for refs in self.chains_to_allocations.values() for a in refs]
-        if len(allocations) != len(set(allocations)):
-            raise ValueError("duplicate allocation across chains")
         if set(allocations) != set(self.owner.records):
             raise ValueError("owner registry and declared allocation universe differ")
         domains = {(c.scope.boot,c.scope.device,c.state.generation)
@@ -69,6 +69,7 @@ class Assembly:
     def admitted(self):
         self._check()
         return (self.inventory_verified and self.device.admitted()
+                and not self.retired_chains
                 and self.owner.current_admissible())
 
     def _invalidate(self):
@@ -77,6 +78,8 @@ class Assembly:
         self.inventory_epoch += 1
 
     def apply(self, chain, event):
+        if chain in self.retired_chains:
+            return False
         staged_device = deepcopy(self.device)
         staged_owner = deepcopy(self.owner)
         if not staged_device.apply(chain,event):
@@ -122,28 +125,44 @@ class Assembly:
         self.owner.expose(a,hqd=hqd,dirty=dirty)
         self._invalidate()
 
-    def retire(self, a, *, generation, hqd_inactive, pending_packets_retired, dma_stopped):
-        ok=self.owner.retire(a,generation=generation,hqd_inactive=hqd_inactive,
-                             pending_packets_retired=pending_packets_retired,dma_stopped=dma_stopped)
-        if ok:
-            self._invalidate()
-        return ok
+    def retirement_closure(self, chains):
+        """Least closed component of the declared bipartite reference graph."""
+        self._check()
+        selected = set(chains)
+        if not selected or not selected <= self.chains_to_allocations.keys():
+            raise ValueError("unknown or empty retirement scope")
+        while True:
+            refs = set().union(*(self.chains_to_allocations[k] for k in selected))
+            expanded = selected | {k for k,v in self.chains_to_allocations.items() if refs.intersection(v)}
+            if expanded == selected:
+                return frozenset(selected), frozenset(refs)
+            selected = expanded
+
+    def retire(self, a, **kwargs):
+        # Legacy assembly entrypoint is deliberately non-authorizing.
+        return False
+
+    def free(self, a):
+        # Declared resources may only be released by the complete transaction.
+        return False
 
     def retire_transaction(self, receipt):
-        """Atomic supplied-witness retirement of one complete declared chain.
+        """Atomic model retirement of an exact closed component.
 
-        No reset or error status substitutes for physical witnesses. The
-        caller must authenticate inventory, MM isolation and observations.
-        An old-generation chain may retire after reset, but the receipt must
-        bind the current assembly epoch and each original allocation generation.
+        Supplied witnesses are not authenticated hardware observations.
+        No partial release, implicit expansion of the receipt, or reuse of
+        retired chain identities is permitted.
         """
         self._check()
         if not isinstance(receipt, RetirementReceipt):
             return False
         if (receipt.boot, receipt.device, receipt.epoch) != (self.owner.boot, self.owner.device, self.inventory_epoch):
             return False
-        refs = self.chains_to_allocations.get(receipt.chain)
-        if not refs or receipt.allocations != frozenset(refs):
+        selected = frozenset({receipt.chain}) if isinstance(receipt.chain,str) else receipt.chain
+        if not isinstance(selected,frozenset) or not selected or not selected <= self.chains_to_allocations.keys():
+            return False
+        closed, refs = self.retirement_closure(selected)
+        if selected != closed or receipt.allocations != refs or selected & self.retired_chains:
             return False
         if not all(v is True for v in (receipt.submission_closed, receipt.hqd_inactive,
                 receipt.pending_packets_retired, receipt.dma_stopped, receipt.mm_access_revoked,
@@ -161,15 +180,12 @@ class Assembly:
             if not staged.free(a):
                 return False
         self.owner = staged
+        self.retired_chains.update(selected)
         self._invalidate()
         return True
 
-    def free(self,a):
-        ok=self.owner.free(a)
-        if ok:
-            self._invalidate()
-        return ok
-
     def rebind(self,chain,scope):
+        if chain in self.retired_chains:
+            raise ValueError("retired chain requires fresh ownership inventory")
         self.device.rebind(chain,scope)
         self._invalidate()
