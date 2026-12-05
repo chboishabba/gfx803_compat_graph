@@ -106,7 +106,7 @@ diff --git a/drivers/gpu/drm/amd/amdkfd/kfd_device.c b/drivers/gpu/drm/amd/amdkf
 +		return;
 +	mutex_lock(&kfd->gtt_sa_lock);
 +	first = !kfd->gtt_retirement_uncertain;
-+	kfd->gtt_retirement_uncertain = true;
++	WRITE_ONCE(kfd->gtt_retirement_uncertain, true);
 +	mutex_unlock(&kfd->gtt_sa_lock);
 +	if (first)
 +		dev_err(node->adev->dev, "KFD retirement: GTT pool quarantined, rc=%d\n", reason);
