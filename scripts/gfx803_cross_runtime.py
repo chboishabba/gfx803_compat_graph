@@ -42,8 +42,8 @@ def scoped_host(rows,boot,lo,hi,max_gap_ns):
         p=v.get("psi_total_us_delta",{}).get("memory",{})
         if not g.get("start") or not g.get("end") or not {"some","full"}<=p.keys():break
         covered.append(v);cursor=b["end_ns"]
-        if cursor>=hi:break
-    if not covered or cursor<hi:return dict(status="unobserved",intervals=covered)
+        if b["monotonic_ns"]>=hi:break
+    if not covered or covered[-1]["end_ns"]<hi or b["monotonic_ns"]<hi:return dict(status="unobserved",intervals=covered)
     gauges=[v["memory_gauges"][k] for v in covered for k in ("start","end")]
     return dict(status="bracketed_samples",min_available_bytes=min(g["mem_available_bytes"] for g in gauges),
                 max_logical_swap_used_bytes=max(g["swap_used_bytes"] for g in gauges),

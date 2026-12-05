@@ -523,3 +523,6 @@ December 4 incident reconciled in docs/GFX803_GATE_F_HOST_MEMORY_RCA_20261205.md
 
 
 Cross-runtime P0: CPU exact six-stage GEMM/copy oracle, offline HIP and raw payload comparison, sampled host memory gauges and same-boot bounded bracketing. Actual Vulkan/coupled capture adapters still open; eight tests written, no execution.
+
+
+Vulkan/coupled source exporters now use pinned dashiCORE ResidentStream, exact existing tiled GEMM and real staged payload handoff. Four CPU fixtures unexecuted; no GPU launch. Route receipt admission and current-tree acceptance remain open.
