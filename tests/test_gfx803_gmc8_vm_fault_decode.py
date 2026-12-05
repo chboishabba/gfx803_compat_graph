@@ -19,6 +19,15 @@ class VmFaultDecodeTests(unittest.TestCase):
         self.assertEqual(r["memory_client_ascii"], "TC3.")
         self.assertFalse(r["unique_pte_cause_inferable"])
 
+    def test_real_december_tc4_fault(self):
+        r = MODULE.decode(0x0C048004, 0x54433400)
+        self.assertEqual(r["vmid"], 6)
+        self.assertEqual(r["protections_bits"], 4)
+        self.assertEqual(r["memory_client_id"], 72)
+        self.assertEqual(r["access"], "read")
+        self.assertEqual(r["memory_client_ascii"], "TC4.")
+        self.assertFalse(r["unique_pte_cause_inferable"])
+
     def test_second_bitfield_is_not_an_enum(self):
         r = MODULE.decode(0x0E0C4008, 0x54433300)
         self.assertEqual(r["protections_bits"], 8)
