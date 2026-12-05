@@ -15,7 +15,7 @@ diff --git a/drivers/gpu/drm/amd/amdkfd/kfd_priv.h b/drivers/gpu/drm/amd/amdkfd/
 +	struct list_head retained_process_doorbells; /* gtt_sa_lock */
 +	struct list_head retained_queue_buffers; /* gtt_sa_lock */
  	unsigned int gtt_sa_chunk_size;
-@@ -571,4 +572,16 @@
+@@ -571,4 +572,17 @@
  	struct amdgpu_bo *eop_buf_bo;
 -	struct amdgpu_bo *cwsr_bo;
 -};
@@ -31,6 +31,7 @@ diff --git a/drivers/gpu/drm/amd/amdkfd/kfd_priv.h b/drivers/gpu/drm/amd/amdkfd/
 +	u32 queue_id;
 +};
 +
++struct kfd_process_device;
 +int kfd_queue_finish_buffers(struct kfd_process_device *pdd,
 +			     struct queue_properties *properties);
  
