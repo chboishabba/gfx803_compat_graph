@@ -7,7 +7,7 @@ from gfx803_hiq_lifetime import Allocation
 from gfx803_recovery_device import Device
 from gfx803_recovery_owner import Owner
 from gfx803_recovery_witness import Scope,Recovery
-from gfx803_recovery_assembly import Assembly
+from gfx803_recovery_assembly import Assembly, RetirementReceipt
 
 class WeldTests(unittest.TestCase):
     def setUp(self):
@@ -94,3 +94,43 @@ class WeldTests(unittest.TestCase):
         self.assertTrue(self.a.invalidate_all("range",self.seq+1))
         self.assertFalse(self.a.admitted())
         self.assertTrue(all(r.pending=={"range"} for r in self.a.device.chains.values()))
+
+    def receipt(self, **kw):
+        args=dict(boot="boot",device="gpu",generation=0,epoch=self.a.inventory_epoch,
+            chain="a",allocations=frozenset({self.aa}),submission_closed=True,
+            hqd_inactive=True,pending_packets_retired=True,dma_stopped=True,
+            mm_access_revoked=True,mappings_retired=True,identifiers_retired=True)
+        args.update(kw)
+        return RetirementReceipt(**args)
+    def test_retirement_transaction_missing_witness(self):
+        self.a.exposed(self.aa,hqd=True,dirty=True)
+        for k in ("submission_closed","hqd_inactive","pending_packets_retired",
+                  "dma_stopped","mm_access_revoked","mappings_retired","identifiers_retired"):
+            self.assertFalse(self.a.retire_transaction(self.receipt(**{k:False})),k)
+            self.assertFalse(self.a.owner.records[self.aa].freed)
+            self.assertFalse(self.a.owner.records[self.aa].retired)
+    def test_retirement_transaction_scope(self):
+        self.a.exposed(self.aa,hqd=True)
+        for kw in (dict(boot="foreign"),dict(device="foreign"),dict(generation=1),
+                   dict(epoch=self.a.inventory_epoch-1),dict(allocations=frozenset()),
+                   dict(allocations=frozenset({self.aa,self.bb})),dict(chain="b")):
+            self.assertFalse(self.a.retire_transaction(self.receipt(**kw)))
+        self.assertFalse(self.a.owner.records[self.aa].retired)
+    def test_retirement_transaction_after_reset(self):
+        self.a.exposed(self.aa,hqd=True)
+        stale=self.receipt()
+        self.assertTrue(self.a.reset(1))
+        self.assertFalse(self.a.retire_transaction(stale))
+        self.assertFalse(self.a.retire_transaction(self.receipt(generation=1)))
+        valid=self.receipt()
+        self.assertTrue(self.a.retire_transaction(valid))
+        self.assertTrue(self.a.owner.records[self.aa].freed)
+        self.assertFalse(self.a.owner.records[self.bb].freed)
+        self.assertFalse(self.a.retire_transaction(valid))
+        self.assertFalse(self.a.admitted())
+    def test_retirement_transaction_no_partial_release(self):
+        self.a.chains_to_allocations={"a":(self.aa,self.bb),"b":(self.bb,)}
+        with self.assertRaises(ValueError):
+            self.a.retire_transaction(self.receipt())
+        self.assertFalse(self.a.owner.records[self.aa].freed)
+        self.assertFalse(self.a.owner.records[self.bb].freed)
