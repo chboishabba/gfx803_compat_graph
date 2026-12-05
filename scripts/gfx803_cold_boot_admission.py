@@ -8,7 +8,7 @@ boot ID and passive evidence corroborate a new OS lifetime, not power removal.
 import argparse, hashlib, json, os, re, subprocess, time
 from pathlib import Path
 
-FAULT = re.compile(r"amdgpu.*(?:timeout|timed out|GPU reset|GPU fault|page fault|VM fault|VRAM.*lost|failed to (?:evict|preempt|quiesce)|ring.*stall)|\\bkfd\\b.*(?:timeout|timed out|failed|hang)|QCM.*(?:timeout|timed out)|GPU recovery|TC[0-9]+.*fault|GPU HANG", re.I)
+FAULT = re.compile(r"amdgpu.*(?:timeout|timed out|GPU reset|GPU fault|page fault|VM fault|VRAM.*lost|failed to (?:evict|preempt|quiesce)|ring.*stall)|\bkfd\b.*(?:timeout|timed out|failed|hang)|QCM.*(?:timeout|timed out)|GPU recovery|TC[0-9]+.*fault|GPU HANG", re.I)
 
 def digest(raw):
     return hashlib.sha256(raw).hexdigest()
@@ -38,7 +38,7 @@ def main():
     p.add_argument("--output",type=Path,required=True)
     p.add_argument("--cold-power-cycle-confirmed",action="store_true",required=True)
     a=p.parse_args()
-    if not re.fullmatch(r"[0-9a-f]{4}:[0-9a-f]{2}:[0-9a-f]{2}\\.[0-7]",a.device):
+    if not re.fullmatch(r"[0-9a-f]{4}:[0-9a-f]{2}:[0-9a-f]{2}\.[0-7]",a.device):
         raise ValueError("PCI BDF required")
     boot_id=Path("/proc/sys/kernel/random/boot_id").read_text().strip()
     dev=Path("/sys/bus/pci/devices")/a.device
@@ -65,7 +65,7 @@ def main():
         operator_cold_power_cycle_confirmed=True,operational_candidate=True,
         physical_retirement_certified=False,recovery_admitted=False,hardware_generation=None,
         gpu_commands=0,scope="one monitored acceptance session after separately attested cold power cycle")
-    store("receipt.json",(json.dumps(result,allow_nan=False)+"\\n").encode())
+    store("receipt.json",(json.dumps(result,allow_nan=False)+"\n").encode())
     fd=os.open(a.output,os.O_DIRECTORY)
     try:os.fsync(fd)
     finally:os.close(fd)
