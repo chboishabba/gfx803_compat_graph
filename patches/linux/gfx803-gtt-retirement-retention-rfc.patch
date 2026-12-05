@@ -1,0 +1,190 @@
+Subject: [RFC ONLY] drm/amdkfd: transfer uncertain GFX8 GTT suballocations to device retention owner
+
+Pinned Linux v7.3. Containment of kernel GTT suballocation reuse only.
+Intentionally fails closed on allocation following an uncertain HWS operation.
+No positive release authority yet; reset does not clear latch. NOT deployable
+in isolation: full device teardown, non-GTT BOs, doorbells, VM/user pages,
+submission exclusion, reset lock order and graphics admission remain open.
+
+diff --git a/drivers/gpu/drm/amd/amdkfd/kfd_priv.h b/drivers/gpu/drm/amd/amdkfd/kfd_priv.h
+--- a/drivers/gpu/drm/amd/amdkfd/kfd_priv.h
++++ b/drivers/gpu/drm/amd/amdkfd/kfd_priv.h
+@@ -261,6 +261,8 @@
+ 	uint32_t *cpu_ptr;
+-	void *mem;
+-};
+-
+-struct kfd_vmid_info {
++	void *mem;
++	/* Only used by the device GTT suballocator. */
++	struct list_head retirement_link;
++};
++
++struct kfd_vmid_info {
+ 	uint32_t first_vmid_kfd;
+@@ -349,4 +351,7 @@
+ 	void *gtt_sa_bitmap;
+-	struct mutex gtt_sa_lock;
+-	unsigned int gtt_sa_chunk_size;
++	struct mutex gtt_sa_lock;
++	/* Protected by gtt_sa_lock; never cleared by reset status alone. */
++	bool gtt_retirement_uncertain;
++	struct list_head gtt_retained;
++	unsigned int gtt_sa_chunk_size;
+ 	unsigned int gtt_sa_num_of_chunks;
+@@ -1194,3 +1199,4 @@
+ 
+-int kfd_gtt_sa_free(struct kfd_node *node, struct kfd_mem_obj *mem_obj);
++int kfd_gtt_sa_free(struct kfd_node *node, struct kfd_mem_obj *mem_obj);
++void kfd_gtt_sa_retirement_uncertain(struct kfd_node *node, int reason);
+ 
+diff --git a/drivers/gpu/drm/amd/amdkfd/kfd_device.c b/drivers/gpu/drm/amd/amdkfd/kfd_device.c
+--- a/drivers/gpu/drm/amd/amdkfd/kfd_device.c
++++ b/drivers/gpu/drm/amd/amdkfd/kfd_device.c
+@@ -1310,5 +1310,7 @@
+ 
+-	mutex_init(&kfd->gtt_sa_lock);
+-
+-	return 0;
++	mutex_init(&kfd->gtt_sa_lock);
++	INIT_LIST_HEAD(&kfd->gtt_retained);
++	kfd->gtt_retirement_uncertain = false;
++
++	return 0;
+ }
+@@ -1315,5 +1317,15 @@
+ 
+-static void kfd_gtt_sa_fini(struct kfd_dev *kfd)
+-{
+-	mutex_destroy(&kfd->gtt_sa_lock);
++static void kfd_gtt_sa_fini(struct kfd_dev *kfd)
++{
++	struct kfd_mem_obj *obj, *next;
++
++	/* Existing device teardown must establish hardware isolation before
++	 * freeing the parent GTT BO. This RFC does not add that guarantee.
++	 */
++	WARN_ON_ONCE(kfd->gtt_retirement_uncertain);
++	list_for_each_entry_safe(obj, next, &kfd->gtt_retained, retirement_link) {
++		list_del(&obj->retirement_link);
++		kfree(obj);
++	}
++	mutex_destroy(&kfd->gtt_sa_lock);
+ 	bitmap_free(kfd->gtt_sa_bitmap);
+@@ -1353,7 +1365,14 @@
+ 
+-	start_search = 0;
+-
+-	mutex_lock(&kfd->gtt_sa_lock);
+-
+-kfd_gtt_restart_search:
++	start_search = 0;
++	INIT_LIST_HEAD(&(*mem_obj)->retirement_link);
++
++	mutex_lock(&kfd->gtt_sa_lock);
++	if (kfd->gtt_retirement_uncertain) {
++		mutex_unlock(&kfd->gtt_sa_lock);
++		kfree(*mem_obj);
++		*mem_obj = NULL;
++		return -EIO;
++	}
++
++kfd_gtt_restart_search:
+ 	/* Find the first chunk that is free */
+@@ -1439,4 +1458,21 @@
+ 
+-int kfd_gtt_sa_free(struct kfd_node *node, struct kfd_mem_obj *mem_obj)
+-{
++void kfd_gtt_sa_retirement_uncertain(struct kfd_node *node, int reason)
++{
++	struct kfd_dev *kfd = node->kfd;
++	bool first;
++
++	/* GFX8 containment RFC; no new hardware command or reset wait. */
++	if (KFD_GC_VERSION(node) < IP_VERSION(8, 0, 0) ||
++	    KFD_GC_VERSION(node) >= IP_VERSION(9, 0, 0))
++		return;
++	mutex_lock(&kfd->gtt_sa_lock);
++	first = !kfd->gtt_retirement_uncertain;
++	WRITE_ONCE(kfd->gtt_retirement_uncertain, true);
++	mutex_unlock(&kfd->gtt_sa_lock);
++	if (first)
++		dev_err(node->adev->dev, "KFD retirement: GTT pool quarantined, rc=%d\n", reason);
++}
++
++int kfd_gtt_sa_free(struct kfd_node *node, struct kfd_mem_obj *mem_obj)
++{
+ 	struct kfd_dev *kfd = node->kfd;
+@@ -1450,5 +1486,14 @@
+ 
+-	mutex_lock(&kfd->gtt_sa_lock);
+-
+-	/* Mark the chunks as free */
++	mutex_lock(&kfd->gtt_sa_lock);
++	if (kfd->gtt_retirement_uncertain) {
++		/* Transfer descriptor ownership, not the physical range. The
++		 * existing bitmap remains allocated; no reset clears this latch.
++		 */
++		if (list_empty(&mem_obj->retirement_link))
++			list_add_tail(&mem_obj->retirement_link, &kfd->gtt_retained);
++		mutex_unlock(&kfd->gtt_sa_lock);
++		return 0;
++	}
++
++	/* Mark the chunks as free */
+ 	bitmap_clear(kfd->gtt_sa_bitmap, mem_obj->range_start,
+diff --git a/drivers/gpu/drm/amd/amdkfd/kfd_device_queue_manager.c b/drivers/gpu/drm/amd/amdkfd/kfd_device_queue_manager.c
+--- a/drivers/gpu/drm/amd/amdkfd/kfd_device_queue_manager.c
++++ b/drivers/gpu/drm/amd/amdkfd/kfd_device_queue_manager.c
+@@ -170,3 +170,5 @@
+ 
+-	/* Mark all device queues as reset. */
++	kfd_gtt_sa_retirement_uncertain(dqm->dev, -ETIME);
++
++	/* Mark all device queues as reset. */
+ 	list_for_each_entry(cur, &dqm->queues, list) {
+@@ -2684,6 +2686,8 @@
+ 		return 0;
+-	if (!dqm->active_runlist)
+-		return 0;
+-	if (!down_read_trylock(&dqm->dev->adev->reset_domain->sem))
+-		return -EIO;
++	if (!dqm->active_runlist)
++		return 0;
++	if (!down_read_trylock(&dqm->dev->adev->reset_domain->sem)) {
++		kfd_gtt_sa_retirement_uncertain(dqm->dev, -EIO);
++		return -EIO;
++	}
+ 
+@@ -2738,6 +2742,8 @@
+ 	pm_release_ib(&dqm->packet_mgr);
+-	dqm->active_runlist = false;
+-out:
+-	up_read(&dqm->dev->adev->reset_domain->sem);
+-	return retval;
++	dqm->active_runlist = false;
++out:
++	if (retval)
++		kfd_gtt_sa_retirement_uncertain(dqm->dev, retval);
++	up_read(&dqm->dev->adev->reset_domain->sem);
++	return retval;
+ 
+@@ -2772,8 +2778,12 @@
+ 
+-	if (!down_read_trylock(&dqm->dev->adev->reset_domain->sem))
+-		return -EIO;
+-	retval = unmap_queues_cpsch(dqm, filter, filter_param, grace_period, false);
+-	if (!retval)
+-		retval = map_queues_cpsch(dqm);
+-	up_read(&dqm->dev->adev->reset_domain->sem);
++	if (!down_read_trylock(&dqm->dev->adev->reset_domain->sem)) {
++		kfd_gtt_sa_retirement_uncertain(dqm->dev, -EIO);
++		return -EIO;
++	}
++	retval = unmap_queues_cpsch(dqm, filter, filter_param, grace_period, false);
++	if (!retval)
++		retval = map_queues_cpsch(dqm);
++	if (retval)
++		kfd_gtt_sa_retirement_uncertain(dqm->dev, retval);
++	up_read(&dqm->dev->adev->reset_domain->sem);
+ 	return retval;

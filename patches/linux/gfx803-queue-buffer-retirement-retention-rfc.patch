@@ -1,0 +1,207 @@
+Subject: [RFC ONLY] KFD: transfer queue-owned BO/VA references on uncertain retirement
+
+Apply after GTT and doorbell retirement RFCs against v7.3. Preserve original
+BO references, VA queue holds and DRM file reference on already-latched paths.
+No positive release implemented: existing process GPUVM teardown, userptr/SVM,
+full device removal, healthy-to-fault races and logical DQM disposition must
+be resolved. Do not deploy; not an MMU isolation proof.
+
+diff --git a/drivers/gpu/drm/amd/amdkfd/kfd_priv.h b/drivers/gpu/drm/amd/amdkfd/kfd_priv.h
+--- a/drivers/gpu/drm/amd/amdkfd/kfd_priv.h
++++ b/drivers/gpu/drm/amd/amdkfd/kfd_priv.h
+@@ -360,3 +360,4 @@
+ 	struct list_head gtt_retained;
+-	struct list_head retained_process_doorbells; /* gtt_sa_lock */
++	struct list_head retained_process_doorbells; /* gtt_sa_lock */
++	struct list_head retained_queue_buffers; /* gtt_sa_lock */
+ 	unsigned int gtt_sa_chunk_size;
+@@ -571,4 +572,17 @@
+ 	struct amdgpu_bo *eop_buf_bo;
+-	struct amdgpu_bo *cwsr_bo;
+-};
++	struct amdgpu_bo *cwsr_bo;
++	struct kfd_retained_queue_buffers *retirement;
++};
++
++struct kfd_retained_queue_buffers {
++	struct list_head link;
++	struct file *drm_file;
++	struct queue_properties properties;
++	u32 pasid;
++	u32 queue_id;
++};
++
++struct kfd_process_device;
++int kfd_queue_finish_buffers(struct kfd_process_device *pdd,
++			     struct queue_properties *properties);
+ 
+diff --git a/drivers/gpu/drm/amd/amdkfd/kfd_device.c b/drivers/gpu/drm/amd/amdkfd/kfd_device.c
+--- a/drivers/gpu/drm/amd/amdkfd/kfd_device.c
++++ b/drivers/gpu/drm/amd/amdkfd/kfd_device.c
+@@ -1311,3 +1311,4 @@
+ 	mutex_init(&kfd->gtt_sa_lock);
+-	INIT_LIST_HEAD(&kfd->gtt_retained);
++	INIT_LIST_HEAD(&kfd->gtt_retained);
++	INIT_LIST_HEAD(&kfd->retained_queue_buffers);
+ 	kfd->gtt_retirement_uncertain = false;
+@@ -1324,3 +1325,6 @@
+ 	 */
+-	WARN_ON_ONCE(kfd->gtt_retirement_uncertain);
++	WARN_ON_ONCE(kfd->gtt_retirement_uncertain);
++	/* No authenticated isolation/release owner yet: do not deploy this
++	 * stack through device removal with outstanding queue references. */
++	WARN_ON_ONCE(!list_empty(&kfd->retained_queue_buffers));
+ 	list_for_each_entry_safe(obj, next, &kfd->gtt_retained, retirement_link) {
+diff --git a/drivers/gpu/drm/amd/amdkfd/kfd_queue.c b/drivers/gpu/drm/amd/amdkfd/kfd_queue.c
+--- a/drivers/gpu/drm/amd/amdkfd/kfd_queue.c
++++ b/drivers/gpu/drm/amd/amdkfd/kfd_queue.c
+@@ -25,3 +25,4 @@
+ #include <linux/slab.h>
+-#include <linux/overflow.h>
++#include <linux/overflow.h>
++#include <linux/file.h>
+ #include "kfd_priv.h"
+@@ -256,8 +257,18 @@
+ 
+-	vm = drm_priv_to_vm(pdd->drm_priv);
+-	err = amdgpu_bo_reserve(vm->root.bo, false);
+-	if (err)
+-		return err;
+-
+-	err = kfd_queue_buffer_get(vm, properties->write_ptr, &properties->wptr_bo, PAGE_SIZE);
++	/* Preallocate before any hardware exposure; original queue owns it. */
++	if (KFD_GC_VERSION(pdd->dev) >= IP_VERSION(8, 0, 0) &&
++	    KFD_GC_VERSION(pdd->dev) < IP_VERSION(9, 0, 0)) {
++		properties->retirement = kzalloc_obj(struct kfd_retained_queue_buffers);
++		if (!properties->retirement)
++			return -ENOMEM;
++	}
++	vm = drm_priv_to_vm(pdd->drm_priv);
++	err = amdgpu_bo_reserve(vm->root.bo, false);
++	if (err) {
++		kfree(properties->retirement);
++		properties->retirement = NULL;
++		return err;
++	}
++
++	err = kfd_queue_buffer_get(vm, properties->write_ptr, &properties->wptr_bo, PAGE_SIZE);
+ 	if (err)
+@@ -354,4 +365,6 @@
+ 
+-	kfd_queue_buffer_put(&properties->wptr_bo);
+-	kfd_queue_buffer_put(&properties->rptr_bo);
++	kfree(properties->retirement);
++	properties->retirement = NULL;
++	kfd_queue_buffer_put(&properties->wptr_bo);
++	kfd_queue_buffer_put(&properties->rptr_bo);
+ 	kfd_queue_buffer_put(&properties->ring_bo);
+@@ -375,3 +388,45 @@
+ 
+-void kfd_queue_unref_bo_va(struct amdgpu_vm *vm, struct amdgpu_bo **bo)
++/* A device-owned transfer of the existing queue BO references and the
++ * DRM file reference. Does not itself protect arbitrary user pages or
++ * stop process GPUVM teardown. A positive isolation owner is outstanding.
++ */
++int kfd_queue_finish_buffers(struct kfd_process_device *pdd,
++			     struct queue_properties *properties)
++{
++	struct kfd_dev *kfd = pdd->dev->kfd;
++	struct kfd_retained_queue_buffers *r = properties->retirement;
++	int rc;
++
++	if (!r) {
++		rc = kfd_queue_unref_bo_vas(pdd, properties);
++		if (rc)
++			return rc;
++		return kfd_queue_release_buffers(pdd, properties);
++	}
++	if (!READ_ONCE(kfd->gtt_retirement_uncertain)) {
++		rc = kfd_queue_unref_bo_vas(pdd, properties);
++		if (!rc)
++			return kfd_queue_release_buffers(pdd, properties);
++		kfd_gtt_sa_retirement_uncertain(pdd->dev, rc);
++	}
++	mutex_lock(&kfd->gtt_sa_lock);
++	r->properties = *properties;
++	r->properties.retirement = NULL;
++	r->drm_file = pdd->drm_file;
++	if (r->drm_file)
++		get_file(r->drm_file);
++	r->pasid = pdd->pasid;
++	r->queue_id = properties->queue_id;
++	list_add_tail(&r->link, &kfd->retained_queue_buffers);
++	properties->retirement = NULL;
++	properties->wptr_bo = NULL;
++	properties->rptr_bo = NULL;
++	properties->ring_bo = NULL;
++	properties->eop_buf_bo = NULL;
++	properties->cwsr_bo = NULL;
++	mutex_unlock(&kfd->gtt_sa_lock);
++	return -EIO;
++}
++
++void kfd_queue_unref_bo_va(struct amdgpu_vm *vm, struct amdgpu_bo **bo)
+ {
+diff --git a/drivers/gpu/drm/amd/amdkfd/kfd_process_queue_manager.c b/drivers/gpu/drm/amd/amdkfd/kfd_process_queue_manager.c
+--- a/drivers/gpu/drm/amd/amdkfd/kfd_process_queue_manager.c
++++ b/drivers/gpu/drm/amd/amdkfd/kfd_process_queue_manager.c
+@@ -227,4 +227,8 @@
+ 			if (pdd) {
+-				kfd_queue_unref_bo_vas(pdd, &pqn->q->properties);
+-				kfd_queue_release_buffers(pdd, &pqn->q->properties);
++				if (pqn->q->properties.retirement)
++					kfd_queue_finish_buffers(pdd, &pqn->q->properties);
++				else {
++					kfd_queue_unref_bo_vas(pdd, &pqn->q->properties);
++					kfd_queue_release_buffers(pdd, &pqn->q->properties);
++				}
+ 			} else {
+@@ -560,6 +564,9 @@
+ 
+-	if (pqn->q) {
+-		retval = kfd_queue_unref_bo_vas(pdd, &pqn->q->properties);
+-		if (retval)
+-			goto err_destroy_queue;
++	if (pqn->q) {
++		/* GFX8 queue references remain held until DQM disposition. */
++		if (!pqn->q->properties.retirement) {
++			retval = kfd_queue_unref_bo_vas(pdd, &pqn->q->properties);
++			if (retval)
++				goto err_destroy_queue;
++		}
+ 
+@@ -574,5 +581,15 @@
+ 		}
+-		kfd_procfs_del_queue(pqn->q);
+-		kfd_queue_release_buffers(pdd, &pqn->q->properties);
+-		pqm_clean_queue_resource(pqm, pqn);
++		kfd_procfs_del_queue(pqn->q);
++		if (pqn->q->properties.retirement) {
++			int release_rc;
++
++			if (retval)
++				kfd_gtt_sa_retirement_uncertain(dev, retval);
++			release_rc = kfd_queue_finish_buffers(pdd, &pqn->q->properties);
++			if (!retval)
++				retval = release_rc;
++		} else {
++			kfd_queue_release_buffers(pdd, &pqn->q->properties);
++		}
++		pqm_clean_queue_resource(pqm, pqn);
+ 		uninit_queue(pqn->q);
+diff --git a/drivers/gpu/drm/amd/amdkfd/kfd_chardev.c b/drivers/gpu/drm/amd/amdkfd/kfd_chardev.c
+--- a/drivers/gpu/drm/amd/amdkfd/kfd_chardev.c
++++ b/drivers/gpu/drm/amd/amdkfd/kfd_chardev.c
+@@ -480,5 +480,9 @@
+ 
+-err_create_queue:
+-	kfd_queue_unref_bo_vas(pdd, &q_properties);
+-	kfd_queue_release_buffers(pdd, &q_properties);
++err_create_queue:
++	if (q_properties.retirement)
++		kfd_queue_finish_buffers(pdd, &q_properties);
++	else {
++		kfd_queue_unref_bo_vas(pdd, &q_properties);
++		kfd_queue_release_buffers(pdd, &q_properties);
++	}
+ err_acquire_queue_buf:

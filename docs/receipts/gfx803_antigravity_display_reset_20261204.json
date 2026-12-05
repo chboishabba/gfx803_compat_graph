@@ -1,0 +1,96 @@
+{
+  "schema": 1,
+  "receipt_kind": "post-incident-preservation",
+  "recorded_on": "2026-12-04",
+  "incident": {
+    "host": "cachy-lambo",
+    "kernel_release": "7.3.0-2-cachyos-bore",
+    "boot_id": "c8aac9e2-f33f-4771-850b-b8d88f9df998",
+    "device": "AMD Polaris / gfx803 display GPU",
+    "first_recorded_gpu_timeout": "2026-12-04T18:34:01.533803+10:00",
+    "candidate_workload_process": {
+      "pid": 1485081,
+      "executable": "python",
+      "module": "scripts.x369_geometric_p0",
+      "subcommand": "preflight",
+      "method": "adaptive_unified",
+      "objective": "ar",
+      "core_observed_arguments": {
+        "prefix": 32,
+        "rounds": 4,
+        "sigma": 0.001,
+        "eval_rows": 32,
+        "preflight_case": "registered_update",
+        "spec": "/mnt/truenas/comet-net/experiments/x369_native_translation_20261126/gate_f_spv_b64_20261204.execution/b64_factored_bmm_t16_parallel2.json"
+      }
+    },
+    "operator_reported_outer_run": {
+      "command_family": "x369_gate_f_run prepare --select-execution",
+      "candidate_batch": 64,
+      "spv_tile": 16,
+      "spv_port_mode": "parallel2",
+      "min_training_tok_s": 900,
+      "dataset_windows": {
+        "train": [4096, 64],
+        "development": [256, 64],
+        "heldout": [256, 64],
+        "reported_cross_split_or_duplicate_drops": 0
+      },
+      "reported_stage": "Step 5 of prepare"
+    }
+  },
+  "observed_timeline": [
+    "AMDGPU recorded a comp_1.1.0 ring timeout while PlasmaShell was the first named affected context.",
+    "KIQ test failures (-110) and KCQ disable failures occurred during reset handling.",
+    "AMDGPU recorded failure to suspend the candidate Python process, then performed a BACO reset and reported VRAM loss/device wedged state.",
+    "Subsequent graphics clients encountered repeated timeouts; a TC4 VM fault at page zero was recorded after reset handling began."
+  ],
+  "python_core_observation": {
+    "async_failure_thread": "rocr::core::Runtime::HwExceptionHandler",
+    "main_thread_exposure": "hsa_signal_wait_scacquire through hipMemcpyWithStream, Tensor.item() and float()",
+    "interpretation": "The host was waiting on a device-to-host result when the runtime reported a hardware exception. This is an exposure point, not proof that the copy or PlasmaShell initiated the GPU fault."
+  },
+  "preserved_artifacts": {
+    "raw_artifact_directory": "/mnt/truenas/comet-net/experiments/gfx803_antigravity_display_reset_20261204",
+    "kernel_journal": {
+      "path": "kernel-incident.log",
+      "sha256": "0f3b8ee0b78580c638970a5488c06ed78dd567ac2f94bb4d6bce9abd7cbf5ab1"
+    },
+    "system_journal": {
+      "path": "system-incident.log",
+      "sha256": "1cfac7af618eb25d75bbd2c22f9d80b44ccb0d855e33ed424d920501030d5920"
+    },
+    "coredumpctl_metadata": {
+      "path": "python-1485081-coredumpctl-info.txt",
+      "sha256": "ae2ca078a20c7bf6055ebc5019e6032c0c6b88b9ea4ae257957add49800bb588"
+    },
+    "host_identity": {
+      "path": "host-identity.txt",
+      "sha256": "8ca35a9e64bd58f6b78642e287b988b663c42c0a15b8fefc75bd2fdf61d08297"
+    },
+    "python_core": {
+      "path": "/var/lib/systemd/coredump/core.python.1000.c8aac9e2f33f4771850bb8d88f9df998.1485081.1796373243000000.zst",
+      "bytes": 500342028,
+      "sha256": "a962d3c117117586e488f72f723b78fa6a4ba3c3f8efbba7020abf8460be7b90"
+    },
+    "amdgpu_devcoredumps": {
+      "count": 13,
+      "directory": "/var/log/amdgpu-devcoredumps",
+      "sha256_each": "2a7b987dec0f04c3c404b44aaa5629967c5f7905ef0d3e063b21e08ced539dc3"
+    }
+  },
+  "not_recoverable_after_the_fact": [
+    "The first stalled GPU dispatch, queue packet and HSACO/code object.",
+    "KFD function-return probes at the moment of failure.",
+    "Pre-stall allocation, PASID/VMID and SVM-range event history.",
+    "A causal ordering between the candidate workload's GPU dispatch and the first ring timeout."
+  ],
+  "evidence_boundary": [
+    "The candidate Python workload was active and failed to suspend during recovery, but the preserved evidence does not prove it was the initiating GPU dispatch.",
+    "PlasmaShell was the first named affected context in the journal; it is treated as the first visible victim, not the cause.",
+    "The report of KFD/Vulkan contention is not established by the retained evidence and is not treated as a causal finding.",
+    "The outer-run parameters are operator-reported; the core independently establishes the nested Python preflight command and its arguments.",
+    "This receipt preserves available evidence and does not establish a TopK, KFD, SVM, userptr or application-level root cause.",
+    "Raw journals and cores remain outside Git due to size and sensitivity; this receipt binds their paths and hashes."
+  ]
+}

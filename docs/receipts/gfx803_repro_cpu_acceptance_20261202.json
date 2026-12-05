@@ -1,0 +1,25 @@
+{
+  "source": "f64fb58fc96a6d31210c325faf0fbbaf3e637b7a",
+  "scope": "locally executed focused tests; source slices checksum verified; no full checkout or HIP execution",
+  "passed": 38,
+  "failed": 0,
+  "elapsed_seconds": 6.23,
+  "additional": {
+    "arms": 13,
+    "pairs": 8,
+    "cpu_copy_transactions": 16
+  },
+  "original_pair_passed": 6,
+  "patched_pair_passed": 8,
+  "expected_blobs": {
+    "scripts/gfx803_host_progress.py": "e6cee98a5b9bbc63d22a3dfaaa06b4986d0ba147",
+    "scripts/gfx803_repro_observe.py": "315f3ede1c23e4dfffd7779c1a02936262f74cd1",
+    "tests/test_gfx803_repro_observe.py": "cbcf18b5f9cd3a78e876246f2bc73848b80c6487",
+    "tests/test_gfx803_repro_pair.py": "db3fb7d83651d25e96438c5d64234e5e98da273e"
+  },
+  "memory_function_slice": {
+    "length": 12003,
+    "fnv1a": "eae324f6"
+  },
+  "gpu_execution": false
+}
