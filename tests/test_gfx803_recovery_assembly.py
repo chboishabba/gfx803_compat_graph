@@ -51,10 +51,11 @@ class WeldTests(unittest.TestCase):
         self.a.exposed(self.aa,hqd=True)
         self.healthy("a");self.healthy("b")
         self.assertFalse(self.verify() and self.a.admitted())
-        self.assertTrue(self.a.retire(self.aa,generation=0,hqd_inactive=True,
+        self.assertFalse(self.a.retire(self.aa,generation=0,hqd_inactive=True,
             pending_packets_retired=True,dma_stopped=True))
-        self.assertTrue(self.a.free(self.aa))
-        self.assertTrue(self.verify());self.assertTrue(self.a.admitted())
+        self.assertFalse(self.a.free(self.aa))
+        self.assertTrue(self.a.retire_transaction(self.receipt()))
+        self.assertTrue(self.verify());self.assertFalse(self.a.admitted())
     def test_missing_allocation(self):
         with self.assertRaises(ValueError):
             Assembly(self.device,self.owner,{"a":(self.aa,),"b":()})
@@ -129,8 +130,32 @@ class WeldTests(unittest.TestCase):
         self.assertFalse(self.a.retire_transaction(valid))
         self.assertFalse(self.a.admitted())
     def test_retirement_transaction_no_partial_release(self):
-        self.a.chains_to_allocations={"a":(self.aa,self.bb),"b":(self.bb,)}
-        with self.assertRaises(ValueError):
-            self.a.retire_transaction(self.receipt())
+        self.a=Assembly(self.device,self.owner,{"a":(self.aa,self.bb),"b":(self.bb,)})
+        self.assertFalse(self.a.retire_transaction(self.receipt()))
         self.assertFalse(self.a.owner.records[self.aa].freed)
         self.assertFalse(self.a.owner.records[self.bb].freed)
+
+    def test_shared_component_atomic(self):
+        self.a=Assembly(self.device,self.owner,{"a":(self.aa,self.bb),"b":(self.bb,)})
+        self.a.exposed(self.bb,hqd=True)
+        chains,refs=self.a.retirement_closure({"a"})
+        self.assertEqual(chains,{"a","b"})
+        self.assertEqual(refs,{self.aa,self.bb})
+        self.assertFalse(self.a.retire_transaction(self.receipt(allocations=refs)))
+        self.assertFalse(self.a.free(self.bb))
+        self.assertTrue(self.a.retire_transaction(self.receipt(chain=chains,allocations=refs)))
+        self.assertTrue(all(row.freed for row in self.a.owner.records.values()))
+        self.assertFalse(self.a.admitted())
+        self.assertFalse(self.send("a","hardware"))
+        with self.assertRaises(ValueError):self.a.rebind("a",self.scopes["a"])
+
+    def test_shared_component_after_reset(self):
+        self.a=Assembly(self.device,self.owner,{"a":(self.aa,self.bb),"b":(self.bb,)})
+        self.a.exposed(self.bb,hqd=True)
+        chains,refs=self.a.retirement_closure({"b"})
+        old=self.receipt(chain=chains,allocations=refs)
+        self.assertTrue(self.a.reset(1))
+        self.assertFalse(self.a.retire_transaction(old))
+        self.assertFalse(self.a.retire_transaction(self.receipt(chain=chains,allocations=refs,generation=1)))
+        self.assertTrue(self.a.retire_transaction(self.receipt(chain=chains,allocations=refs)))
+        self.assertFalse(self.a.admitted())
