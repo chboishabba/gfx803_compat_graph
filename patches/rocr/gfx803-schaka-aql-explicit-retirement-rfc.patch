@@ -1,0 +1,221 @@
+Subject: [RFC] ROCr: retain live non-cooperative AQL object on failed retirement
+
+Pinned ROCr donor after runtime retirement and loader deadline patches.
+Public non-cooperative GFX8 Destroy drains callbacks before entering the
+C++ destructor; explicit Inactivate propagates a terminal driver result.
+Known failure closes new queue admission and final-shutdown preflight.
+Direct-delete, constructor unwind, cooperative and device isolation are
+not qualified. Caller must stop publication before destroy.
+
+diff --git a/projects/rocr-runtime/runtime/hsa-runtime/core/inc/amd_aql_queue.h b/projects/rocr-runtime/runtime/hsa-runtime/core/inc/amd_aql_queue.h
+--- a/projects/rocr-runtime/runtime/hsa-runtime/core/inc/amd_aql_queue.h
++++ b/projects/rocr-runtime/runtime/hsa-runtime/core/inc/amd_aql_queue.h
+@@ -329,7 +329,12 @@
+   HSA_QUEUEID queue_id_;
+ 
+   // Indicates if queue is active
+-  std::atomic<bool> active_;
++  std::atomic<bool> active_;
++  std::mutex inactivate_mutex_;
++  hsa_status_t inactivate_status_ = HSA_STATUS_SUCCESS;
++  hsa_status_t PrepareDestroy();
++  bool retirement_prepared_ = false;
++  bool retirement_failed_ = false;
+ 
+   // Handle of agent, which queue is attached to
+   GpuAgent* agent_;
+diff --git a/projects/rocr-runtime/runtime/hsa-runtime/core/inc/amd_gpu_agent.h b/projects/rocr-runtime/runtime/hsa-runtime/core/inc/amd_gpu_agent.h
+--- a/projects/rocr-runtime/runtime/hsa-runtime/core/inc/amd_gpu_agent.h
++++ b/projects/rocr-runtime/runtime/hsa-runtime/core/inc/amd_gpu_agent.h
+@@ -573,7 +573,10 @@
+   }
+ 
+   /// @brief Remove a destroyed AQL queue from agent-owned tracking.
+-  void UnregisterAqlQueue(core::Queue* queue);
++  void UnregisterAqlQueue(core::Queue* queue);
++  void MarkAqlRetirementFailed() {
++    aql_retirement_failed_.store(true, std::memory_order_release);
++  }
+ 
+  protected:
+   // Sizes are in packets.
+@@ -891,7 +894,8 @@
+   std::vector<core::Queue*> aql_queues_;
+ 
+   // @brief Protects aql_queues_ from concurrent modification/iteration.
+-  mutable std::mutex aql_queues_lock_;
++  mutable std::mutex aql_queues_lock_;
++  std::atomic<bool> aql_retirement_failed_{false};
+ 
+   // Sets and Tracks pending SDMA status check or request counts
+   void SetCopyRequestRefCount(bool set);
+diff --git a/projects/rocr-runtime/runtime/hsa-runtime/core/runtime/amd_aql_queue.cpp b/projects/rocr-runtime/runtime/hsa-runtime/core/runtime/amd_aql_queue.cpp
+--- a/projects/rocr-runtime/runtime/hsa-runtime/core/runtime/amd_aql_queue.cpp
++++ b/projects/rocr-runtime/runtime/hsa-runtime/core/runtime/amd_aql_queue.cpp
+@@ -50,7 +50,8 @@
+ #include <unistd.h>
+ #endif
+ 
+-#include <algorithm>
++#include <algorithm>
++#include <chrono>
+ #ifdef _WIN32
+ #define WIN32_NO_STATUS
+ #include <Windows.h>
+@@ -357,8 +358,9 @@
+ 
+   // Remove error handler synchronously.
+   // Sequences error handler callbacks with queue destroy.
+-  dynamicScratchState |= ERROR_HANDLER_TERMINATE;
+-  while ((dynamicScratchState & ERROR_HANDLER_DONE) != ERROR_HANDLER_DONE) {
++  if (!retirement_prepared_) {
++  dynamicScratchState |= ERROR_HANDLER_TERMINATE;
++  while ((dynamicScratchState & ERROR_HANDLER_DONE) != ERROR_HANDLER_DONE) {
+     HSA::hsa_signal_store_screlease(amd_queue_.queue_inactive_signal, 0x8000000000000000ull);
+     HSA::hsa_signal_wait_relaxed(amd_queue_.queue_inactive_signal, HSA_SIGNAL_CONDITION_NE,
+                                  0x8000000000000000ull, -1ull, HSA_WAIT_STATE_BLOCKED);
+@@ -376,9 +378,10 @@
+     }
+   }
+ 
+-  Inactivate();
+-
+-  if (queue_scratch_.main_queue_base) {
++  Inactivate();  // legacy direct-delete path is not qualified by this RFC
++  }
++
++  if (queue_scratch_.main_queue_base) {
+     tool::notify_event_scratch_free_start(public_handle(),
+                               HSA_AMD_EVENT_SCRATCH_ALLOC_FLAG_NONE);
+     agent_->ReleaseQueueMainScratch(queue_scratch_);
+@@ -409,15 +412,53 @@
+   agent_->system_deallocator()(pm4_ib_buf_);
+ }
+ 
+-void AqlQueue::Destroy() {
++hsa_status_t AqlQueue::PrepareDestroy() {
++  // Caller must stop publishing before entry. Keep the object live until
++  // both callback and kernel owners have retired.
++  if (retirement_failed_) return HSA_STATUS_ERROR;
++  if (retirement_prepared_) return HSA_STATUS_SUCCESS;
++  const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(2);
++  const auto fail = [this]() {
++    retirement_failed_ = true;
++    agent_->MarkAqlRetirementFailed();
++    return HSA_STATUS_ERROR;
++  };
++  dynamicScratchState |= ERROR_HANDLER_TERMINATE;
++  while ((dynamicScratchState & ERROR_HANDLER_DONE) != ERROR_HANDLER_DONE &&
++         std::chrono::steady_clock::now() < deadline) {
++    HSA::hsa_signal_store_screlease(amd_queue_.queue_inactive_signal, 0x8000000000000000ull);
++    os::YieldThread();
++  }
++  if ((dynamicScratchState & ERROR_HANDLER_DONE) != ERROR_HANDLER_DONE) return fail();
++  if (core::Runtime::runtime_singleton_->KfdVersion().supports_exception_debugging) {
++    exceptionState |= ERROR_HANDLER_TERMINATE;
++    while ((exceptionState & ERROR_HANDLER_DONE) != ERROR_HANDLER_DONE &&
++           std::chrono::steady_clock::now() < deadline) {
++      exception_signal_->StoreRelease(-1ull);
++      os::YieldThread();
++    }
++    if ((exceptionState & ERROR_HANDLER_DONE) != ERROR_HANDLER_DONE) return fail();
++  }
++  const auto status = Inactivate();
++  if (status == HSA_STATUS_SUCCESS) retirement_prepared_ = true;
++  else retirement_failed_ = true;
++  return status;
++}
++
++void AqlQueue::Destroy() {
+   if (amd_queue_.hsa_queue.type == HSA_QUEUE_TYPE_COOPERATIVE) {
+     agent_->GWSRelease();
+     return;
+   }
+-  delete this;
+-}
+-
+-uint64_t AqlQueue::LoadReadIndexAcquire() {
++  if (agent_->supported_isas()[0]->GetMajorVersion() == 8) {
++    const auto status = PrepareDestroy();
++    if (status != HSA_STATUS_SUCCESS)
++      throw AMD::hsa_exception(status, "AQL retirement uncertain; backing retained");
++  }
++  delete this;
++}
++
++uint64_t AqlQueue::LoadReadIndexAcquire() {
+   return atomic::Load(&amd_queue_.read_dispatch_id, std::memory_order_acquire);
+ }
+ 
+@@ -733,16 +774,17 @@
+   }
+ }
+ 
+-hsa_status_t AqlQueue::Inactivate() {
+-  bool active = active_.exchange(false, std::memory_order_relaxed);
+-  if (active) {
+-    auto err = agent_->driver().DestroyQueue(queue_id_);
+-    assert(err == HSA_STATUS_SUCCESS && "Destroy queue failed.");
+-    (void)err;
+-    atomic::Fence(std::memory_order_acquire);
+-  }
+-  return HSA_STATUS_SUCCESS;
+-}
++hsa_status_t AqlQueue::Inactivate() {
++  std::lock_guard<std::mutex> lock(inactivate_mutex_);
++  if (active_.exchange(false, std::memory_order_relaxed)) {
++    inactivate_status_ = agent_->driver().DestroyQueue(queue_id_);
++    if (inactivate_status_ != HSA_STATUS_SUCCESS)
++      agent_->MarkAqlRetirementFailed();
++    atomic::Fence(std::memory_order_acquire);
++  }
++  // Do not retry an ambiguous logical queue identifier.
++  return inactivate_status_;
++}
+ 
+ hsa_status_t AqlQueue::SetPriority(HSA::hsa_amd_queue_priority_internal_t priority) {
+   if (suspended_) {
+diff --git a/projects/rocr-runtime/runtime/hsa-runtime/core/runtime/hsa.cpp b/projects/rocr-runtime/runtime/hsa-runtime/core/runtime/hsa.cpp
+--- a/projects/rocr-runtime/runtime/hsa-runtime/core/runtime/hsa.cpp
++++ b/projects/rocr-runtime/runtime/hsa-runtime/core/runtime/hsa.cpp
+@@ -823,9 +823,8 @@
+   IS_BAD_PTR(queue);
+   core::Queue* cmd_queue = core::Queue::Convert(queue);
+   IS_VALID(cmd_queue);
+-  cmd_queue->Inactivate();
+-  return HSA_STATUS_SUCCESS;
+-  CATCH;
++  return cmd_queue->Inactivate();
++  CATCH;
+ }
+ 
+ /// @brief Api to read the Read Index of Queue using Acquire semantics
+diff --git a/projects/rocr-runtime/runtime/hsa-runtime/core/runtime/amd_gpu_agent.cpp b/projects/rocr-runtime/runtime/hsa-runtime/core/runtime/amd_gpu_agent.cpp
+--- a/projects/rocr-runtime/runtime/hsa-runtime/core/runtime/amd_gpu_agent.cpp
++++ b/projects/rocr-runtime/runtime/hsa-runtime/core/runtime/amd_gpu_agent.cpp
+@@ -1037,8 +1037,10 @@
+ }
+ 
+ hsa_status_t GpuAgent::PrepareBlitRetirement() {
+-  if (!Enabled() || supported_isas()[0]->GetMajorVersion() != 8)
+-    return HSA_STATUS_SUCCESS;
++  if (!Enabled() || supported_isas()[0]->GetMajorVersion() != 8)
++    return HSA_STATUS_SUCCESS;
++  if (aql_retirement_failed_.load(std::memory_order_acquire))
++    return HSA_STATUS_ERROR;
+   for (auto& blit : blits_) {
+     if (!blit.empty()) {
+       const hsa_status_t status = blit->PrepareRetirement();
+@@ -2551,8 +2553,10 @@
+ hsa_status_t GpuAgent::QueueCreate(size_t size, hsa_queue_type32_t queue_type, uint64_t flags,
+                                    core::HsaEventCallback event_callback, void* data,
+                                    uint32_t private_segment_size, uint32_t group_segment_size,
+-                                   bool metadata_queue, core::Queue** queue) {
+-  // Handle GWS queues.
++                                   bool metadata_queue, core::Queue** queue) {
++  if (aql_retirement_failed_.load(std::memory_order_acquire))
++    return HSA_STATUS_ERROR;
++  // Handle GWS queues.
+   if (queue_type == HSA_QUEUE_TYPE_COOPERATIVE) {
+     std::lock_guard<std::mutex> lock(gws_queue_.lock_);
+     auto ret = (*gws_queue_.queue_).get();
