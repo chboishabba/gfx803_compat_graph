@@ -1,0 +1,1233 @@
+Subject: [RFC] KFD preserve failure across fallible GPUVM and peer DMA release
+
+Propagate TTM move and GPUVM update errors before unmapping or detaching.
+A sticky process GPUVM disposition prevents ordinary retry from authorizing
+reuse after partially completed release. Initial HMM publication validates
+snapshot under notifier lock. Does not establish physical isolation, close
+void process/device teardown, or replace physical USERPTR pin ownership.
+
+diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.c b/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.c
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.c
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.c
+@@ -720,23 +720,27 @@
+-static void
+-kfd_mem_dmaunmap_userptr(struct kgd_mem *mem,
+-			 struct kfd_mem_attachment *attachment)
+-{
+-	enum dma_data_direction direction =
+-		mem->alloc_flags & KFD_IOC_ALLOC_MEM_FLAGS_WRITABLE ?
+-		DMA_BIDIRECTIONAL : DMA_TO_DEVICE;
+-	struct ttm_operation_ctx ctx = {.interruptible = false};
+-	struct amdgpu_bo *bo = attachment->bo_va->base.bo;
+-	struct amdgpu_device *adev = attachment->adev;
+-	struct ttm_tt *ttm = bo->tbo.ttm;
+-
+-	if (unlikely(!ttm->sg))
+-		return;
+-
+-	amdgpu_bo_placement_from_domain(bo, AMDGPU_GEM_DOMAIN_CPU);
+-	(void)ttm_bo_validate(&bo->tbo, &bo->placement, &ctx);
+-
+-	dma_unmap_sgtable(adev->dev, ttm->sg, direction, 0);
+-	sg_free_table(ttm->sg);
+-	kfree(ttm->sg);
+-	ttm->sg = NULL;
++static int
++kfd_mem_dmaunmap_userptr(struct kgd_mem *mem,
++			 struct kfd_mem_attachment *attachment)
++{
++	enum dma_data_direction direction =
++		mem->alloc_flags & KFD_IOC_ALLOC_MEM_FLAGS_WRITABLE ?
++		DMA_BIDIRECTIONAL : DMA_TO_DEVICE;
++	struct ttm_operation_ctx ctx = {.interruptible = false};
++	struct amdgpu_bo *bo = attachment->bo_va->base.bo;
++	struct amdgpu_device *adev = attachment->adev;
++	struct ttm_tt *ttm = bo->tbo.ttm;
++	int ret;
++
++	if (unlikely(!ttm->sg))
++		return 0;
++
++	amdgpu_bo_placement_from_domain(bo, AMDGPU_GEM_DOMAIN_CPU);
++	ret = ttm_bo_validate(&bo->tbo, &bo->placement, &ctx);
++	if (ret)
++		return ret;
++
++	dma_unmap_sgtable(adev->dev, ttm->sg, direction, 0);
++	sg_free_table(ttm->sg);
++	kfree(ttm->sg);
++	ttm->sg = NULL;
++	return 0;
+ }
+@@ -769,27 +773,31 @@
+-static void
+-kfd_mem_dmaunmap_sg_bo(struct kgd_mem *mem,
+-		       struct kfd_mem_attachment *attachment)
+-{
+-	struct ttm_operation_ctx ctx = {.interruptible = true};
+-	struct amdgpu_bo *bo = attachment->bo_va->base.bo;
+-	struct amdgpu_device *adev = attachment->adev;
+-	struct ttm_tt *ttm = bo->tbo.ttm;
+-	enum dma_data_direction dir;
+-
+-	if (unlikely(!ttm->sg)) {
+-		pr_debug("SG Table of BO is NULL");
+-		return;
+-	}
+-
+-	amdgpu_bo_placement_from_domain(bo, AMDGPU_GEM_DOMAIN_CPU);
+-	(void)ttm_bo_validate(&bo->tbo, &bo->placement, &ctx);
+-
+-	dir = mem->alloc_flags & KFD_IOC_ALLOC_MEM_FLAGS_WRITABLE ?
+-				DMA_BIDIRECTIONAL : DMA_TO_DEVICE;
+-	dma_unmap_resource(adev->dev, ttm->sg->sgl->dma_address,
+-			ttm->sg->sgl->length, dir, DMA_ATTR_SKIP_CPU_SYNC);
+-	sg_free_table(ttm->sg);
+-	kfree(ttm->sg);
+-	ttm->sg = NULL;
+-	bo->tbo.sg = NULL;
++static int
++kfd_mem_dmaunmap_sg_bo(struct kgd_mem *mem,
++		       struct kfd_mem_attachment *attachment)
++{
++	struct ttm_operation_ctx ctx = {.interruptible = true};
++	struct amdgpu_bo *bo = attachment->bo_va->base.bo;
++	struct amdgpu_device *adev = attachment->adev;
++	struct ttm_tt *ttm = bo->tbo.ttm;
++	enum dma_data_direction dir;
++	int ret;
++
++	if (unlikely(!ttm->sg)) {
++		pr_debug("SG Table of BO is NULL");
++		return 0;
++	}
++
++	amdgpu_bo_placement_from_domain(bo, AMDGPU_GEM_DOMAIN_CPU);
++	ret = ttm_bo_validate(&bo->tbo, &bo->placement, &ctx);
++	if (ret)
++		return ret;
++
++	dir = mem->alloc_flags & KFD_IOC_ALLOC_MEM_FLAGS_WRITABLE ?
++				DMA_BIDIRECTIONAL : DMA_TO_DEVICE;
++	dma_unmap_resource(adev->dev, ttm->sg->sgl->dma_address,
++			ttm->sg->sgl->length, dir, DMA_ATTR_SKIP_CPU_SYNC);
++	sg_free_table(ttm->sg);
++	kfree(ttm->sg);
++	ttm->sg = NULL;
++	bo->tbo.sg = NULL;
++	return 0;
+ }
+@@ -797,20 +805,20 @@
+-static void
+-kfd_mem_dmaunmap_attachment(struct kgd_mem *mem,
+-			    struct kfd_mem_attachment *attachment)
+-{
+-	switch (attachment->type) {
+-	case KFD_MEM_ATT_SHARED:
+-		break;
+-	case KFD_MEM_ATT_USERPTR:
+-		kfd_mem_dmaunmap_userptr(mem, attachment);
+-		break;
+-	case KFD_MEM_ATT_DMABUF:
+-		kfd_mem_dmaunmap_dmabuf(attachment);
+-		break;
+-	case KFD_MEM_ATT_SG:
+-		kfd_mem_dmaunmap_sg_bo(mem, attachment);
+-		break;
+-	default:
+-		WARN_ON_ONCE(1);
+-	}
++static int
++kfd_mem_dmaunmap_attachment(struct kgd_mem *mem,
++			    struct kfd_mem_attachment *attachment)
++{
++	switch (attachment->type) {
++	case KFD_MEM_ATT_SHARED:
++		break;
++	case KFD_MEM_ATT_USERPTR:
++		return kfd_mem_dmaunmap_userptr(mem, attachment);
++	case KFD_MEM_ATT_DMABUF:
++		kfd_mem_dmaunmap_dmabuf(attachment);
++		break;
++	case KFD_MEM_ATT_SG:
++		return kfd_mem_dmaunmap_sg_bo(mem, attachment);
++	default:
++		WARN_ON_ONCE(1);
++		return -EINVAL;
++	}
++	return 0;
+ }
+@@ -1118,7 +1126,18 @@
+ 		goto release_out;
+ 	}
+ 
+-	amdgpu_ttm_tt_set_user_pages(bo->tbo.ttm, range);
++	/* A stale initial HMM snapshot must not be published. */
++	mutex_lock(&process_info->notifier_lock);
++	if (process_info->userptr_quiesce_error ||
++	    !amdgpu_hmm_range_valid(range)) {
++		ret = process_info->userptr_quiesce_error ?
++			process_info->userptr_quiesce_error : -EAGAIN;
++		mutex_unlock(&process_info->notifier_lock);
++		amdgpu_bo_unreserve(bo);
++		goto release_out;
++	}
++	amdgpu_ttm_tt_set_user_pages(bo->tbo.ttm, range);
++	mutex_unlock(&process_info->notifier_lock);
+ 
+ 	amdgpu_bo_placement_from_domain(bo, mem->domain);
+ 	ret = ttm_bo_validate(&bo->tbo, &bo->placement, &ctx);
+@@ -1273,21 +1292,28 @@
+ 	struct amdgpu_bo_va *bo_va = entry->bo_va;
+ 	struct amdgpu_device *adev = entry->adev;
+ 	struct amdgpu_vm *vm = bo_va->base.vm;
+-
+-	if (bo_va->queue_refcount) {
+-		pr_debug("bo_va->queue_refcount %d\n", bo_va->queue_refcount);
+-		return -EBUSY;
+-	}
+-
+-	(void)amdgpu_vm_bo_unmap(adev, bo_va, entry->va);
+-
+-	/* VM entity stopped if process killed, don't clear freed pt bo */
+-	if (!amdgpu_vm_ready(vm))
+-		return 0;
+-
+-	(void)amdgpu_vm_clear_freed(adev, vm, &bo_va->last_pt_update);
+-
+-	(void)amdgpu_sync_fence(sync, bo_va->last_pt_update, GFP_KERNEL);
+-
+-	return 0;
++	int ret;
++
++	if (bo_va->queue_refcount) {
++		pr_debug("bo_va->queue_refcount %d\n", bo_va->queue_refcount);
++		return -EBUSY;
++	}
++
++	ret = amdgpu_vm_bo_unmap(adev, bo_va, entry->va);
++	if (ret)
++		return ret;
++
++	/* VM entity stopped if process killed, don't clear freed pt bo */
++	if (!amdgpu_vm_ready(vm))
++		return 0;
++
++	ret = amdgpu_vm_clear_freed(adev, vm, &bo_va->last_pt_update);
++	if (!ret)
++		ret = amdgpu_sync_fence(sync, bo_va->last_pt_update, GFP_KERNEL);
++	/* VA removal already occurred; do not silently treat failed PT update
++	 * as a successful unmap or permit later memory reuse.
++	 */
++	if (ret)
++		cmpxchg(&mem->process_info->gpuvm_retirement_error, 0, ret);
++	return ret;
+ }
+@@ -1319,31 +1345,36 @@
+ 			   struct amdgpu_sync *sync,
+ 			   bool no_update_pte)
+ {
+-	int ret;
+-
+-	/* Set virtual address for the allocation */
+-	ret = amdgpu_vm_bo_map(entry->adev, entry->bo_va, entry->va, 0,
+-			       amdgpu_bo_size(entry->bo_va->base.bo),
+-			       entry->pte_flags);
+-	if (ret) {
+-		pr_err("Failed to map VA 0x%llx in vm. ret %d\n",
+-				entry->va, ret);
+-		return ret;
+-	}
+-
+-	if (no_update_pte)
+-		return 0;
+-
+-	ret = update_gpuvm_pte(mem, entry, sync);
+-	if (ret) {
+-		pr_err("update_gpuvm_pte() failed\n");
+-		goto update_gpuvm_pte_failed;
+-	}
+-
+-	return 0;
+-
+-update_gpuvm_pte_failed:
+-	unmap_bo_from_gpuvm(mem, entry, sync);
+-	kfd_mem_dmaunmap_attachment(mem, entry);
++	int ret, cleanup_ret;
++
++	/* Set virtual address for the allocation */
++	ret = amdgpu_vm_bo_map(entry->adev, entry->bo_va, entry->va, 0,
++			       amdgpu_bo_size(entry->bo_va->base.bo),
++			       entry->pte_flags);
++	if (ret) {
++		pr_err("Failed to map VA 0x%llx in vm. ret %d\n",
++				entry->va, ret);
++		return ret;
++	}
++
++	if (no_update_pte)
++		return 0;
++
++	ret = update_gpuvm_pte(mem, entry, sync);
++	if (ret) {
++		pr_err("update_gpuvm_pte() failed\n");
++		goto update_gpuvm_pte_failed;
++	}
++
++	return 0;
++
++update_gpuvm_pte_failed:
++	cleanup_ret = unmap_bo_from_gpuvm(mem, entry, sync);
++	if (!cleanup_ret)
++		cleanup_ret = amdgpu_sync_wait(sync, false);
++	if (!cleanup_ret)
++		cleanup_ret = kfd_mem_dmaunmap_attachment(mem, entry);
++	if (cleanup_ret)
++		cmpxchg(&mem->process_info->gpuvm_retirement_error, 0, cleanup_ret);
+ 	return ret;
+ }
+@@ -1924,55 +1955,69 @@
+ 	int ret;
+ 	bool is_imported = false;
+ 
+-	mutex_lock(&mem->lock);
+-
+-	mapped_to_gpu_memory = mem->mapped_to_gpu_memory;
+-	is_imported = mem->is_imported;
+-	mutex_unlock(&mem->lock);
+-	/* lock is not needed after this, since mem is unused and will
+-	 * be freed anyway
+-	 */
+-
+-	if (mapped_to_gpu_memory > 0) {
+-		pr_debug("BO VA 0x%llx size 0x%lx is still mapped.\n",
+-				mem->va, bo_size);
+-		return -EBUSY;
+-	}
+-
+-	/* At this point the BO is guaranteed to be freed, so unpin the
+-	 * MMIO/DOORBELL BOs that were pinned during allocation.
+-	 */
+-	if (mem->alloc_flags &
+-	    (KFD_IOC_ALLOC_MEM_FLAGS_DOORBELL |
+-	     KFD_IOC_ALLOC_MEM_FLAGS_MMIO_REMAP)) {
+-		amdgpu_amdkfd_gpuvm_unpin_bo(mem->bo);
+-	}
+-
+-	/* Make sure restore workers don't access the BO any more */
+-	mutex_lock(&process_info->lock);
+-	if (!list_empty(&mem->validate_list))
+-		list_del_init(&mem->validate_list);
+-	mutex_unlock(&process_info->lock);
+-
+-	ret = reserve_bo_and_cond_vms(mem, NULL, BO_VM_ALL, &ctx);
+-	if (unlikely(ret))
+-		return ret;
+-
+-	/* Cleanup user pages and MMU notifiers */
+-	if (amdgpu_ttm_tt_get_usermm(mem->bo->tbo.ttm)) {
+-		amdgpu_hmm_unregister(mem->bo);
+-		amdgpu_hmm_range_free(mem->range);
+-		mem->range = NULL;
+-	}
+-
+-	amdgpu_amdkfd_remove_eviction_fence(mem->bo,
+-					process_info->eviction_fence);
+-	pr_debug("Release VA 0x%llx - 0x%llx\n", mem->va,
+-		mem->va + bo_size * (1 + mem->aql_queue));
+-
+-	/* Remove from VM internal data structures */
+-	list_for_each_entry_safe(entry, tmp, &mem->attachments, list) {
+-		kfd_mem_dmaunmap_attachment(mem, entry);
++	ret = READ_ONCE(process_info->gpuvm_retirement_error);
++	if (ret)
++		return ret;
++	mutex_lock(&mem->lock);
++
++	mapped_to_gpu_memory = mem->mapped_to_gpu_memory;
++	is_imported = mem->is_imported;
++	mutex_unlock(&mem->lock);
++	/* lock is not needed after this, since mem is unused and will
++	 * be freed anyway
++	 */
++
++	if (mapped_to_gpu_memory > 0) {
++		pr_debug("BO VA 0x%llx size 0x%lx is still mapped.\n",
++				mem->va, bo_size);
++		return -EBUSY;
++	}
++
++	/* At this point the BO is guaranteed to be freed, so unpin the
++	 * MMIO/DOORBELL BOs that were pinned during allocation.
++	 */
++	if (mem->alloc_flags &
++	    (KFD_IOC_ALLOC_MEM_FLAGS_DOORBELL |
++	     KFD_IOC_ALLOC_MEM_FLAGS_MMIO_REMAP)) {
++		amdgpu_amdkfd_gpuvm_unpin_bo(mem->bo);
++	}
++
++	/* Make sure restore workers don't access the BO any more */
++	mutex_lock(&process_info->lock);
++	if (!list_empty(&mem->validate_list))
++		list_del_init(&mem->validate_list);
++	mutex_unlock(&process_info->lock);
++
++	ret = reserve_bo_and_cond_vms(mem, NULL, BO_VM_ALL, &ctx);
++	if (unlikely(ret))
++		return ret;
++
++	/* Finish all attachment unmaps before deleting notifier or attachment
++	 * ownership. A failed TTM move must keep the SG table and DMA mapping.
++	 */
++	list_for_each_entry(entry, &mem->attachments, list) {
++		ret = kfd_mem_dmaunmap_attachment(mem, entry);
++		if (ret) {
++			cmpxchg(&process_info->gpuvm_retirement_error, 0, ret);
++			unreserve_bo_and_vms(&ctx, false, false);
++			return ret;
++		}
++	}
++
++	/* Cleanup user pages and MMU notifiers */
++	if (amdgpu_ttm_tt_get_usermm(mem->bo->tbo.ttm)) {
++		amdgpu_hmm_unregister(mem->bo);
++		amdgpu_hmm_range_free(mem->range);
++		mem->range = NULL;
++	}
++
++	amdgpu_amdkfd_remove_eviction_fence(mem->bo,
++					process_info->eviction_fence);
++	pr_debug("Release VA 0x%llx - 0x%llx\n", mem->va,
++		mem->va + bo_size * (1 + mem->aql_queue));
++
++	/* Remove from VM internal data structures */
++	list_for_each_entry_safe(entry, tmp, &mem->attachments, list) {
+ 		kfd_mem_detach(entry);
+ 	}
+ 
+@@ -2051,66 +2096,77 @@
+ 	 * worker to do the mapping
+ 	 */
+ 	mutex_lock(&mem->process_info->lock);
+-
+-	/* Lock notifier lock. If we find an invalid userptr BO, we can be
+-	 * sure that the MMU notifier is no longer running
+-	 * concurrently and the queues are actually stopped
+-	 */
+-	if (amdgpu_ttm_tt_get_usermm(bo->tbo.ttm)) {
+-		mutex_lock(&mem->process_info->notifier_lock);
+-		is_invalid_userptr = !!mem->invalid;
+-		mutex_unlock(&mem->process_info->notifier_lock);
+-	}
+-
+-	mutex_lock(&mem->lock);
+-
+-	domain = mem->domain;
+-	bo_size = bo->tbo.base.size;
+-
+-	pr_debug("Map VA 0x%llx - 0x%llx to vm %p domain %s\n",
+-			mem->va,
+-			mem->va + bo_size * (1 + mem->aql_queue),
+-			avm, domain_string(domain));
+-
+-	if (!kfd_mem_is_attached(avm, mem)) {
+-		ret = kfd_mem_attach(adev, mem, avm, mem->aql_queue);
+-		if (ret)
+-			goto out;
+-	}
+-
+-	ret = reserve_bo_and_vm(mem, avm, &ctx);
+-	if (unlikely(ret))
+-		goto out;
+-
+-	/* Userptr can be marked as "not invalid", but not actually be
+-	 * validated yet (still in the system domain). In that case
+-	 * the queues are still stopped and we can leave mapping for
+-	 * the next restore worker
+-	 */
+-	if (amdgpu_ttm_tt_get_usermm(bo->tbo.ttm) &&
+-	    bo->tbo.resource->mem_type == TTM_PL_SYSTEM)
+-		is_invalid_userptr = true;
+-
+-	ret = vm_validate_pt_pd_bos(avm, NULL);
+-	if (unlikely(ret))
+-		goto out_unreserve;
+-
+-	list_for_each_entry(entry, &mem->attachments, list) {
+-		if (entry->bo_va->base.vm != avm || entry->is_mapped)
+-			continue;
+-
+-		pr_debug("\t map VA 0x%llx - 0x%llx in entry %p\n",
+-			 entry->va, entry->va + bo_size, entry);
+-
+-		ret = map_bo_to_gpuvm(mem, entry, ctx.sync,
+-				      is_invalid_userptr);
+-		if (ret) {
+-			pr_err("Failed to map bo to gpuvm\n");
+-			goto out_unreserve;
+-		}
+-
+-		ret = vm_update_pds(avm, ctx.sync);
+-		if (ret) {
++	ret = READ_ONCE(mem->process_info->gpuvm_retirement_error);
++	if (ret) {
++		mutex_unlock(&mem->process_info->lock);
++		return ret;
++	}
++
++	/* Lock notifier lock. If we find an invalid userptr BO, we can be
++	 * sure that the MMU notifier is no longer running
++	 * concurrently and the queues are actually stopped
++	 */
++	if (amdgpu_ttm_tt_get_usermm(bo->tbo.ttm)) {
++		mutex_lock(&mem->process_info->notifier_lock);
++		ret = mem->process_info->userptr_quiesce_error;
++		is_invalid_userptr = !!mem->invalid;
++		mutex_unlock(&mem->process_info->notifier_lock);
++		if (ret) {
++			mutex_unlock(&mem->process_info->lock);
++			return ret;
++		}
++	}
++
++	mutex_lock(&mem->lock);
++
++	domain = mem->domain;
++	bo_size = bo->tbo.base.size;
++
++	pr_debug("Map VA 0x%llx - 0x%llx to vm %p domain %s\n",
++			mem->va,
++			mem->va + bo_size * (1 + mem->aql_queue),
++			avm, domain_string(domain));
++
++	if (!kfd_mem_is_attached(avm, mem)) {
++		ret = kfd_mem_attach(adev, mem, avm, mem->aql_queue);
++		if (ret)
++			goto out;
++	}
++
++	ret = reserve_bo_and_vm(mem, avm, &ctx);
++	if (unlikely(ret))
++		goto out;
++
++	/* Userptr can be marked as "not invalid", but not actually be
++	 * validated yet (still in the system domain). In that case
++	 * the queues are still stopped and we can leave mapping for
++	 * the next restore worker
++	 */
++	if (amdgpu_ttm_tt_get_usermm(bo->tbo.ttm) &&
++	    bo->tbo.resource->mem_type == TTM_PL_SYSTEM)
++		is_invalid_userptr = true;
++
++	ret = vm_validate_pt_pd_bos(avm, NULL);
++	if (unlikely(ret))
++		goto out_unreserve;
++
++	list_for_each_entry(entry, &mem->attachments, list) {
++		if (entry->bo_va->base.vm != avm || entry->is_mapped)
++			continue;
++
++		pr_debug("\t map VA 0x%llx - 0x%llx in entry %p\n",
++			 entry->va, entry->va + bo_size, entry);
++
++		ret = map_bo_to_gpuvm(mem, entry, ctx.sync,
++				      is_invalid_userptr);
++		if (ret) {
++			pr_err("Failed to map bo to gpuvm\n");
++			goto out_unreserve;
++		}
++
++		ret = vm_update_pds(avm, ctx.sync);
++		if (ret) {
++			cmpxchg(&mem->process_info->gpuvm_retirement_error, 0, ret);
+ 			pr_err("Failed to update page directories\n");
+ 			goto out_unreserve;
+ 		}
+@@ -2139,22 +2195,29 @@
+ 	struct amdgpu_vm *vm;
+ 	int ret;
+ 
+-	vm = drm_priv_to_vm(drm_priv);
+-
+-	mutex_lock(&mem->lock);
+-
+-	ret = amdgpu_bo_reserve(mem->bo, true);
+-	if (ret)
+-		goto out;
+-
+-	list_for_each_entry(entry, &mem->attachments, list) {
+-		if (entry->bo_va->base.vm != vm)
+-			continue;
+-		if (entry->bo_va->base.bo->tbo.ttm &&
+-		    !entry->bo_va->base.bo->tbo.ttm->sg)
+-			continue;
+-
+-		kfd_mem_dmaunmap_attachment(mem, entry);
++	ret = READ_ONCE(mem->process_info->gpuvm_retirement_error);
++	if (ret)
++		return ret;
++	vm = drm_priv_to_vm(drm_priv);
++
++	mutex_lock(&mem->lock);
++
++	ret = amdgpu_bo_reserve(mem->bo, true);
++	if (ret)
++		goto out;
++
++	list_for_each_entry(entry, &mem->attachments, list) {
++		if (entry->bo_va->base.vm != vm)
++			continue;
++		if (entry->bo_va->base.bo->tbo.ttm &&
++		    !entry->bo_va->base.bo->tbo.ttm->sg)
++			continue;
++
++		ret = kfd_mem_dmaunmap_attachment(mem, entry);
++		if (ret) {
++			cmpxchg(&mem->process_info->gpuvm_retirement_error, 0, ret);
++			break;
++		}
+ 	}
+ 
+ 	amdgpu_bo_unreserve(mem->bo);
+@@ -2173,6 +2236,9 @@
+ 	struct bo_vm_reservation_context ctx;
+ 	int ret;
+ 
++	ret = READ_ONCE(mem->process_info->gpuvm_retirement_error);
++	if (ret)
++		return ret;
+ 	mutex_lock(&mem->lock);
+ 
+ 	ret = reserve_bo_and_cond_vms(mem, avm, BO_VM_MAPPED, &ctx);
+@@ -2718,96 +2784,108 @@
+ 	struct amdgpu_bo *bo;
+ 	int ret;
+ 
+-	amdgpu_sync_create(&sync);
+-
+-	drm_exec_init(&exec, 0, 0);
+-	/* Reserve all BOs and page tables for validation */
+-	drm_exec_until_all_locked(&exec) {
+-		/* Reserve all the page directories */
+-		list_for_each_entry(peer_vm, &process_info->vm_list_head,
+-				    vm_list_node) {
+-			ret = amdgpu_vm_lock_pd(peer_vm, &exec, 2);
+-			drm_exec_retry_on_contention(&exec);
+-			if (unlikely(ret))
+-				goto unreserve_out;
+-		}
+-
+-		/* Reserve the userptr_inval_list entries to resv_list */
+-		list_for_each_entry(mem, &process_info->userptr_inval_list,
+-				    validate_list) {
+-			struct drm_gem_object *gobj;
+-
+-			gobj = &mem->bo->tbo.base;
+-			ret = drm_exec_prepare_obj(&exec, gobj, 1);
+-			drm_exec_retry_on_contention(&exec);
+-			if (unlikely(ret))
+-				goto unreserve_out;
+-		}
+-	}
+-
+-	ret = READ_ONCE(process_info->userptr_quiesce_error);
+-	if (ret)
+-		goto unreserve_out;
+-	ret = process_validate_vms(process_info, NULL);
+-	if (ret)
+-		goto unreserve_out;
+-
+-	/* Validate BOs and update GPUVM page tables */
+-	list_for_each_entry_safe(mem, tmp_mem,
+-				 &process_info->userptr_inval_list,
+-				 validate_list) {
+-		struct kfd_mem_attachment *attachment;
+-
+-		ret = READ_ONCE(process_info->userptr_quiesce_error);
+-		if (ret)
+-			goto unreserve_out;
+-		bo = mem->bo;
+-
+-		/* Validate the BO if we got user pages */
+-		if (bo->tbo.ttm->pages[0]) {
+-			amdgpu_bo_placement_from_domain(bo, mem->domain);
+-			ret = ttm_bo_validate(&bo->tbo, &bo->placement, &ctx);
+-			if (ret) {
+-				pr_err("%s: failed to validate BO\n", __func__);
+-				goto unreserve_out;
+-			}
+-		}
+-
+-		/* Update mapping. If the BO was not validated
+-		 * (because we couldn't get user pages), this will
+-		 * clear the page table entries, which will result in
+-		 * VM faults if the GPU tries to access the invalid
+-		 * memory.
+-		 */
+-		list_for_each_entry(attachment, &mem->attachments, list) {
+-			if (!attachment->is_mapped)
+-				continue;
+-
+-			ret = READ_ONCE(process_info->userptr_quiesce_error);
+-			if (ret)
+-				goto unreserve_out;
+-			kfd_mem_dmaunmap_attachment(mem, attachment);
+-			ret = update_gpuvm_pte(mem, attachment, &sync);
+-			if (ret) {
+-				pr_err("%s: update PTE failed\n", __func__);
+-				/* make sure this gets validated again */
+-				mutex_lock(&process_info->notifier_lock);
+-				mem->invalid++;
+-				mutex_unlock(&process_info->notifier_lock);
+-				goto unreserve_out;
+-			}
+-		}
+-	}
+-
+-	/* Update page directories */
+-	ret = READ_ONCE(process_info->userptr_quiesce_error);
+-	if (ret)
+-		goto unreserve_out;
+-	ret = process_update_pds(process_info, &sync);
+-
+-unreserve_out:
+-	drm_exec_fini(&exec);
+-	amdgpu_sync_wait(&sync, false);
++	ret = READ_ONCE(process_info->gpuvm_retirement_error);
++	if (ret)
++		return ret;
++	amdgpu_sync_create(&sync);
++
++	drm_exec_init(&exec, 0, 0);
++	/* Reserve all BOs and page tables for validation */
++	drm_exec_until_all_locked(&exec) {
++		/* Reserve all the page directories */
++		list_for_each_entry(peer_vm, &process_info->vm_list_head,
++				    vm_list_node) {
++			ret = amdgpu_vm_lock_pd(peer_vm, &exec, 2);
++			drm_exec_retry_on_contention(&exec);
++			if (unlikely(ret))
++				goto unreserve_out;
++		}
++
++		/* Reserve the userptr_inval_list entries to resv_list */
++		list_for_each_entry(mem, &process_info->userptr_inval_list,
++				    validate_list) {
++			struct drm_gem_object *gobj;
++
++			gobj = &mem->bo->tbo.base;
++			ret = drm_exec_prepare_obj(&exec, gobj, 1);
++			drm_exec_retry_on_contention(&exec);
++			if (unlikely(ret))
++				goto unreserve_out;
++		}
++	}
++
++	ret = READ_ONCE(process_info->userptr_quiesce_error);
++	if (ret)
++		goto unreserve_out;
++	ret = process_validate_vms(process_info, NULL);
++	if (ret)
++		goto unreserve_out;
++
++	/* Validate BOs and update GPUVM page tables */
++	list_for_each_entry_safe(mem, tmp_mem,
++				 &process_info->userptr_inval_list,
++				 validate_list) {
++		struct kfd_mem_attachment *attachment;
++
++		ret = READ_ONCE(process_info->userptr_quiesce_error);
++		if (ret)
++			goto unreserve_out;
++		bo = mem->bo;
++
++		/* Validate the BO if we got user pages */
++		if (bo->tbo.ttm->pages[0]) {
++			amdgpu_bo_placement_from_domain(bo, mem->domain);
++			ret = ttm_bo_validate(&bo->tbo, &bo->placement, &ctx);
++			if (ret) {
++				pr_err("%s: failed to validate BO\n", __func__);
++				goto unreserve_out;
++			}
++		}
++
++		/* Update mapping. If the BO was not validated
++		 * (because we couldn't get user pages), this will
++		 * clear the page table entries, which will result in
++		 * VM faults if the GPU tries to access the invalid
++		 * memory.
++		 */
++		list_for_each_entry(attachment, &mem->attachments, list) {
++			if (!attachment->is_mapped)
++				continue;
++
++			ret = READ_ONCE(process_info->userptr_quiesce_error);
++			if (ret)
++				goto unreserve_out;
++			ret = kfd_mem_dmaunmap_attachment(mem, attachment);
++			if (ret) {
++				cmpxchg(&process_info->gpuvm_retirement_error, 0, ret);
++				goto unreserve_out;
++			}
++			ret = update_gpuvm_pte(mem, attachment, &sync);
++			if (ret) {
++				pr_err("%s: update PTE failed\n", __func__);
++				/* make sure this gets validated again */
++				mutex_lock(&process_info->notifier_lock);
++				mem->invalid++;
++				mutex_unlock(&process_info->notifier_lock);
++				goto unreserve_out;
++			}
++		}
++	}
++
++	/* Update page directories */
++	ret = READ_ONCE(process_info->userptr_quiesce_error);
++	if (ret)
++		goto unreserve_out;
++	ret = process_update_pds(process_info, &sync);
++
++unreserve_out:
++	drm_exec_fini(&exec);
++	{
++		int wait_ret = amdgpu_sync_wait(&sync, false);
++
++		if (!ret)
++			ret = wait_ret;
++	}
+ 	amdgpu_sync_free(&sync);
+ 
+ 	return ret;
+@@ -2873,66 +2951,68 @@
+ 	int ret;
+ 
+ 	mutex_lock(&process_info->notifier_lock);
+-	evicted_bos = process_info->userptr_quiesce_error ? 0 : process_info->evicted_bos;
+-	mutex_unlock(&process_info->notifier_lock);
+-	if (!evicted_bos)
+-		return;
+-
+-	/* Reference task and mm in case of concurrent process termination */
+-	usertask = get_pid_task(process_info->pid, PIDTYPE_PID);
+-	if (!usertask)
+-		return;
+-	mm = get_task_mm(usertask);
+-	if (!mm) {
+-		put_task_struct(usertask);
+-		return;
+-	}
+-
+-	mutex_lock(&process_info->lock);
+-
+-	if (update_invalid_user_pages(process_info, mm))
+-		goto unlock_out;
+-	/* userptr_inval_list can be empty if all evicted userptr BOs
+-	 * have been freed. In that case there is nothing to validate
+-	 * and we can just restart the queues.
+-	 */
+-	if (!list_empty(&process_info->userptr_inval_list)) {
+-		if (validate_invalid_user_pages(process_info))
+-			goto unlock_out;
+-	}
+-	/* Final check for concurrent evicton and atomic update. If
+-	 * another eviction happens after successful update, it will
+-	 * be a first eviction that calls quiesce_mm. The eviction
+-	 * reference counting inside KFD will handle this case.
+-	 */
+-	mutex_lock(&process_info->notifier_lock);
+-	if (process_info->userptr_quiesce_error ||
+-	    process_info->evicted_bos != evicted_bos)
+-		goto unlock_notifier_out;
+-
+-	if (confirm_valid_user_pages_locked(process_info)) {
+-		WARN(1, "User pages unexpectedly invalid");
+-		goto unlock_notifier_out;
+-	}
+-
+-	process_info->evicted_bos = evicted_bos = 0;
+-
+-	ret = kgd2kfd_resume_mm(mm);
+-	if (ret) {
+-		WRITE_ONCE(process_info->userptr_quiesce_error, ret);
+-		pr_err("%s: Failed to resume KFD\n", __func__);
+-		/* No recovery from this failure. Probably the CP is
+-		 * hanging. No point trying again.
+-		 */
+-	}
+-
+-unlock_notifier_out:
+-	mutex_unlock(&process_info->notifier_lock);
+-unlock_out:
+-	mutex_unlock(&process_info->lock);
+-
+-	/* If validation failed, reschedule another attempt */
+-	if (evicted_bos && !READ_ONCE(process_info->userptr_quiesce_error)) {
++	evicted_bos = (process_info->userptr_quiesce_error ||
++		       READ_ONCE(process_info->gpuvm_retirement_error)) ? 0 : process_info->evicted_bos;
++	mutex_unlock(&process_info->notifier_lock);
++	if (!evicted_bos)
++		return;
++
++	/* Reference task and mm in case of concurrent process termination */
++	usertask = get_pid_task(process_info->pid, PIDTYPE_PID);
++	if (!usertask)
++		return;
++	mm = get_task_mm(usertask);
++	if (!mm) {
++		put_task_struct(usertask);
++		return;
++	}
++
++	mutex_lock(&process_info->lock);
++
++	if (update_invalid_user_pages(process_info, mm))
++		goto unlock_out;
++	/* userptr_inval_list can be empty if all evicted userptr BOs
++	 * have been freed. In that case there is nothing to validate
++	 * and we can just restart the queues.
++	 */
++	if (!list_empty(&process_info->userptr_inval_list)) {
++		if (validate_invalid_user_pages(process_info))
++			goto unlock_out;
++	}
++	/* Final check for concurrent evicton and atomic update. If
++	 * another eviction happens after successful update, it will
++	 * be a first eviction that calls quiesce_mm. The eviction
++	 * reference counting inside KFD will handle this case.
++	 */
++	mutex_lock(&process_info->notifier_lock);
++	if (process_info->userptr_quiesce_error ||
++	    process_info->evicted_bos != evicted_bos)
++		goto unlock_notifier_out;
++
++	if (confirm_valid_user_pages_locked(process_info)) {
++		WARN(1, "User pages unexpectedly invalid");
++		goto unlock_notifier_out;
++	}
++
++	process_info->evicted_bos = evicted_bos = 0;
++
++	ret = kgd2kfd_resume_mm(mm);
++	if (ret) {
++		WRITE_ONCE(process_info->userptr_quiesce_error, ret);
++		pr_err("%s: Failed to resume KFD\n", __func__);
++		/* No recovery from this failure. Probably the CP is
++		 * hanging. No point trying again.
++		 */
++	}
++
++unlock_notifier_out:
++	mutex_unlock(&process_info->notifier_lock);
++unlock_out:
++	mutex_unlock(&process_info->lock);
++
++	/* If validation failed, reschedule another attempt */
++	if (evicted_bos && !READ_ONCE(process_info->userptr_quiesce_error) &&
++	    !READ_ONCE(process_info->gpuvm_retirement_error)) {
+ 		queue_delayed_work(system_freezable_wq,
+ 			&process_info->restore_userptr_work,
+ 			msecs_to_jiffies(AMDGPU_USERPTR_RESTORE_DELAY_MS));
+@@ -2993,144 +3073,155 @@
+ 	INIT_LIST_HEAD(&duplicate_save);
+ 
+ 	mutex_lock(&process_info->lock);
+-
+-	drm_exec_init(&exec, DRM_EXEC_IGNORE_DUPLICATES, 0);
+-	drm_exec_until_all_locked(&exec) {
+-		list_for_each_entry(peer_vm, &process_info->vm_list_head,
+-				    vm_list_node) {
+-			ret = amdgpu_vm_lock_pd(peer_vm, &exec, 2);
+-			drm_exec_retry_on_contention(&exec);
+-			if (unlikely(ret)) {
+-				pr_err("Locking VM PD failed, ret: %d\n", ret);
+-				goto ttm_reserve_fail;
+-			}
+-		}
+-
+-		/* Reserve all BOs and page tables/directory. Add all BOs from
+-		 * kfd_bo_list to ctx.list
+-		 */
+-		list_for_each_entry(mem, &process_info->kfd_bo_list,
+-				    validate_list) {
+-			struct drm_gem_object *gobj;
+-
+-			gobj = &mem->bo->tbo.base;
+-			ret = drm_exec_prepare_obj(&exec, gobj, 1);
+-			drm_exec_retry_on_contention(&exec);
+-			if (unlikely(ret)) {
+-				pr_err("drm_exec_prepare_obj failed, ret: %d\n", ret);
+-				goto ttm_reserve_fail;
+-			}
+-		}
+-	}
+-
+-	amdgpu_sync_create(&sync_obj);
+-
+-	/* Validate BOs managed by KFD */
+-	list_for_each_entry(mem, &process_info->kfd_bo_list,
+-			    validate_list) {
+-
+-		struct amdgpu_bo *bo = mem->bo;
+-		uint32_t domain = mem->domain;
+-		struct dma_resv_iter cursor;
+-		struct dma_fence *fence;
+-
+-		total_size += amdgpu_bo_size(bo);
+-
+-		ret = amdgpu_amdkfd_bo_validate(bo, domain, false);
+-		if (ret) {
+-			pr_debug("Memory eviction: Validate BOs failed\n");
+-			failed_size += amdgpu_bo_size(bo);
+-			ret = amdgpu_amdkfd_bo_validate(bo,
+-						AMDGPU_GEM_DOMAIN_GTT, false);
+-			if (ret) {
+-				pr_debug("Memory eviction: Try again\n");
+-				goto validate_map_fail;
+-			}
+-		}
+-		dma_resv_for_each_fence(&cursor, bo->tbo.base.resv,
+-					DMA_RESV_USAGE_KERNEL, fence) {
+-			ret = amdgpu_sync_fence(&sync_obj, fence, GFP_KERNEL);
+-			if (ret) {
+-				pr_debug("Memory eviction: Sync BO fence failed. Try again\n");
+-				goto validate_map_fail;
+-			}
+-		}
+-	}
+-
+-	if (failed_size)
+-		pr_debug("0x%lx/0x%lx in system\n", failed_size, total_size);
+-
+-	/* Validate PDs, PTs and evicted DMABuf imports last. Otherwise BO
+-	 * validations above would invalidate DMABuf imports again.
+-	 */
+-	ret = process_validate_vms(process_info, drm_exec_ticket(&exec));
+-	if (ret) {
+-		pr_debug("Validating VMs failed, ret: %d\n", ret);
+-		goto validate_map_fail;
+-	}
+-
+-	/* Update mappings managed by KFD. */
+-	list_for_each_entry(mem, &process_info->kfd_bo_list,
+-			    validate_list) {
+-		struct kfd_mem_attachment *attachment;
+-
+-		list_for_each_entry(attachment, &mem->attachments, list) {
+-			if (!attachment->is_mapped)
+-				continue;
+-
+-			kfd_mem_dmaunmap_attachment(mem, attachment);
+-			ret = update_gpuvm_pte(mem, attachment, &sync_obj);
+-			if (ret) {
+-				pr_debug("Memory eviction: update PTE failed. Try again\n");
+-				goto validate_map_fail;
+-			}
+-		}
+-	}
+-
+-	/* Update mappings not managed by KFD */
+-	list_for_each_entry(peer_vm, &process_info->vm_list_head,
+-			vm_list_node) {
+-		struct amdgpu_device *adev = amdgpu_ttm_adev(
+-			peer_vm->root.bo->tbo.bdev);
+-
+-		struct amdgpu_fpriv *fpriv =
+-			container_of(peer_vm, struct amdgpu_fpriv, vm);
+-
+-		ret = amdgpu_vm_bo_update(adev, fpriv->prt_va, false);
+-		if (ret) {
+-			dev_dbg(adev->dev,
+-				"Memory eviction: handle PRT moved failed, pid %8d. Try again.\n",
+-				pid_nr(process_info->pid));
+-			goto validate_map_fail;
+-		}
+-
+-		ret = amdgpu_vm_handle_moved(adev, peer_vm, drm_exec_ticket(&exec));
+-		if (ret) {
+-			dev_dbg(adev->dev,
+-				"Memory eviction: handle moved failed, pid %8d. Try again.\n",
+-				pid_nr(process_info->pid));
+-			goto validate_map_fail;
+-		}
+-	}
+-
+-	/* Update page directories */
+-	ret = process_update_pds(process_info, &sync_obj);
+-	if (ret) {
+-		pr_debug("Memory eviction: update PDs failed. Try again\n");
+-		goto validate_map_fail;
+-	}
+-
+-	/* Sync with fences on all the page tables. They implicitly depend on any
+-	 * move fences from amdgpu_vm_handle_moved above.
+-	 */
+-	ret = process_sync_pds_resv(process_info, &sync_obj);
+-	if (ret) {
+-		pr_debug("Memory eviction: Failed to sync to PD BO moving fence. Try again\n");
+-		goto validate_map_fail;
+-	}
+-
+-	/* Wait for validate and PT updates to finish */
+-	amdgpu_sync_wait(&sync_obj, false);
++	ret = READ_ONCE(process_info->gpuvm_retirement_error);
++	if (ret) {
++		mutex_unlock(&process_info->lock);
++		return ret;
++	}
++
++	drm_exec_init(&exec, DRM_EXEC_IGNORE_DUPLICATES, 0);
++	drm_exec_until_all_locked(&exec) {
++		list_for_each_entry(peer_vm, &process_info->vm_list_head,
++				    vm_list_node) {
++			ret = amdgpu_vm_lock_pd(peer_vm, &exec, 2);
++			drm_exec_retry_on_contention(&exec);
++			if (unlikely(ret)) {
++				pr_err("Locking VM PD failed, ret: %d\n", ret);
++				goto ttm_reserve_fail;
++			}
++		}
++
++		/* Reserve all BOs and page tables/directory. Add all BOs from
++		 * kfd_bo_list to ctx.list
++		 */
++		list_for_each_entry(mem, &process_info->kfd_bo_list,
++				    validate_list) {
++			struct drm_gem_object *gobj;
++
++			gobj = &mem->bo->tbo.base;
++			ret = drm_exec_prepare_obj(&exec, gobj, 1);
++			drm_exec_retry_on_contention(&exec);
++			if (unlikely(ret)) {
++				pr_err("drm_exec_prepare_obj failed, ret: %d\n", ret);
++				goto ttm_reserve_fail;
++			}
++		}
++	}
++
++	amdgpu_sync_create(&sync_obj);
++
++	/* Validate BOs managed by KFD */
++	list_for_each_entry(mem, &process_info->kfd_bo_list,
++			    validate_list) {
++
++		struct amdgpu_bo *bo = mem->bo;
++		uint32_t domain = mem->domain;
++		struct dma_resv_iter cursor;
++		struct dma_fence *fence;
++
++		total_size += amdgpu_bo_size(bo);
++
++		ret = amdgpu_amdkfd_bo_validate(bo, domain, false);
++		if (ret) {
++			pr_debug("Memory eviction: Validate BOs failed\n");
++			failed_size += amdgpu_bo_size(bo);
++			ret = amdgpu_amdkfd_bo_validate(bo,
++						AMDGPU_GEM_DOMAIN_GTT, false);
++			if (ret) {
++				pr_debug("Memory eviction: Try again\n");
++				goto validate_map_fail;
++			}
++		}
++		dma_resv_for_each_fence(&cursor, bo->tbo.base.resv,
++					DMA_RESV_USAGE_KERNEL, fence) {
++			ret = amdgpu_sync_fence(&sync_obj, fence, GFP_KERNEL);
++			if (ret) {
++				pr_debug("Memory eviction: Sync BO fence failed. Try again\n");
++				goto validate_map_fail;
++			}
++		}
++	}
++
++	if (failed_size)
++		pr_debug("0x%lx/0x%lx in system\n", failed_size, total_size);
++
++	/* Validate PDs, PTs and evicted DMABuf imports last. Otherwise BO
++	 * validations above would invalidate DMABuf imports again.
++	 */
++	ret = process_validate_vms(process_info, drm_exec_ticket(&exec));
++	if (ret) {
++		pr_debug("Validating VMs failed, ret: %d\n", ret);
++		goto validate_map_fail;
++	}
++
++	/* Update mappings managed by KFD. */
++	list_for_each_entry(mem, &process_info->kfd_bo_list,
++			    validate_list) {
++		struct kfd_mem_attachment *attachment;
++
++		list_for_each_entry(attachment, &mem->attachments, list) {
++			if (!attachment->is_mapped)
++				continue;
++
++			ret = kfd_mem_dmaunmap_attachment(mem, attachment);
++			if (ret) {
++				cmpxchg(&process_info->gpuvm_retirement_error, 0, ret);
++				goto validate_map_fail;
++			}
++			ret = update_gpuvm_pte(mem, attachment, &sync_obj);
++			if (ret) {
++				pr_debug("Memory eviction: update PTE failed. Try again\n");
++				goto validate_map_fail;
++			}
++		}
++	}
++
++	/* Update mappings not managed by KFD */
++	list_for_each_entry(peer_vm, &process_info->vm_list_head,
++			vm_list_node) {
++		struct amdgpu_device *adev = amdgpu_ttm_adev(
++			peer_vm->root.bo->tbo.bdev);
++
++		struct amdgpu_fpriv *fpriv =
++			container_of(peer_vm, struct amdgpu_fpriv, vm);
++
++		ret = amdgpu_vm_bo_update(adev, fpriv->prt_va, false);
++		if (ret) {
++			dev_dbg(adev->dev,
++				"Memory eviction: handle PRT moved failed, pid %8d. Try again.\n",
++				pid_nr(process_info->pid));
++			goto validate_map_fail;
++		}
++
++		ret = amdgpu_vm_handle_moved(adev, peer_vm, drm_exec_ticket(&exec));
++		if (ret) {
++			dev_dbg(adev->dev,
++				"Memory eviction: handle moved failed, pid %8d. Try again.\n",
++				pid_nr(process_info->pid));
++			goto validate_map_fail;
++		}
++	}
++
++	/* Update page directories */
++	ret = process_update_pds(process_info, &sync_obj);
++	if (ret) {
++		pr_debug("Memory eviction: update PDs failed. Try again\n");
++		goto validate_map_fail;
++	}
++
++	/* Sync with fences on all the page tables. They implicitly depend on any
++	 * move fences from amdgpu_vm_handle_moved above.
++	 */
++	ret = process_sync_pds_resv(process_info, &sync_obj);
++	if (ret) {
++		pr_debug("Memory eviction: Failed to sync to PD BO moving fence. Try again\n");
++		goto validate_map_fail;
++	}
++
++	/* Wait for validate and PT updates to finish */
++	ret = amdgpu_sync_wait(&sync_obj, false);
++	if (ret)
++		goto validate_map_fail;
+ 
+ 	/* The old eviction fence may be unsignaled if restore happens
+ 	 * after a GPU reset or suspend/resume. Keep the old fence in that
+diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd.h b/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd.h
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd.h
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd.h
+@@ -152,5 +152,6 @@
+ 	uint32_t evicted_bos;
+ 	/* Protected by notifier_lock. Failed quiesce is not eviction. */
+ 	int userptr_quiesce_error;
++	int gpuvm_retirement_error;
+ 	/* kfd context id */
+ 	u16 context_id;
