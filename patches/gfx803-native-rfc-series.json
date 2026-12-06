@@ -12,7 +12,8 @@
       "gfx803-userptr-restore-disposition-rfc.patch",
       "gfx803-t1-svm-concurrent-eviction-v73-rfc.patch",
       "gfx803-kfd-reset-return-rfc.patch",
-      "gfx803-queue-update-ring-owner-rfc.patch"
+      "gfx803-queue-update-ring-owner-rfc.patch",
+      "gfx803-memory-retirement-admission-rfc.patch"
     ],
     "superseded_by_integrated": [
       "gfx803-gtt-retirement-retention-rfc.patch",
@@ -43,7 +44,9 @@
       "gfx803-schaka-blit-kernarg-retirement-rfc.patch",
       "gfx803-schaka-loader-disposition-rfc.patch",
       "gfx803-schaka-bounded-ring-reservation-rfc.patch",
-      "gfx803-schaka-blit-runtime-retirement-rfc.patch"
+      "gfx803-schaka-blit-runtime-retirement-rfc.patch",
+      "gfx803-schaka-retained-loader-copy-deadline-rfc.patch",
+      "gfx803-schaka-aql-explicit-retirement-rfc.patch"
     ],
     "superseded_reference_only": [
       "gfx803-blit-extent-admission-rfc.patch",
@@ -54,9 +57,10 @@
     ]
   },
   "blocking": [
-    "Actual deployed source and binary identity unverified.",
-    "Kernel GTT parent/device teardown, HMM/SVM physical isolation, already-in-flight admission and full old/new live ring migration remain open. Same-geometry GFX8 AQL update retains original owner; live replacement refused.",
-    "ROCr final-shutdown blit retirement preflight implemented; external AQL destructor, process-exit isolation, global API rundown and in-flight callbacks remain open. Failed preflight poisons runtime.",
+    "Actual deployed source and binary identity and complete native build unverified.",
+    "KFD parent/device teardown and HMM/SVM physical isolation remain open. Explicit memory mutations refuse known uncertainty; SVM quiesce/resume errors are sticky. Already-in-flight mutations and nonrefusable MMU invalidation remain unqualified. Same-geometry AQL update retains original owner; live replacement refused.",
+    "ROCr retained-owner executable copy has a ten-second completion deadline and terminal closure. Generic synchronous copy/fill waits remain unqualified for bounded error return.",
+    "ROCr explicit non-cooperative GFX8 Destroy and Inactivate propagate retirement failure; direct destructor, cooperative, constructor unwind, global API rundown and process-exit isolation remain open.",
     "Private AQL retirement barrier and performance require hardware validation.",
     "Do not clear blocked boot or use this as deploy-ready acceptance."
   ]
