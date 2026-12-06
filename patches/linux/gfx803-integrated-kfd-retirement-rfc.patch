@@ -1,0 +1,1100 @@
+Subject: [INTEGRATED RFC ONLY] GFX8 KFD retirement and scheduler containment
+
+Pinned Linux v7.3. Replaces the eight component RFCs listed below, not an
+additional layer. Exact source context composition; NOT a deployable driver.
+No physical retirement authority or positive post-fault restart. Full device
+removal, HMM/SVM isolation, concurrent admission and all callers remain open.
+gtt-retirement-retention: 12 hunks
+doorbell-retirement-retention: 23 hunks
+queue-buffer-retirement-retention: 12 hunks
+hws-logical-disposition: 3 hunks
+process-eviction-disposition: 5 hunks
+retirement-observation: 7 hunks
+hiq-query-status-errno: 1 hunks
+c1b-cpsch-startup: 2 hunks
+
+diff --git a/drivers/gpu/drm/amd/amdkfd/kfd_priv.h b/drivers/gpu/drm/amd/amdkfd/kfd_priv.h
+--- a/drivers/gpu/drm/amd/amdkfd/kfd_priv.h
++++ b/drivers/gpu/drm/amd/amdkfd/kfd_priv.h
+@@ -259,10 +259,12 @@
+ 	uint32_t range_end;
+ 	uint64_t gpu_addr;
+ 	uint32_t *cpu_ptr;
++	void *mem;
++	/* Only used by the device GTT suballocator. */
++	struct list_head retirement_link;
++};
++
++struct kfd_vmid_info {
+-	void *mem;
+-};
+-
+-struct kfd_vmid_info {
+ 	uint32_t first_vmid_kfd;
+ 	uint32_t last_vmid_kfd;
+ 	uint32_t vmid_num_kfd;
+@@ -329,7 +331,12 @@
+ 	spinlock_t watch_points_lock;
+ };
+ 
++struct kfd_retained_doorbell {
++	struct list_head link;
++	struct amdgpu_bo *bo;
++};
++
++struct kfd_dev {
+-struct kfd_dev {
+ 	struct amdgpu_device *adev;
+ 
+ 	struct kfd_device_info device_info;
+@@ -347,8 +354,13 @@
+ 	uint64_t gtt_start_gpu_addr;
+ 	void *gtt_start_cpu_ptr;
+ 	void *gtt_sa_bitmap;
++	struct mutex gtt_sa_lock;
++	/* Protected by gtt_sa_lock; never cleared by reset status alone. */
++	bool gtt_retirement_uncertain;
++	struct list_head gtt_retained;
++	struct list_head retained_process_doorbells; /* gtt_sa_lock */
++	struct list_head retained_queue_buffers; /* gtt_sa_lock */
++	unsigned int gtt_sa_chunk_size;
+-	struct mutex gtt_sa_lock;
+-	unsigned int gtt_sa_chunk_size;
+ 	unsigned int gtt_sa_num_of_chunks;
+ 
+ 	bool init_complete;
+@@ -558,8 +570,21 @@
+ 	struct amdgpu_bo *rptr_bo;
+ 	struct amdgpu_bo *ring_bo;
+ 	struct amdgpu_bo *eop_buf_bo;
++	struct amdgpu_bo *cwsr_bo;
++	struct kfd_retained_queue_buffers *retirement;
++};
++
++struct kfd_retained_queue_buffers {
++	struct list_head link;
++	struct file *drm_file;
++	struct queue_properties properties;
++	u32 pasid;
++	u32 queue_id;
++};
++
++struct kfd_process_device;
++int kfd_queue_finish_buffers(struct kfd_process_device *pdd,
++			     struct queue_properties *properties);
+-	struct amdgpu_bo *cwsr_bo;
+-};
+ 
+ #define QUEUE_IS_ACTIVE(q) ((q).queue_size > 0 &&	\
+ 			    (q).queue_address != 0 &&	\
+@@ -618,8 +643,10 @@
+  *
+  */
+ 
++struct queue {
++	struct list_head list;
++	/* Logical HWS detach only; not physical retirement. */
++	bool retirement_detached;
+-struct queue {
+-	struct list_head list;
+ 	void *mqd;
+ 	struct kfd_mem_obj *mqd_mem_obj;
+ 	uint64_t gart_mqd_addr;
+@@ -737,7 +764,8 @@
+ 	void *ib_kaddr;
+ 
+ 	/* doorbells for kfd process */
++	struct amdgpu_bo *proc_doorbells;
++	struct kfd_retained_doorbell *doorbell_retirement;
+-	struct amdgpu_bo *proc_doorbells;
+ 
+ 	/* bitmap for dynamic doorbell allocation from the bo */
+ 	unsigned long *doorbell_bitmap;
+@@ -1192,7 +1220,8 @@
+ int kfd_gtt_sa_allocate(struct kfd_node *node, unsigned int size,
+ 			struct kfd_mem_obj **mem_obj);
+ 
++int kfd_gtt_sa_free(struct kfd_node *node, struct kfd_mem_obj *mem_obj);
++void kfd_gtt_sa_retirement_uncertain(struct kfd_node *node, int reason);
+-int kfd_gtt_sa_free(struct kfd_node *node, struct kfd_mem_obj *mem_obj);
+ 
+ extern struct device *kfd_device;
+ 
+diff --git a/drivers/gpu/drm/amd/amdkfd/kfd_device.c b/drivers/gpu/drm/amd/amdkfd/kfd_device.c
+--- a/drivers/gpu/drm/amd/amdkfd/kfd_device.c
++++ b/drivers/gpu/drm/amd/amdkfd/kfd_device.c
+@@ -1308,14 +1308,30 @@
+ 	pr_debug("gtt_sa_num_of_chunks = %d, gtt_sa_bitmap = %p\n",
+ 			kfd->gtt_sa_num_of_chunks, kfd->gtt_sa_bitmap);
+ 
++	mutex_init(&kfd->gtt_sa_lock);
++	INIT_LIST_HEAD(&kfd->gtt_retained);
++	INIT_LIST_HEAD(&kfd->retained_queue_buffers);
++	kfd->gtt_retirement_uncertain = false;
++
++	return 0;
+-	mutex_init(&kfd->gtt_sa_lock);
+-
+-	return 0;
+ }
+ 
++static void kfd_gtt_sa_fini(struct kfd_dev *kfd)
++{
++	struct kfd_mem_obj *obj, *next;
++
++	/* Existing device teardown must establish hardware isolation before
++	 * freeing the parent GTT BO. This RFC does not add that guarantee.
++	 */
++	WARN_ON_ONCE(kfd->gtt_retirement_uncertain);
++	/* No authenticated isolation/release owner yet: do not deploy this
++	 * stack through device removal with outstanding queue references. */
++	WARN_ON_ONCE(!list_empty(&kfd->retained_queue_buffers));
++	list_for_each_entry_safe(obj, next, &kfd->gtt_retained, retirement_link) {
++		list_del(&obj->retirement_link);
++		kfree(obj);
++	}
++	mutex_destroy(&kfd->gtt_sa_lock);
+-static void kfd_gtt_sa_fini(struct kfd_dev *kfd)
+-{
+-	mutex_destroy(&kfd->gtt_sa_lock);
+ 	bitmap_free(kfd->gtt_sa_bitmap);
+ }
+ 
+@@ -1351,11 +1367,18 @@
+ 
+ 	pr_debug("Allocated mem_obj = %p for size = %d\n", *mem_obj, size);
+ 
++	start_search = 0;
++	INIT_LIST_HEAD(&(*mem_obj)->retirement_link);
++
++	mutex_lock(&kfd->gtt_sa_lock);
++	if (kfd->gtt_retirement_uncertain) {
++		mutex_unlock(&kfd->gtt_sa_lock);
++		kfree(*mem_obj);
++		*mem_obj = NULL;
++		return -EIO;
++	}
++
++kfd_gtt_restart_search:
+-	start_search = 0;
+-
+-	mutex_lock(&kfd->gtt_sa_lock);
+-
+-kfd_gtt_restart_search:
+ 	/* Find the first chunk that is free */
+ 	found = find_next_zero_bit(kfd->gtt_sa_bitmap,
+ 					kfd->gtt_sa_num_of_chunks,
+@@ -1437,8 +1460,25 @@
+ 	return -ENOMEM;
+ }
+ 
++void kfd_gtt_sa_retirement_uncertain(struct kfd_node *node, int reason)
++{
++	struct kfd_dev *kfd = node->kfd;
++	bool first;
++
++	/* GFX8 containment RFC; no new hardware command or reset wait. */
++	if (KFD_GC_VERSION(node) < IP_VERSION(8, 0, 0) ||
++	    KFD_GC_VERSION(node) >= IP_VERSION(9, 0, 0))
++		return;
++	mutex_lock(&kfd->gtt_sa_lock);
++	first = !kfd->gtt_retirement_uncertain;
++	WRITE_ONCE(kfd->gtt_retirement_uncertain, true);
++	mutex_unlock(&kfd->gtt_sa_lock);
++	if (first)
++		dev_err(node->adev->dev, "KFD retirement: GTT pool quarantined, rc=%d\n", reason);
++}
++
++int kfd_gtt_sa_free(struct kfd_node *node, struct kfd_mem_obj *mem_obj)
++{
+-int kfd_gtt_sa_free(struct kfd_node *node, struct kfd_mem_obj *mem_obj)
+-{
+ 	struct kfd_dev *kfd = node->kfd;
+ 
+ 	/* Act like kfree when trying to free a NULL object */
+@@ -1448,9 +1488,18 @@
+ 	pr_debug("Free mem_obj = %p, range_start = %d, range_end = %d\n",
+ 			mem_obj, mem_obj->range_start, mem_obj->range_end);
+ 
++	mutex_lock(&kfd->gtt_sa_lock);
++	if (kfd->gtt_retirement_uncertain) {
++		/* Transfer descriptor ownership, not the physical range. The
++		 * existing bitmap remains allocated; no reset clears this latch.
++		 */
++		if (list_empty(&mem_obj->retirement_link))
++			list_add_tail(&mem_obj->retirement_link, &kfd->gtt_retained);
++		mutex_unlock(&kfd->gtt_sa_lock);
++		return 0;
++	}
++
++	/* Mark the chunks as free */
+-	mutex_lock(&kfd->gtt_sa_lock);
+-
+-	/* Mark the chunks as free */
+ 	bitmap_clear(kfd->gtt_sa_bitmap, mem_obj->range_start,
+ 		     mem_obj->range_end - mem_obj->range_start + 1);
+ 
+diff --git a/drivers/gpu/drm/amd/amdkfd/kfd_device_queue_manager.c b/drivers/gpu/drm/amd/amdkfd/kfd_device_queue_manager.c
+--- a/drivers/gpu/drm/amd/amdkfd/kfd_device_queue_manager.c
++++ b/drivers/gpu/drm/amd/amdkfd/kfd_device_queue_manager.c
+@@ -168,7 +168,9 @@
+ 	struct qcm_process_device *qpd;
+ 	struct queue *q;
+ 
++	kfd_gtt_sa_retirement_uncertain(dqm->dev, -ETIME);
++
++	/* Mark all device queues as reset. */
+-	/* Mark all device queues as reset. */
+ 	list_for_each_entry(cur, &dqm->queues, list) {
+ 		qpd = cur->qpd;
+ 		list_for_each_entry(q, &qpd->queues_list, list) {
+@@ -981,10 +983,14 @@
+ 	reg_sq_cmd.bits.cmd = SQ_IND_CMD_CMD_KILL;
+ 	reg_sq_cmd.bits.vm_id = vmid;
+ 
++	for_each_inst(xcc_id, xcc_mask) {
++		status = dev->kfd2kgd->wave_control_execute(
++			dev->adev, reg_gfx_index.u32All,
++			reg_sq_cmd.u32All, xcc_id);
++		if (status)
++			return status;
++	}
++	/* Command issue, not a wave/DMA retirement acknowledgement. */
+-	for_each_inst(xcc_id, xcc_mask)
+-		dev->kfd2kgd->wave_control_execute(
+-			dev->adev, reg_gfx_index.u32All,
+-			reg_sq_cmd.u32All, xcc_id);
+ 
+ 	return 0;
+ }
+@@ -1435,11 +1441,16 @@
+ 	struct kfd_process_device *pdd;
+ 	int retval = 0;
+ 
++	dqm_lock(dqm);
++	/* A software eviction count does not prove physical quiescence. */
++	if (READ_ONCE(dqm->dev->kfd->gtt_retirement_uncertain)) {
++		retval = -EIO;
++		goto out;
++	}
++	if (qpd->evicted++ > 0) /* already evicted, do nothing */
++		goto out;
++
++	pdd = qpd_to_pdd(qpd);
+-	dqm_lock(dqm);
+-	if (qpd->evicted++ > 0) /* already evicted, do nothing */
+-		goto out;
+-
+-	pdd = qpd_to_pdd(qpd);
+ 
+ 	/* The debugger creates processes that temporarily have not acquired
+ 	 * all VMs for all devices and has no VMs itself.
+@@ -1591,9 +1602,14 @@
+ 
+ 	pdd = qpd_to_pdd(qpd);
+ 
++	dqm_lock(dqm);
++	/* Refuse before mutating queue state or repinning backing. */
++	if (READ_ONCE(dqm->dev->kfd->gtt_retirement_uncertain)) {
++		retval = -EIO;
++		goto out;
++	}
++	if (WARN_ON_ONCE(!qpd->evicted)) /* already restored, do nothing */
++		goto out;
+-	dqm_lock(dqm);
+-	if (WARN_ON_ONCE(!qpd->evicted)) /* already restored, do nothing */
+-		goto out;
+ 	if (qpd->evicted > 1) { /* ref count still > 0, decrement & quit */
+ 		qpd->evicted--;
+ 		goto out;
+@@ -1834,9 +1850,11 @@
+ 				struct queue *q, const uint32_t *restore_sdma_id)
+ {
+ 	struct device *dev = dqm->dev->adev->dev;
++	int bit;
++
++	if (READ_ONCE(dqm->dev->kfd->gtt_retirement_uncertain))
++		return -EIO;
++	if (q->properties.type == KFD_QUEUE_TYPE_SDMA) {
+-	int bit;
+-
+-	if (q->properties.type == KFD_QUEUE_TYPE_SDMA) {
+ 		if (bitmap_empty(dqm->sdma_bitmap, get_num_sdma_queues(dqm))) {
+ 			dev_warn(dev, "No more SDMA queue to allocate (%d total queues)\n",
+ 				 get_num_sdma_queues(dqm));
+@@ -1943,10 +1961,12 @@
+ 	return 0;
+ }
+ 
++static void deallocate_sdma_queue(struct device_queue_manager *dqm,
++				struct queue *q)
++{
++	if (READ_ONCE(dqm->dev->kfd->gtt_retirement_uncertain))
++		return;
++	if (q->properties.type == KFD_QUEUE_TYPE_SDMA) {
+-static void deallocate_sdma_queue(struct device_queue_manager *dqm,
+-				struct queue *q)
+-{
+-	if (q->properties.type == KFD_QUEUE_TYPE_SDMA) {
+ 		if (q->sdma_id >= get_num_sdma_queues(dqm))
+ 			return;
+ 		set_bit(q->sdma_id, dqm->sdma_bitmap);
+@@ -2089,9 +2109,15 @@
+ 	int hung_array_size = amdgpu_mes_get_hung_queue_db_array_size(adev);
+ 	int hqd_info_size = adev->mes.hung_queue_hqd_info_offset;
+ 
++	dqm_lock(dqm);
++
++	/* Never mix an uncertain old scheduler with newly allocated backing. */
++	if (READ_ONCE(dqm->dev->kfd->gtt_retirement_uncertain)) {
++		dqm_unlock(dqm);
++		return -EIO;
++	}
++
++	if (!dqm->dev->kfd->shared_resources.enable_mes) {
+-	dqm_lock(dqm);
+-
+-	if (!dqm->dev->kfd->shared_resources.enable_mes) {
+ 		retval = pm_init(&dqm->packet_mgr, dqm);
+ 		if (retval)
+ 			goto fail_packet_manager_init;
+@@ -2121,7 +2147,17 @@
+ 		if (pm_config_dequeue_wait_counts(&dqm->packet_mgr,
+ 				KFD_DEQUEUE_WAIT_INIT, 0 /* unused */))
+ 			dev_err(dev, "Setting optimized dequeue wait failed. Using default values\n");
++		/*
++		 * GPU reset holds the reset-domain write semaphore: executing
++		 * queues here would fail its read trylock with -EIO.
++		 */
++		if (!amdgpu_in_reset(adev)) {
++			retval = execute_queues_cpsch(dqm,
++				KFD_UNMAP_QUEUES_FILTER_DYNAMIC_QUEUES,
++				0, USE_DEFAULT_GRACE_PERIOD);
++			if (retval)
++				goto fail_detect_hang_buffer;
++		}
+-		execute_queues_cpsch(dqm, KFD_UNMAP_QUEUES_FILTER_DYNAMIC_QUEUES, 0, USE_DEFAULT_GRACE_PERIOD);
+ 	}
+ 
+ 	/* setup per-queue reset detection buffer  */
+@@ -2146,6 +2182,7 @@
+ 
+ 	return 0;
+ fail_detect_hang_buffer:
++	dqm->sched_running = false;
+ 	kfd_gtt_sa_free(dqm->dev, dqm->fence_mem);
+ fail_allocate_vidmem:
+ fail_set_sched_resources:
+@@ -2173,6 +2210,14 @@
+ 		ret = remove_all_kfd_queues_mes(dqm);
+ 
+ 	dqm->sched_running = false;
++
++	/* The failed unmap may still reference the old HIQ/runlist/fence.
++	 * Keep the entire scheduler backing; no new start until isolation.
++	 */
++	if (READ_ONCE(dqm->dev->kfd->gtt_retirement_uncertain)) {
++		dqm_unlock(dqm);
++		return ret ? ret : -EIO;
++	}
+ 
+ 	if (!dqm->dev->kfd->shared_resources.enable_mes)
+ 		pm_release_ib(&dqm->packet_mgr);
+@@ -2393,7 +2438,9 @@
+ 
+ 	if (!dqm->sched_running || dqm->sched_halt)
+ 		return 0;
++	if (READ_ONCE(dqm->dev->kfd->gtt_retirement_uncertain))
++		return -EIO;
++	if (dqm->active_queue_count <= 0 || dqm->processes_count <= 0)
+-	if (dqm->active_queue_count <= 0 || dqm->processes_count <= 0)
+ 		return 0;
+ 	if (dqm->active_runlist)
+ 		return 0;
+@@ -2401,8 +2448,9 @@
+ 	retval = pm_send_runlist(&dqm->packet_mgr, &dqm->queues);
+ 	pr_debug("%s sent runlist\n", __func__);
+ 	if (retval) {
++		dev_err(dev, "failed to execute runlist\n");
++		kfd_gtt_sa_retirement_uncertain(dqm->dev, retval);
++		return retval;
+-		dev_err(dev, "failed to execute runlist\n");
+-		return retval;
+ 	}
+ 	dqm->active_runlist = true;
+ 
+@@ -2682,10 +2730,12 @@
+ 
+ 	if (!dqm->sched_running)
+ 		return 0;
++	if (!dqm->active_runlist)
++		return 0;
++	if (!down_read_trylock(&dqm->dev->adev->reset_domain->sem)) {
++		kfd_gtt_sa_retirement_uncertain(dqm->dev, -EIO);
++		return -EIO;
++	}
+-	if (!dqm->active_runlist)
+-		return 0;
+-	if (!down_read_trylock(&dqm->dev->adev->reset_domain->sem))
+-		return -EIO;
+ 
+ 	if (grace_period != USE_DEFAULT_GRACE_PERIOD) {
+ 		retval = pm_config_dequeue_wait_counts(&dqm->packet_mgr,
+@@ -2700,8 +2750,14 @@
+ 
+ 	*dqm->fence_addr = KFD_FENCE_INIT;
+ 	mb();
++	retval = pm_send_query_status(&dqm->packet_mgr, dqm->fence_gpu_addr,
+-	pm_send_query_status(&dqm->packet_mgr, dqm->fence_gpu_addr,
+ 				KFD_FENCE_COMPLETED);
++	if (retval) {
++		dev_err(dev, "Failed to submit KFD preemption query: %d\n", retval);
++		kfd_hws_hang(dqm);
++		goto out;
++	}
++
+ 	/* should be timed out */
+ 	retval = amdkfd_fence_wait_timeout(dqm, KFD_FENCE_COMPLETED,
+ 					   queue_preemption_timeout_ms);
+@@ -2736,10 +2792,12 @@
+ 	}
+ 
+ 	pm_release_ib(&dqm->packet_mgr);
++	dqm->active_runlist = false;
++out:
++	if (retval)
++		kfd_gtt_sa_retirement_uncertain(dqm->dev, retval);
++	up_read(&dqm->dev->adev->reset_domain->sem);
++	return retval;
+-	dqm->active_runlist = false;
+-out:
+-	up_read(&dqm->dev->adev->reset_domain->sem);
+-	return retval;
+ 
+ reset_fail:
+ 	dqm->is_hws_hang = true;
+@@ -2770,12 +2828,16 @@
+ {
+ 	int retval;
+ 
++	if (!down_read_trylock(&dqm->dev->adev->reset_domain->sem)) {
++		kfd_gtt_sa_retirement_uncertain(dqm->dev, -EIO);
++		return -EIO;
++	}
++	retval = unmap_queues_cpsch(dqm, filter, filter_param, grace_period, false);
++	if (!retval)
++		retval = map_queues_cpsch(dqm);
++	if (retval)
++		kfd_gtt_sa_retirement_uncertain(dqm->dev, retval);
++	up_read(&dqm->dev->adev->reset_domain->sem);
+-	if (!down_read_trylock(&dqm->dev->adev->reset_domain->sem))
+-		return -EIO;
+-	retval = unmap_queues_cpsch(dqm, filter, filter_param, grace_period, false);
+-	if (!retval)
+-		retval = map_queues_cpsch(dqm);
+-	up_read(&dqm->dev->adev->reset_domain->sem);
+ 	return retval;
+ }
+ 
+@@ -2868,8 +2930,7 @@
+ 
+ 	if ((q->properties.type == KFD_QUEUE_TYPE_SDMA) ||
+ 	    (q->properties.type == KFD_QUEUE_TYPE_SDMA_XGMI)) {
++		pdd->sdma_past_activity_counter += sdma_val;
+-		deallocate_sdma_queue(dqm, q);
+-		pdd->sdma_past_activity_counter += sdma_val;
+ 	}
+ 
+ 	if (q->properties.is_active) {
+@@ -2885,11 +2946,17 @@
+ 			retval = remove_queue_mes(dqm, q, qpd);
+ 		}
+ 	}
++	/* Logical removal is a separate disposition from hardware status. */
++	q->retirement_detached = true;
++	/* Release SDMA slot only after the HWS outcome is known. */
++	if (q->properties.type == KFD_QUEUE_TYPE_SDMA ||
++	    q->properties.type == KFD_QUEUE_TYPE_SDMA_XGMI)
++		deallocate_sdma_queue(dqm, q);
++	list_del(&q->list);
++	qpd->queue_count--;
++
++	/*
++	 * Unconditionally decrement this counter, regardless of the queue's
+-	list_del(&q->list);
+-	qpd->queue_count--;
+-
+-	/*
+-	 * Unconditionally decrement this counter, regardless of the queue's
+ 	 * type
+ 	 */
+ 	dqm->total_queue_count--;
+@@ -3114,12 +3181,7 @@
+ 
+ 	/* Clear all user mode queues */
+ 	list_for_each_entry(q, &qpd->queues_list, list) {
++		if (q->properties.is_active) {
+-		if (q->properties.type == KFD_QUEUE_TYPE_SDMA)
+-			deallocate_sdma_queue(dqm, q);
+-		else if (q->properties.type == KFD_QUEUE_TYPE_SDMA_XGMI)
+-			deallocate_sdma_queue(dqm, q);
+-
+-		if (q->properties.is_active) {
+ 			decrement_queue_count(dqm, qpd, q);
+ 
+ 			if (dqm->dev->kfd->shared_resources.enable_mes) {
+@@ -3147,20 +3209,30 @@
+ 	if (!dqm->dev->kfd->shared_resources.enable_mes)
+ 		retval = execute_queues_cpsch(dqm, filter, 0, USE_DEFAULT_GRACE_PERIOD);
+ 
++	if (retval || qpd->reset_wavefronts) {
++		int wave_rc = -EIO;
++
++		if (down_read_trylock(&dqm->dev->adev->reset_domain->sem)) {
++			pr_warn("Resetting wave fronts (cpsch) on dev %p\n", dqm->dev);
++			wave_rc = dbgdev_wave_reset_wavefronts(dqm->dev, qpd->pqm->process);
++			up_read(&dqm->dev->adev->reset_domain->sem);
++		}
++		dev_warn(dev, "KFD retirement: pasid=%u termination_rc=%d wave_issue_rc=%d (not retirement proof)\n",
++			 qpd_to_pdd(qpd)->pasid, retval, wave_rc);
++		qpd->reset_wavefronts = wave_rc != 0;
++		if (!retval && wave_rc)
++			retval = wave_rc;
++	}
+-	if ((retval || qpd->reset_wavefronts) &&
+-	    down_read_trylock(&dqm->dev->adev->reset_domain->sem)) {
+-		pr_warn("Resetting wave fronts (cpsch) on dev %p\n", dqm->dev);
+-		dbgdev_wave_reset_wavefronts(dqm->dev, qpd->pqm->process);
+-		qpd->reset_wavefronts = false;
+-		up_read(&dqm->dev->adev->reset_domain->sem);
+-	}
+ 
+ 	/* Lastly, free mqd resources.
+ 	 * Do free_mqd() after dqm_unlock to avoid circular locking.
+ 	 */
+ 	while (!list_empty(&qpd->queues_list)) {
++		q = list_first_entry(&qpd->queues_list, struct queue, list);
++		if (q->properties.type == KFD_QUEUE_TYPE_SDMA ||
++		    q->properties.type == KFD_QUEUE_TYPE_SDMA_XGMI)
++			deallocate_sdma_queue(dqm, q);
++		mqd_mgr = dqm->mqd_mgrs[get_mqd_type_from_queue_type(
+-		q = list_first_entry(&qpd->queues_list, struct queue, list);
+-		mqd_mgr = dqm->mqd_mgrs[get_mqd_type_from_queue_type(
+ 				q->properties.type)];
+ 		list_del(&q->list);
+ 		qpd->queue_count--;
+diff --git a/drivers/gpu/drm/amd/amdkfd/kfd_doorbell.c b/drivers/gpu/drm/amd/amdkfd/kfd_doorbell.c
+--- a/drivers/gpu/drm/amd/amdkfd/kfd_doorbell.c
++++ b/drivers/gpu/drm/amd/amdkfd/kfd_doorbell.c
+@@ -61,8 +61,10 @@
+ /* Doorbell calculations for device init. */
+ int kfd_doorbell_init(struct kfd_dev *kfd)
+ {
++	int size = PAGE_SIZE;
++	int r;
++
++	INIT_LIST_HEAD(&kfd->retained_process_doorbells);
+-	int size = PAGE_SIZE;
+-	int r;
+ 
+ 	/*
+ 	 * Todo: KFD kernel level operations need only one doorbell for
+@@ -96,9 +98,19 @@
+ 	return 0;
+ }
+ 
++void kfd_doorbell_fini(struct kfd_dev *kfd)
++{
++	struct kfd_retained_doorbell *r, *next;
++
++	/* Existing removal boundary: independent hardware isolation is
++	 * required before draining this list. Not established by this RFC. */
++	WARN_ON_ONCE(!list_empty(&kfd->retained_process_doorbells));
++	list_for_each_entry_safe(r, next, &kfd->retained_process_doorbells, link) {
++		list_del(&r->link);
++		amdgpu_bo_free_kernel(&r->bo, NULL, NULL);
++		kfree(r);
++	}
++	bitmap_free(kfd->doorbell_bitmap);
+-void kfd_doorbell_fini(struct kfd_dev *kfd)
+-{
+-	bitmap_free(kfd->doorbell_bitmap);
+ 	amdgpu_bo_free_kernel(&kfd->doorbells, NULL,
+ 			     (void **)&kfd->doorbell_kernel_ptr);
+ }
+@@ -154,7 +166,11 @@
+ 
+ 	mutex_lock(&kfd->doorbell_mutex);
+ 
++	if (READ_ONCE(kfd->gtt_retirement_uncertain)) {
++		mutex_unlock(&kfd->doorbell_mutex);
++		return NULL;
++	}
++	inx = find_first_zero_bit(kfd->doorbell_bitmap, PAGE_SIZE / sizeof(u32));
+-	inx = find_first_zero_bit(kfd->doorbell_bitmap, PAGE_SIZE / sizeof(u32));
+ 	if (inx >= KFD_MAX_NUM_OF_QUEUES_PER_PROCESS) {
+ 		mutex_unlock(&kfd->doorbell_mutex);
+ 		return NULL;
+@@ -185,7 +201,8 @@
+ 	inx /= 2;
+ 
+ 	mutex_lock(&kfd->doorbell_mutex);
++	if (!READ_ONCE(kfd->gtt_retirement_uncertain))
++		__clear_bit(inx, kfd->doorbell_bitmap);
+-	__clear_bit(inx, kfd->doorbell_bitmap);
+ 	mutex_unlock(&kfd->doorbell_mutex);
+ }
+ 
+@@ -239,7 +256,9 @@
+ 	struct amdgpu_device *adev = pdd->dev->adev;
+ 	uint32_t first_db_index;
+ 
++	if (READ_ONCE(pdd->dev->kfd->gtt_retirement_uncertain))
++		return 0;
++	if (!pdd->qpd.proc_doorbells) {
+-	if (!pdd->qpd.proc_doorbells) {
+ 		if (kfd_alloc_process_doorbells(pdd->dev->kfd, pdd))
+ 			/* phys_addr_t 0 is error */
+ 			return 0;
+@@ -257,12 +276,22 @@
+ 	int r;
+ 	struct qcm_process_device *qpd = &pdd->qpd;
+ 
++	if (READ_ONCE(kfd->gtt_retirement_uncertain))
++		return -EIO;
++	/* Allocate transfer record before BO exposure. */
++	qpd->doorbell_retirement = kzalloc_obj(struct kfd_retained_doorbell);
++	if (!qpd->doorbell_retirement)
++		return -ENOMEM;
++	INIT_LIST_HEAD(&qpd->doorbell_retirement->link);
++
++	/* Allocate bitmap for dynamic doorbell allocation */
+-	/* Allocate bitmap for dynamic doorbell allocation */
+ 	qpd->doorbell_bitmap = bitmap_zalloc(KFD_MAX_NUM_OF_QUEUES_PER_PROCESS,
+ 					     GFP_KERNEL);
+ 	if (!qpd->doorbell_bitmap) {
++		DRM_ERROR("Failed to allocate process doorbell bitmap\n");
++		kfree(qpd->doorbell_retirement);
++		qpd->doorbell_retirement = NULL;
++		return -ENOMEM;
+-		DRM_ERROR("Failed to allocate process doorbell bitmap\n");
+-		return -ENOMEM;
+ 	}
+ 
+ 	r = init_doorbell_bitmap(&pdd->qpd, kfd);
+@@ -286,10 +315,12 @@
+ 	}
+ 	return 0;
+ 
++err:
++	bitmap_free(qpd->doorbell_bitmap);
++	qpd->doorbell_bitmap = NULL;
++	kfree(qpd->doorbell_retirement);
++	qpd->doorbell_retirement = NULL;
++	return r;
+-err:
+-	bitmap_free(qpd->doorbell_bitmap);
+-	qpd->doorbell_bitmap = NULL;
+-	return r;
+ }
+ 
+ void kfd_free_process_doorbells(struct kfd_dev *kfd, struct kfd_process_device *pdd)
+@@ -301,5 +332,24 @@
+ 		qpd->doorbell_bitmap = NULL;
+ 	}
+ 
++	mutex_lock(&kfd->gtt_sa_lock);
++	if (kfd->gtt_retirement_uncertain && qpd->proc_doorbells) {
++		struct kfd_retained_doorbell *r = qpd->doorbell_retirement;
++
++		if (WARN_ON_ONCE(!r)) {
++			mutex_unlock(&kfd->gtt_sa_lock);
++			return;
++		}
++		/* Move original pinned BO ownership, without unpinning. */
++		r->bo = qpd->proc_doorbells;
++		list_add_tail(&r->link, &kfd->retained_process_doorbells);
++		qpd->proc_doorbells = NULL;
++		qpd->doorbell_retirement = NULL;
++		mutex_unlock(&kfd->gtt_sa_lock);
++		return;
++	}
++	mutex_unlock(&kfd->gtt_sa_lock);
++	amdgpu_bo_free_kernel(&qpd->proc_doorbells, NULL, NULL);
++	kfree(qpd->doorbell_retirement);
++	qpd->doorbell_retirement = NULL;
+-	amdgpu_bo_free_kernel(&qpd->proc_doorbells, NULL, NULL);
+ }
+diff --git a/drivers/gpu/drm/amd/amdkfd/kfd_process_queue_manager.c b/drivers/gpu/drm/amd/amdkfd/kfd_process_queue_manager.c
+--- a/drivers/gpu/drm/amd/amdkfd/kfd_process_queue_manager.c
++++ b/drivers/gpu/drm/amd/amdkfd/kfd_process_queue_manager.c
+@@ -82,15 +82,19 @@
+ 
+ void kfd_process_dequeue_from_device(struct kfd_process_device *pdd)
+ {
++	struct kfd_node *dev = pdd->dev;
++	int termination_rc;
++
++	if (pdd->already_dequeued)
+-	struct kfd_node *dev = pdd->dev;
+-
+-	if (pdd->already_dequeued)
+ 		return;
+ 	/* The MES context flush needs to filter out the case which the
+ 	 * KFD process is created without setting up the MES context and
+ 	 * queue for creating a compute queue.
+ 	 */
++	termination_rc = dev->dqm->ops.process_termination(dev->dqm, &pdd->qpd);
++	if (termination_rc)
++		dev_err(dev->adev->dev, "KFD retirement: pasid=%u process termination failed: rc=%d; logical dequeue only, cleanup follows\n",
++			pdd->pasid, termination_rc);
+-	dev->dqm->ops.process_termination(dev->dqm, &pdd->qpd);
+ 	if (dev->kfd->shared_resources.enable_mes && !!pdd->proc_ctx_gpu_addr &&
+ 	    down_read_trylock(&dev->adev->reset_domain->sem)) {
+ 		amdgpu_mes_flush_shader_debugger(dev->adev,
+@@ -225,8 +229,12 @@
+ 			struct kfd_process_device *pdd = kfd_get_process_device_data(pqn->q->device,
+ 										     pqm->process);
+ 			if (pdd) {
++				if (pqn->q->properties.retirement)
++					kfd_queue_finish_buffers(pdd, &pqn->q->properties);
++				else {
++					kfd_queue_unref_bo_vas(pdd, &pqn->q->properties);
++					kfd_queue_release_buffers(pdd, &pqn->q->properties);
++				}
+-				kfd_queue_unref_bo_vas(pdd, &pqn->q->properties);
+-				kfd_queue_release_buffers(pdd, &pqn->q->properties);
+ 			} else {
+ 				WARN_ON(!pdd);
+ 			}
+@@ -336,7 +344,10 @@
+ 	struct process_queue_node *pqn;
+ 	struct kernel_queue *kq;
+ 	enum kfd_queue_type type = properties->type;
++	unsigned int max_queues = 127; /* HWS limit */
++
++	if (READ_ONCE(dev->kfd->gtt_retirement_uncertain))
++		return -EIO;
+-	unsigned int max_queues = 127; /* HWS limit */
+ 
+ 	/*
+ 	 * On GFX 9.4.3/9.5.0, increase the number of queues that
+@@ -508,8 +519,9 @@
+ 	kfree(pqn);
+ err_allocate_pqn:
+ 	/* check if queues list is empty unregister process from device */
++	if (!READ_ONCE(dev->kfd->gtt_retirement_uncertain))
++		clear_bit(*qid, pqm->queue_slot_bitmap);
++	if (list_empty(&pdd->qpd.queues_list) &&
+-	clear_bit(*qid, pqm->queue_slot_bitmap);
+-	if (list_empty(&pdd->qpd.queues_list) &&
+ 	    list_empty(&pdd->qpd.priv_queue_list))
+ 		dev->dqm->ops.unregister_process(dev->dqm, &pdd->qpd);
+ 	return retval;
+@@ -554,10 +566,13 @@
+ 		kernel_queue_uninit(pqn->kq);
+ 	}
+ 
++	if (pqn->q) {
++		/* GFX8 queue references remain held until DQM disposition. */
++		if (!pqn->q->properties.retirement) {
++			retval = kfd_queue_unref_bo_vas(pdd, &pqn->q->properties);
++			if (retval)
++				goto err_destroy_queue;
++		}
+-	if (pqn->q) {
+-		retval = kfd_queue_unref_bo_vas(pdd, &pqn->q->properties);
+-		if (retval)
+-			goto err_destroy_queue;
+ 
+ 		dqm = pqn->q->device->dqm;
+ 		retval = dqm->ops.destroy_queue(dqm, &pdd->qpd, pqn->q);
+@@ -565,20 +580,36 @@
+ 			pr_err("Pasid 0x%x destroy queue %d failed, ret %d\n",
+ 				pdd->pasid,
+ 				pqn->q->properties.queue_id, retval);
++			if (pqn->q->properties.retirement &&
++			    dqm->sched_policy != KFD_SCHED_POLICY_NO_HWS) {
++				if (!pqn->q->retirement_detached)
++					goto err_destroy_queue;
++			} else if (retval != -ETIME && retval != -EIO) {
++				goto err_destroy_queue;
++			}
+-			if (retval != -ETIME && retval != -EIO)
+-				goto err_destroy_queue;
+ 		}
++		kfd_procfs_del_queue(pqn->q);
++		if (pqn->q->properties.retirement) {
++			int release_rc;
++
++			if (retval)
++				kfd_gtt_sa_retirement_uncertain(dev, retval);
++			release_rc = kfd_queue_finish_buffers(pdd, &pqn->q->properties);
++			if (!retval)
++				retval = release_rc;
++		} else {
++			kfd_queue_release_buffers(pdd, &pqn->q->properties);
++		}
++		pqm_clean_queue_resource(pqm, pqn);
+-		kfd_procfs_del_queue(pqn->q);
+-		kfd_queue_release_buffers(pdd, &pqn->q->properties);
+-		pqm_clean_queue_resource(pqm, pqn);
+ 		uninit_queue(pqn->q);
+ 	}
+ 
+ 	list_del(&pqn->process_queue_list);
+ 	kfree(pqn);
++	if (!READ_ONCE(dev->kfd->gtt_retirement_uncertain))
++		clear_bit(qid, pqm->queue_slot_bitmap);
++
++	if (list_empty(&pdd->qpd.queues_list) &&
+-	clear_bit(qid, pqm->queue_slot_bitmap);
+-
+-	if (list_empty(&pdd->qpd.queues_list) &&
+ 	    list_empty(&pdd->qpd.priv_queue_list))
+ 		dqm->ops.unregister_process(dqm, &pdd->qpd);
+ 
+diff --git a/drivers/gpu/drm/amd/amdkfd/kfd_queue.c b/drivers/gpu/drm/amd/amdkfd/kfd_queue.c
+--- a/drivers/gpu/drm/amd/amdkfd/kfd_queue.c
++++ b/drivers/gpu/drm/amd/amdkfd/kfd_queue.c
+@@ -23,7 +23,8 @@
+  */
+ 
+ #include <linux/slab.h>
++#include <linux/overflow.h>
++#include <linux/file.h>
+-#include <linux/overflow.h>
+ #include "kfd_priv.h"
+ #include "kfd_topology.h"
+ #include "kfd_svm.h"
+@@ -254,12 +255,22 @@
+ 		expected_queue_size =
+ 			PAGE_ALIGN(properties->queue_size + properties->metadata_queue_size);
+ 
++	/* Preallocate before any hardware exposure; original queue owns it. */
++	if (KFD_GC_VERSION(pdd->dev) >= IP_VERSION(8, 0, 0) &&
++	    KFD_GC_VERSION(pdd->dev) < IP_VERSION(9, 0, 0)) {
++		properties->retirement = kzalloc_obj(struct kfd_retained_queue_buffers);
++		if (!properties->retirement)
++			return -ENOMEM;
++	}
++	vm = drm_priv_to_vm(pdd->drm_priv);
++	err = amdgpu_bo_reserve(vm->root.bo, false);
++	if (err) {
++		kfree(properties->retirement);
++		properties->retirement = NULL;
++		return err;
++	}
++
++	err = kfd_queue_buffer_get(vm, properties->write_ptr, &properties->wptr_bo, PAGE_SIZE);
+-	vm = drm_priv_to_vm(pdd->drm_priv);
+-	err = amdgpu_bo_reserve(vm->root.bo, false);
+-	if (err)
+-		return err;
+-
+-	err = kfd_queue_buffer_get(vm, properties->write_ptr, &properties->wptr_bo, PAGE_SIZE);
+ 	if (err)
+ 		goto out_err_unreserve;
+ 
+@@ -352,8 +363,10 @@
+ 	struct kfd_topology_device *topo_dev;
+ 	u64 total_cwsr_size;
+ 
++	kfree(properties->retirement);
++	properties->retirement = NULL;
++	kfd_queue_buffer_put(&properties->wptr_bo);
++	kfd_queue_buffer_put(&properties->rptr_bo);
+-	kfd_queue_buffer_put(&properties->wptr_bo);
+-	kfd_queue_buffer_put(&properties->rptr_bo);
+ 	kfd_queue_buffer_put(&properties->ring_bo);
+ 	kfd_queue_buffer_put(&properties->eop_buf_bo);
+ 	kfd_queue_buffer_put(&properties->cwsr_bo);
+@@ -373,7 +386,49 @@
+ 	return 0;
+ }
+ 
++/* A device-owned transfer of the existing queue BO references and the
++ * DRM file reference. Does not itself protect arbitrary user pages or
++ * stop process GPUVM teardown. A positive isolation owner is outstanding.
++ */
++int kfd_queue_finish_buffers(struct kfd_process_device *pdd,
++			     struct queue_properties *properties)
++{
++	struct kfd_dev *kfd = pdd->dev->kfd;
++	struct kfd_retained_queue_buffers *r = properties->retirement;
++	int rc;
++
++	if (!r) {
++		rc = kfd_queue_unref_bo_vas(pdd, properties);
++		if (rc)
++			return rc;
++		return kfd_queue_release_buffers(pdd, properties);
++	}
++	if (!READ_ONCE(kfd->gtt_retirement_uncertain)) {
++		rc = kfd_queue_unref_bo_vas(pdd, properties);
++		if (!rc)
++			return kfd_queue_release_buffers(pdd, properties);
++		kfd_gtt_sa_retirement_uncertain(pdd->dev, rc);
++	}
++	mutex_lock(&kfd->gtt_sa_lock);
++	r->properties = *properties;
++	r->properties.retirement = NULL;
++	r->drm_file = pdd->drm_file;
++	if (r->drm_file)
++		get_file(r->drm_file);
++	r->pasid = pdd->pasid;
++	r->queue_id = properties->queue_id;
++	list_add_tail(&r->link, &kfd->retained_queue_buffers);
++	properties->retirement = NULL;
++	properties->wptr_bo = NULL;
++	properties->rptr_bo = NULL;
++	properties->ring_bo = NULL;
++	properties->eop_buf_bo = NULL;
++	properties->cwsr_bo = NULL;
++	mutex_unlock(&kfd->gtt_sa_lock);
++	return -EIO;
++}
++
++void kfd_queue_unref_bo_va(struct amdgpu_vm *vm, struct amdgpu_bo **bo)
+-void kfd_queue_unref_bo_va(struct amdgpu_vm *vm, struct amdgpu_bo **bo)
+ {
+ 	if (*bo) {
+ 		struct amdgpu_bo_va *bo_va;
+diff --git a/drivers/gpu/drm/amd/amdkfd/kfd_chardev.c b/drivers/gpu/drm/amd/amdkfd/kfd_chardev.c
+--- a/drivers/gpu/drm/amd/amdkfd/kfd_chardev.c
++++ b/drivers/gpu/drm/amd/amdkfd/kfd_chardev.c
+@@ -478,9 +478,13 @@
+ 	kfd_dbg_ev_raise(KFD_EC_MASK(EC_QUEUE_NEW), p, dev, queue_id, false, NULL, 0);
+ 	return 0;
+ 
++err_create_queue:
++	if (q_properties.retirement)
++		kfd_queue_finish_buffers(pdd, &q_properties);
++	else {
++		kfd_queue_unref_bo_vas(pdd, &q_properties);
++		kfd_queue_release_buffers(pdd, &q_properties);
++	}
+-err_create_queue:
+-	kfd_queue_unref_bo_vas(pdd, &q_properties);
+-	kfd_queue_release_buffers(pdd, &q_properties);
+ err_acquire_queue_buf:
+ err_sdma_engine_id:
+ err_bind_process:
+diff --git a/drivers/gpu/drm/amd/amdkfd/kfd_process.c b/drivers/gpu/drm/amd/amdkfd/kfd_process.c
+--- a/drivers/gpu/drm/amd/amdkfd/kfd_process.c
++++ b/drivers/gpu/drm/amd/amdkfd/kfd_process.c
+@@ -2059,9 +2059,9 @@
+  * Eviction is reference-counted per process-device. This means multiple
+  * evictions from different sources can be nested safely.
+  */
++int kfd_process_evict_queues(struct kfd_process *p, uint32_t trigger)
++{
++	int r = 0, uncertain = 0;
+-int kfd_process_evict_queues(struct kfd_process *p, uint32_t trigger)
+-{
+-	int r = 0;
+ 	int i;
+ 	unsigned int n_evicted = 0;
+ 
+@@ -2078,16 +2078,27 @@
+ 		 * we would like to set all the queues to be in evicted state to prevent
+ 		 * them been add back since they actually not be saved right now.
+ 		 */
++		if (READ_ONCE(pdd->dev->kfd->gtt_retirement_uncertain)) {
++			/* Continue trying to close the other device owners, but
++			 * never replace an uncertain outcome with success. */
++			if (!uncertain)
++				uncertain = r ? r : -EIO;
++			dev_err(dev, "KFD retirement: process eviction uncertain, pasid=%u rc=%d\n",
++				p->pasid, uncertain);
++			continue;
++		}
++		if (r && r != -EIO) {
++			dev_err(dev, "Failed to evict process queues\n");
++			if (uncertain)
++				continue; /* do not restart already stopped queues */
++			goto fail;
++		}
++		n_evicted++;
++
++		pdd->dev->dqm->is_hws_hang = false;
++	}
++
++	return uncertain ? uncertain : r;
+-		if (r && r != -EIO) {
+-			dev_err(dev, "Failed to evict process queues\n");
+-			goto fail;
+-		}
+-		n_evicted++;
+-
+-		pdd->dev->dqm->is_hws_hang = false;
+-	}
+-
+-	return r;
+ 
+ fail:
+ 	/* To keep state consistent, roll back partial eviction by
+@@ -2113,12 +2124,18 @@
+ }
+ 
+ /* kfd_process_restore_queues - Restore all user queues of a process */
++int kfd_process_restore_queues(struct kfd_process *p)
++{
++	int r, ret = 0;
++	int i;
++
++	/* Refuse the whole restore, rather than restart a subset after an
++	 * observed device failure. Per-DQM guards also check under its lock. */
++	for (i = 0; i < p->n_pdds; i++)
++		if (READ_ONCE(p->pdds[i]->dev->kfd->gtt_retirement_uncertain))
++			return -EIO;
++
++	for (i = 0; i < p->n_pdds; i++) {
+-int kfd_process_restore_queues(struct kfd_process *p)
+-{
+-	int r, ret = 0;
+-	int i;
+-
+-	for (i = 0; i < p->n_pdds; i++) {
+ 		struct kfd_process_device *pdd = p->pdds[i];
+ 		struct device *dev = pdd->dev->adev->dev;
+ 
+diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd.c b/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd.c
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd.c
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd.c
+@@ -132,6 +132,7 @@
+ 						  kfd.reset_work);
+ 
+ 	struct amdgpu_reset_context reset_context;
++	int ret;
+ 
+ 	memset(&reset_context, 0, sizeof(reset_context));
+ 
+@@ -142,7 +143,11 @@
+ 			    AMDGPU_RESET_SRC_HWS;
+ 	clear_bit(AMDGPU_NEED_FULL_RESET, &reset_context.flags);
+ 
++	ret = amdgpu_device_gpu_recover(adev, NULL, &reset_context);
++	if (ret)
++		dev_err(adev->dev, "KFD retirement: GPU recovery failed: rc=%d\n", ret);
++	else
++		dev_info(adev->dev, "KFD retirement: GPU recovery returned zero; not retirement proof\n");
+-	amdgpu_device_gpu_recover(adev, NULL, &reset_context);
+ }
+ 
+ static const struct drm_client_funcs kfd_client_funcs = {
+@@ -320,8 +325,12 @@
+ 
+ void amdgpu_amdkfd_gpu_reset(struct amdgpu_device *adev)
+ {
++	if (amdgpu_device_should_recover_gpu(adev)) {
++		(void)amdgpu_reset_domain_schedule(adev->reset_domain, &adev->kfd.reset_work);
++		dev_dbg(adev->dev, "KFD retirement: reset work requested; result not observed\n");
++	} else {
++		dev_warn(adev->dev, "KFD retirement: reset request failed to schedule by recovery policy (skipped)\n");
++	}
+-	if (amdgpu_device_should_recover_gpu(adev))
+-		(void)amdgpu_reset_domain_schedule(adev->reset_domain, &adev->kfd.reset_work);
+ }
+ 
+ void amdgpu_amdkfd_clear_kfd_mapping(struct amdgpu_device *adev)
