@@ -11,7 +11,8 @@
       "gfx803-hqd-dequeue-safety-rfc.patch",
       "gfx803-userptr-restore-disposition-rfc.patch",
       "gfx803-t1-svm-concurrent-eviction-v73-rfc.patch",
-      "gfx803-kfd-reset-return-rfc.patch"
+      "gfx803-kfd-reset-return-rfc.patch",
+      "gfx803-queue-update-ring-owner-rfc.patch"
     ],
     "superseded_by_integrated": [
       "gfx803-gtt-retirement-retention-rfc.patch",
@@ -40,7 +41,9 @@
       "gfx803-schaka-ring-extent-rfc.patch",
       "gfx803-schaka-allocation-extent-rfc.patch",
       "gfx803-schaka-blit-kernarg-retirement-rfc.patch",
-      "gfx803-schaka-loader-disposition-rfc.patch"
+      "gfx803-schaka-loader-disposition-rfc.patch",
+      "gfx803-schaka-bounded-ring-reservation-rfc.patch",
+      "gfx803-schaka-blit-runtime-retirement-rfc.patch"
     ],
     "superseded_reference_only": [
       "gfx803-blit-extent-admission-rfc.patch",
@@ -52,8 +55,8 @@
   },
   "blocking": [
     "Actual deployed source and binary identity unverified.",
-    "Kernel GTT parent/device teardown, HMM/SVM physical isolation, already-in-flight admission and queue update old backing are not fully closed.",
-    "ROCr wider agent/runtime teardown must honor retained blit/loader disposition; existing Destroy caller checks assertion only.",
+    "Kernel GTT parent/device teardown, HMM/SVM physical isolation, already-in-flight admission and full old/new live ring migration remain open. Same-geometry GFX8 AQL update retains original owner; live replacement refused.",
+    "ROCr final-shutdown blit retirement preflight implemented; external AQL destructor, process-exit isolation, global API rundown and in-flight callbacks remain open. Failed preflight poisons runtime.",
     "Private AQL retirement barrier and performance require hardware validation.",
     "Do not clear blocked boot or use this as deploy-ready acceptance."
   ]
