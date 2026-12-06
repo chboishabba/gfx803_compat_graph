@@ -286,7 +286,7 @@ diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.c b/drivers/gpu/drm/
 +		cmpxchg(&mem->process_info->gpuvm_retirement_error, 0, cleanup_ret);
  	return ret;
  }
-@@ -1924,55 +1955,69 @@
+@@ -1924,55 +1955,70 @@
  	int ret;
  	bool is_imported = false;
  
@@ -376,6 +376,9 @@ diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.c b/drivers/gpu/drm/
 +	if (unlikely(ret))
 +		return ret;
 +
++	amdgpu_amdkfd_remove_eviction_fence(mem->bo,
++					process_info->eviction_fence);
++
 +	/* Finish all attachment unmaps before deleting notifier or attachment
 +	 * ownership. A failed TTM move must keep the SG table and DMA mapping.
 +	 */
@@ -395,8 +398,6 @@ diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.c b/drivers/gpu/drm/
 +		mem->range = NULL;
 +	}
 +
-+	amdgpu_amdkfd_remove_eviction_fence(mem->bo,
-+					process_info->eviction_fence);
 +	pr_debug("Release VA 0x%llx - 0x%llx\n", mem->va,
 +		mem->va + bo_size * (1 + mem->aql_queue));
 +
@@ -405,7 +406,7 @@ diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.c b/drivers/gpu/drm/
  		kfd_mem_detach(entry);
  	}
  
-@@ -2051,66 +2096,77 @@
+@@ -2051,66 +2097,77 @@
  	 * worker to do the mapping
  	 */
  	mutex_lock(&mem->process_info->lock);
@@ -543,7 +544,7 @@ diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.c b/drivers/gpu/drm/
  			pr_err("Failed to update page directories\n");
  			goto out_unreserve;
  		}
-@@ -2139,22 +2195,29 @@
+@@ -2139,22 +2196,29 @@
  	struct amdgpu_vm *vm;
  	int ret;
  
@@ -589,7 +590,7 @@ diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.c b/drivers/gpu/drm/
  	}
  
  	amdgpu_bo_unreserve(mem->bo);
-@@ -2173,6 +2236,9 @@
+@@ -2173,6 +2237,9 @@
  	struct bo_vm_reservation_context ctx;
  	int ret;
  
@@ -599,7 +600,7 @@ diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.c b/drivers/gpu/drm/
  	mutex_lock(&mem->lock);
  
  	ret = reserve_bo_and_cond_vms(mem, avm, BO_VM_MAPPED, &ctx);
-@@ -2718,96 +2784,108 @@
+@@ -2718,96 +2785,108 @@
  	struct amdgpu_bo *bo;
  	int ret;
  
@@ -798,7 +799,7 @@ diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.c b/drivers/gpu/drm/
  	amdgpu_sync_free(&sync);
  
  	return ret;
-@@ -2873,66 +2951,68 @@
+@@ -2873,66 +2952,68 @@
  	int ret;
  
  	mutex_lock(&process_info->notifier_lock);
@@ -927,7 +928,7 @@ diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.c b/drivers/gpu/drm/
  		queue_delayed_work(system_freezable_wq,
  			&process_info->restore_userptr_work,
  			msecs_to_jiffies(AMDGPU_USERPTR_RESTORE_DELAY_MS));
-@@ -2993,144 +3073,155 @@
+@@ -2993,144 +3074,155 @@
  	INIT_LIST_HEAD(&duplicate_save);
  
  	mutex_lock(&process_info->lock);
