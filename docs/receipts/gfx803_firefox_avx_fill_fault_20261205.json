@@ -1,0 +1,47 @@
+{
+  "schema": 1,
+  "kind": "offline_cpu_fault_instruction_decode",
+  "source": {
+    "repo": "chboishabba/LeechTransformer",
+    "ref": "f2ceb26fe34c3a400cfc7899fdc472c2c0b24cfc",
+    "path": "docs/receipts/x369_gate_f_5012be2a_20261205/kernel.jsonl",
+    "blob": "9f2d721d9e13a3d37971861cde62b23be190ab39",
+    "record_lines": [
+      68,
+      69
+    ]
+  },
+  "fault": {
+    "thread": 2495871,
+    "process": 2495820,
+    "process_identity_source": "operator-correlated local journal report",
+    "address": "0x4f30ce00018",
+    "ip": "0x7efc5a2e83a0",
+    "error": "0x6",
+    "monotonic_us": 569700043014
+  },
+  "opcode_bytes": "66 2e 0f 1f 84 00 00 00 00 00 f3 0f 1e fa c5 f9 6e c6 48 89 f8 48 83 fa 20 0f 82 cb 00 00 00 c4 e2 7d 78 c0 48 83 fa 40 77 20 c5 fe 7f 07 c5 fe 7f 44 17 e0 c5 f8 77 c3 66 90 c5 fe 7f 47 c0 c5",
+  "opcode_sha256": "aff159779ca13310a2710230126e34ce1dd51f10e33fd68e885a78f5ea5d1039",
+  "disassembly_method": "Actual local GNU objdump -D -b binary -m i386:x86-64 -M intel --adjust-vma=0x7efc5a2e8376 on journal bytes; no instruction execution",
+  "instructions": [
+    "7efc5a2e8380 endbr64",
+    "7efc5a2e8384 vmovd xmm0,esi",
+    "7efc5a2e8388 mov rax,rdi",
+    "7efc5a2e838b cmp rdx,0x20",
+    "7efc5a2e838f jb 0x7efc5a2e8460",
+    "7efc5a2e8395 vpbroadcastb ymm0,xmm0",
+    "7efc5a2e839a cmp rdx,0x40",
+    "7efc5a2e839e ja 0x7efc5a2e83c0",
+    "7efc5a2e83a0 vmovdqu YMMWORD PTR [rdi],ymm0",
+    "7efc5a2e83a4 vmovdqu YMMWORD PTR [rdi+rdx*1-0x20],ymm0",
+    "7efc5a2e83aa vzeroupper",
+    "7efc5a2e83ad ret"
+  ],
+  "conclusion": "memset-shaped AVX fill; fault at first 32-byte store. Under ordinary entry and branch execution 32<=rdx<=64, not a measured register value. Faulting byte address page offset 0x18, so consistent with RDI equal to fault address for this 32-byte store; actual registers absent. For n in [32,64], both 32-byte stores stay within requested extent; invalid destination, extent/ownership mismatch or pointer corruption remain possible.",
+  "limitations": [
+    "No Firefox core, registers, exact libc build/symbol identity, call stack or allocation provenance accessed.",
+    "No proof GPU wrote into Firefox memory; CPU fault is post-reset and after session teardown began.",
+    "Cannot establish that requested size matches a live allocation, nor infer actual RDX, RDI or fill value from opcode bytes alone.",
+    "No hardware test or lease clearance."
+  ]
+}
