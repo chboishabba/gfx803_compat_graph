@@ -1,0 +1,167 @@
+Subject: [RFC, NOT IN ACTIVE SERIES] HMM prepublication physical pin owner
+
+Native GUP acquisition, partial rollback, exact notifier-locked identity and
+ownership transfer. A caller must reserve a pin budget and supply a distinct
+published owner whose lifetime spans every DMA attachment. No published
+release consumer is asserted, so do not stage this candidate for deployment.
+
+diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_hmm.h b/drivers/gpu/drm/amd/amdgpu/amdgpu_hmm.h
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu_hmm.h
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_hmm.h
+@@ -44,3 +44,23 @@
+ #if defined(CONFIG_HMM_MIRROR)
++/* Pre-publication DMA pin acquisition. Caller owns the pin budget and
++ * must hold notifier user_lock for the identity check and commit.
++ * Not a substitute for mapping retirement.
++ */
++struct amdgpu_hmm_pin_batch {
++	struct mm_struct *mm;
++	struct page **pages;
++	unsigned long start;
++	unsigned long npages;
++	bool writable;
++};
++int amdgpu_hmm_pin_prepare(struct mm_struct *mm, unsigned long start,
++			   unsigned long npages, bool writable,
++			   struct amdgpu_hmm_pin_batch **out);
++bool amdgpu_hmm_pin_matches(struct amdgpu_hmm_pin_batch *batch,
++			   struct amdgpu_hmm_range *range);
++void amdgpu_hmm_pin_abort_unpublished(struct amdgpu_hmm_pin_batch **prepared);
++int amdgpu_hmm_pin_commit(struct amdgpu_hmm_pin_batch **prepared,
++			 struct amdgpu_hmm_range *range,
++			 struct amdgpu_hmm_pin_batch **owner);
+ bool amdgpu_hmm_range_valid(struct amdgpu_hmm_range *range);
+ struct amdgpu_hmm_range *amdgpu_hmm_range_alloc(struct amdgpu_bo *bo);
+diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_hmm.c b/drivers/gpu/drm/amd/amdgpu/amdgpu_hmm.c
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu_hmm.c
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_hmm.c
+@@ -46,3 +46,4 @@
++#include <linux/mm.h>
+ #include <linux/firmware.h>
+ #include <linux/module.h>
+ #include <drm/drm.h>
+@@ -286,3 +287,124 @@
+ 	amdgpu_bo_unref(&range->bo);
+ 	kfree(range);
+ }
++
++/*
++ * Prepare a real FOLL_PIN/FOLL_LONGTERM page owner before DMA publication.
++ * Caller must reserve its pin/memory budget and hold a stable mm reference.
++ * Do not call with notifier_lock held: GUP may fault and notify.
++ */
++int amdgpu_hmm_pin_prepare(struct mm_struct *mm, unsigned long start,
++			   unsigned long npages, bool writable,
++			   struct amdgpu_hmm_pin_batch **out)
++{
++	struct amdgpu_hmm_pin_batch *batch;
++	unsigned int flags = FOLL_LONGTERM | (writable ? FOLL_WRITE : 0);
++	int locked = 1;
++	long got;
++	int ret;
++
++	if (!out || *out || !mm || !npages || !PAGE_ALIGNED(start) ||
++	    npages > (ULONG_MAX - start) / PAGE_SIZE || npages > LONG_MAX)
++		return -EINVAL;
++	if (!mmget_not_zero(mm))
++		return -ESRCH;
++
++	batch = kzalloc(sizeof(*batch), GFP_KERNEL);
++	if (!batch) {
++		ret = -ENOMEM;
++		goto put_mm;
++	}
++	batch->pages = kvmalloc_array(npages, sizeof(*batch->pages), GFP_KERNEL);
++	if (!batch->pages) {
++		ret = -ENOMEM;
++		goto free_batch;
++	}
++
++	mmap_read_lock(mm);
++	got = pin_user_pages_remote(mm, start, npages, flags,
++				    batch->pages, &locked);
++	if (locked)
++		mmap_read_unlock(mm);
++
++	if (got != npages) {
++		/* Positive partial GUP results carry actual pin ownership. */
++		if (got > 0)
++			unpin_user_pages(batch->pages, got);
++		ret = got < 0 ? got : -EFAULT;
++		goto free_pages;
++	}
++
++	mmgrab(mm);
++	batch->mm = mm;
++	batch->start = start;
++	batch->npages = npages;
++	batch->writable = writable;
++	*out = batch;
++	mmput(mm);
++	return 0;
++
++free_pages:
++	kvfree(batch->pages);
++free_batch:
++	kfree(batch);
++put_mm:
++	mmput(mm);
++	return ret;
++}
++
++/* Under the notifier user_lock: compare exact page identities rather than
++ * treating a successful HMM snapshot or successful GUP as interchangeable.
++ */
++bool amdgpu_hmm_pin_matches(struct amdgpu_hmm_pin_batch *batch,
++			   struct amdgpu_hmm_range *range)
++{
++	struct hmm_range *hmm;
++	unsigned long i;
++
++	if (!batch || !range || !amdgpu_hmm_range_valid(range))
++		return false;
++	hmm = &range->hmm_range;
++	if (!hmm->hmm_pfns || hmm->notifier->mm != batch->mm ||
++	    hmm->start != batch->start ||
++	    hmm->end != batch->start + batch->npages * PAGE_SIZE)
++		return false;
++	for (i = 0; i < batch->npages; i++) {
++		unsigned long pfn = hmm->hmm_pfns[i];
++
++		if (!(pfn & HMM_PFN_VALID) ||
++		    (batch->writable && !(pfn & HMM_PFN_WRITE)) ||
++		    hmm_pfn_to_page(pfn) != batch->pages[i])
++			return false;
++	}
++	return true;
++}
++
++/* Only the PREPARED slot may be aborted; it has never been DMA-published. */
++void amdgpu_hmm_pin_abort_unpublished(struct amdgpu_hmm_pin_batch **prepared)
++{
++	struct amdgpu_hmm_pin_batch *batch = *prepared;
++
++	if (!batch)
++		return;
++	*prepared = NULL;
++	unpin_user_pages(batch->pages, batch->npages);
++	mmdrop(batch->mm);
++	kvfree(batch->pages);
++	kfree(batch);
++}
++
++/* This transfers, not releases, the pins. The published owner must survive
++ * every GPUVM/SG/IOVA attachment and be consumed by a qualified retirement
++ * transaction. No published release operation is supplied by this RFC.
++ */
++int amdgpu_hmm_pin_commit(struct amdgpu_hmm_pin_batch **prepared,
++			 struct amdgpu_hmm_range *range,
++			 struct amdgpu_hmm_pin_batch **owner)
++{
++	if (!prepared || !owner || prepared == owner || *owner ||
++	    !amdgpu_hmm_pin_matches(*prepared, range))
++		return -EAGAIN;
++	*owner = *prepared;
++	*prepared = NULL;
++	return 0;
++}
