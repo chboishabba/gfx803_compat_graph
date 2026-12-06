@@ -3,12 +3,12 @@ Subject: [RFC, NOT IN ACTIVE SERIES] HMM prepublication physical pin owner
 Native GUP acquisition, partial rollback, exact notifier-locked identity and
 ownership transfer. A caller must reserve a pin budget and supply a distinct
 published owner whose lifetime spans every DMA attachment. No published
-release consumer is asserted, so do not stage this candidate for deployment.
+release caller is qualified, so do not stage this candidate for deployment.
 
 diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_hmm.h b/drivers/gpu/drm/amd/amdgpu/amdgpu_hmm.h
 --- a/drivers/gpu/drm/amd/amdgpu/amdgpu_hmm.h
 +++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_hmm.h
-@@ -44,3 +44,23 @@
+@@ -44,3 +44,25 @@
  #if defined(CONFIG_HMM_MIRROR)
 +/* Pre-publication DMA pin acquisition. Caller owns the pin budget and
 + * must hold notifier user_lock for the identity check and commit.
@@ -30,17 +30,22 @@ diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_hmm.h b/drivers/gpu/drm/amd/amdgp
 +int amdgpu_hmm_pin_commit(struct amdgpu_hmm_pin_batch **prepared,
 +			 struct amdgpu_hmm_range *range,
 +			 struct amdgpu_hmm_pin_batch **owner);
++/* Caller must already own a positive physical-retirement receipt. */
++void amdgpu_hmm_pin_release_retired(struct amdgpu_hmm_pin_batch **owner);
  bool amdgpu_hmm_range_valid(struct amdgpu_hmm_range *range);
  struct amdgpu_hmm_range *amdgpu_hmm_range_alloc(struct amdgpu_bo *bo);
 diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_hmm.c b/drivers/gpu/drm/amd/amdgpu/amdgpu_hmm.c
 --- a/drivers/gpu/drm/amd/amdgpu/amdgpu_hmm.c
 +++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_hmm.c
-@@ -46,3 +46,4 @@
+@@ -46,3 +46,7 @@
 +#include <linux/mm.h>
++#include <linux/capability.h>
++#include <linux/resource.h>
++#include <linux/sched/signal.h>
  #include <linux/firmware.h>
  #include <linux/module.h>
  #include <drm/drm.h>
-@@ -286,3 +287,124 @@
+@@ -286,3 +290,172 @@
  	amdgpu_bo_unref(&range->bo);
  	kfree(range);
  }
@@ -59,17 +64,42 @@ diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_hmm.c b/drivers/gpu/drm/amd/amdgp
 +	int locked = 1;
 +	long got;
 +	int ret;
++	s64 charged, next;
++	unsigned long limit;
 +
 +	if (!out || *out || !mm || !npages || !PAGE_ALIGNED(start) ||
 +	    npages > (ULONG_MAX - start) / PAGE_SIZE || npages > LONG_MAX)
 +		return -EINVAL;
++	/* Initial publication only. A worker must not borrow its own
++	 * credentials/rlimit for a remote application's pin charge.
++	 */
++	if (mm != current->mm)
++		return -EPERM;
 +	if (!mmget_not_zero(mm))
 +		return -ESRCH;
++
++	/* Follow ib_umem's pinned_vm/RLIMIT_MEMLOCK ownership, with
++	 * overflow-safe reservation. The existing KFD allocation budget
++	 * is a separate requirement and remains charged by the caller.
++	 */
++	limit = rlimit(RLIMIT_MEMLOCK) >> PAGE_SHIFT;
++	charged = atomic64_read(&mm->pinned_vm);
++	do {
++		if (charged < 0 || npages > S64_MAX - charged) {
++			ret = -EOVERFLOW;
++			goto put_mm;
++		}
++		next = charged + npages;
++		if ((u64)next > limit && !capable(CAP_IPC_LOCK)) {
++			ret = -ENOMEM;
++			goto put_mm;
++		}
++	} while (!atomic64_try_cmpxchg(&mm->pinned_vm, &charged, next));
 +
 +	batch = kzalloc(sizeof(*batch), GFP_KERNEL);
 +	if (!batch) {
 +		ret = -ENOMEM;
-+		goto put_mm;
++		goto uncharge;
 +	}
 +	batch->pages = kvmalloc_array(npages, sizeof(*batch->pages), GFP_KERNEL);
 +	if (!batch->pages) {
@@ -104,6 +134,8 @@ diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_hmm.c b/drivers/gpu/drm/amd/amdgp
 +	kvfree(batch->pages);
 +free_batch:
 +	kfree(batch);
++uncharge:
++	atomic64_sub(npages, &mm->pinned_vm);
 +put_mm:
 +	mmput(mm);
 +	return ret;
@@ -145,6 +177,7 @@ diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_hmm.c b/drivers/gpu/drm/amd/amdgp
 +		return;
 +	*prepared = NULL;
 +	unpin_user_pages(batch->pages, batch->npages);
++	atomic64_sub(batch->npages, &batch->mm->pinned_vm);
 +	mmdrop(batch->mm);
 +	kvfree(batch->pages);
 +	kfree(batch);
@@ -152,7 +185,8 @@ diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_hmm.c b/drivers/gpu/drm/amd/amdgp
 +
 +/* This transfers, not releases, the pins. The published owner must survive
 + * every GPUVM/SG/IOVA attachment and be consumed by a qualified retirement
-+ * transaction. No published release operation is supplied by this RFC.
++ * transaction. The release primitive below does not produce or validate
++ * that receipt; no native caller has yet qualified.
 + */
 +int amdgpu_hmm_pin_commit(struct amdgpu_hmm_pin_batch **prepared,
 +			 struct amdgpu_hmm_range *range,
@@ -164,4 +198,23 @@ diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_hmm.c b/drivers/gpu/drm/amd/amdgp
 +	*owner = *prepared;
 +	*prepared = NULL;
 +	return 0;
++}
++
++/* Only callable after every DMA mapping and device reference to this
++ * generation has been physically retired. A timeout, fence signal or
++ * logical queue removal does not meet that precondition.
++ */
++void amdgpu_hmm_pin_release_retired(struct amdgpu_hmm_pin_batch **owner)
++{
++	struct amdgpu_hmm_pin_batch *batch = owner ? *owner : NULL;
++
++	if (!batch)
++		return;
++	*owner = NULL;
++	unpin_user_pages_dirty_lock(batch->pages, batch->npages,
++				    batch->writable);
++	atomic64_sub(batch->npages, &batch->mm->pinned_vm);
++	mmdrop(batch->mm);
++	kvfree(batch->pages);
++	kfree(batch);
 +}
