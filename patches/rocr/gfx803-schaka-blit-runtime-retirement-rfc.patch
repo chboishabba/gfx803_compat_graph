@@ -147,8 +147,7 @@ diff --git a/projects/rocr-runtime/runtime/hsa-runtime/core/runtime/amd_gpu_agen
 +void GpuAgent::ReleaseResources() {
    if (this->Enabled()) {
      this->Disable();
-@@ -1041,13 +1053,14 @@
-     this->Disable();
+@@ -1042,12 +1054,13 @@
  
 -    // Remove all shared hardware queues from pool
 -    queue_pool_.Cleanup();
