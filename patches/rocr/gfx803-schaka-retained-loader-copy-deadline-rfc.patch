@@ -1,0 +1,192 @@
+Subject: [RFC] ROCr: bounded retained-owner executable copy
+
+Only loader-owned RegionMemory copies opt in; generic HSA copies/fills can
+release caller mappings. Ten-second device wait, no signal reuse, terminal
+blit closure. Process-exit isolation remains open.
+
+diff --git a/projects/rocr-runtime/runtime/hsa-runtime/core/inc/agent.h b/projects/rocr-runtime/runtime/hsa-runtime/core/inc/agent.h
+--- a/projects/rocr-runtime/runtime/hsa-runtime/core/inc/agent.h
++++ b/projects/rocr-runtime/runtime/hsa-runtime/core/inc/agent.h
+@@ -139,7 +139,12 @@
+   //
+   // @retval HSA_STATUS_SUCCESS The memory copy is finished and successful.
+-  virtual hsa_status_t DmaCopy(void* dst, const void* src, size_t size) {
+-    return HSA_STATUS_ERROR;
+-  }
++  virtual hsa_status_t DmaCopy(void* dst, const void* src, size_t size) {
++    return HSA_STATUS_ERROR;
++  }
++
++  // Only for an owner retaining both allocations on copy failure.
++  virtual hsa_status_t DmaCopyRetained(void* dst, const void* src, size_t size) {
++    return DmaCopy(dst, src, size);
++  }
+ 
+   // @brief Submit DMA copy command to move data from src to dst. This call
+diff --git a/projects/rocr-runtime/runtime/hsa-runtime/core/inc/amd_gpu_agent.h b/projects/rocr-runtime/runtime/hsa-runtime/core/inc/amd_gpu_agent.h
+--- a/projects/rocr-runtime/runtime/hsa-runtime/core/inc/amd_gpu_agent.h
++++ b/projects/rocr-runtime/runtime/hsa-runtime/core/inc/amd_gpu_agent.h
+@@ -280,5 +280,6 @@
+ 
+   // @brief Override from core::Agent.
+-  hsa_status_t DmaCopy(void* dst, const void* src, size_t size) override;
++  hsa_status_t DmaCopy(void* dst, const void* src, size_t size) override;
++  hsa_status_t DmaCopyRetained(void* dst, const void* src, size_t size) override;
+ 
+   // @brief Override from core::Agent.
+diff --git a/projects/rocr-runtime/runtime/hsa-runtime/core/inc/blit.h b/projects/rocr-runtime/runtime/hsa-runtime/core/inc/blit.h
+--- a/projects/rocr-runtime/runtime/hsa-runtime/core/inc/blit.h
++++ b/projects/rocr-runtime/runtime/hsa-runtime/core/inc/blit.h
+@@ -76,6 +76,9 @@
+   /// @param src Memory address of the copy source.
+   /// @param size Size of the data to be copied.
+-  virtual hsa_status_t SubmitLinearCopyCommand(void* dst, const void* src,
+-                                               size_t size) = 0;
++  virtual hsa_status_t SubmitLinearCopyCommand(void* dst, const void* src,
++                                                size_t size) = 0;
++  virtual hsa_status_t SubmitRetainedLinearCopyCommand(void*, const void*, size_t) {
++    return HSA_STATUS_ERROR;
++  }
+ 
+   /// @brief Submit a linear copy command to the the underlying compute device's
+diff --git a/projects/rocr-runtime/runtime/hsa-runtime/core/inc/amd_blit_kernel.h b/projects/rocr-runtime/runtime/hsa-runtime/core/inc/amd_blit_kernel.h
+--- a/projects/rocr-runtime/runtime/hsa-runtime/core/inc/amd_blit_kernel.h
++++ b/projects/rocr-runtime/runtime/hsa-runtime/core/inc/amd_blit_kernel.h
+@@ -83,6 +83,8 @@
+   /// @param src Memory address of the copy source.
+   /// @param size Size of the data to be copied.
+-  virtual hsa_status_t SubmitLinearCopyCommand(void* dst, const void* src,
+-                                               size_t size) override;
++  virtual hsa_status_t SubmitLinearCopyCommand(void* dst, const void* src,
++                                                size_t size) override;
++  hsa_status_t SubmitRetainedLinearCopyCommand(void* dst, const void* src,
++                                                size_t size) override;
+ 
+   /// @brief Submit a linear copy command to the the underlying compute device's
+@@ -209,5 +211,6 @@
+   // Host publication must finish before teardown observes signal completion.
+   std::shared_mutex submission_gate_;
+-  bool kernarg_closing_ = false;
++  bool kernarg_closing_ = false;
++  bool retained_copy_uncertain_ = false;  // protected by kernarg_lock_
+ 
+   /// Completion signal for every kernel dispatched.
+diff --git a/projects/rocr-runtime/runtime/hsa-runtime/core/runtime/amd_gpu_agent.cpp b/projects/rocr-runtime/runtime/hsa-runtime/core/runtime/amd_gpu_agent.cpp
+--- a/projects/rocr-runtime/runtime/hsa-runtime/core/runtime/amd_gpu_agent.cpp
++++ b/projects/rocr-runtime/runtime/hsa-runtime/core/runtime/amd_gpu_agent.cpp
+@@ -1099,7 +1099,12 @@
+ }
+ 
+-hsa_status_t GpuAgent::DmaCopy(void* dst, const void* src, size_t size) {
+-  return blits_[BlitDevToDev]->SubmitLinearCopyCommand(dst, src, size);
+-}
++hsa_status_t GpuAgent::DmaCopy(void* dst, const void* src, size_t size) {
++  return blits_[BlitDevToDev]->SubmitLinearCopyCommand(dst, src, size);
++}
++
++hsa_status_t GpuAgent::DmaCopyRetained(void* dst, const void* src, size_t size) {
++  if (supported_isas()[0]->GetMajorVersion() != 8) return DmaCopy(dst, src, size);
++  return blits_[BlitDevToDev]->SubmitRetainedLinearCopyCommand(dst, src, size);
++}
+ 
+ void GpuAgent::SetCopyRequestRefCount(bool set) {
+diff --git a/projects/rocr-runtime/runtime/hsa-runtime/core/runtime/amd_loader_context.cpp b/projects/rocr-runtime/runtime/hsa-runtime/core/runtime/amd_loader_context.cpp
+--- a/projects/rocr-runtime/runtime/hsa-runtime/core/runtime/amd_loader_context.cpp
++++ b/projects/rocr-runtime/runtime/hsa-runtime/core/runtime/amd_loader_context.cpp
+@@ -362,7 +362,7 @@
+   const bool shouldDmaCopy = isGpuDevice && (isLargeBarDisabled || size_ > code_object_dmacopy_size);
+ 
+-  if (shouldDmaCopy) {
+-      if (HSA_STATUS_SUCCESS != agent->DmaCopy(ptr_, host_ptr_, size_)) {
+-        retirement_uncertain_ = true;
++  if (shouldDmaCopy) {
++      if (HSA_STATUS_SUCCESS != agent->DmaCopyRetained(ptr_, host_ptr_, size_)) {
++        retirement_uncertain_ = true;
+         return false;
+       }
+diff --git a/projects/rocr-runtime/runtime/hsa-runtime/core/runtime/amd_blit_kernel.cpp b/projects/rocr-runtime/runtime/hsa-runtime/core/runtime/amd_blit_kernel.cpp
+--- a/projects/rocr-runtime/runtime/hsa-runtime/core/runtime/amd_blit_kernel.cpp
++++ b/projects/rocr-runtime/runtime/hsa-runtime/core/runtime/amd_blit_kernel.cpp
+@@ -607,8 +607,9 @@
+   if (!sync_guard.owns_lock()) return HSA_STATUS_ERROR;
+   std::unique_lock<std::shared_mutex> gate(submission_gate_, std::try_to_lock);
+-  if (!gate.owns_lock()) return HSA_STATUS_ERROR;
+-  std::lock_guard<std::mutex> args_guard(kernarg_lock_);
+-  kernarg_closing_ = true;
+-  const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(2);
++  if (!gate.owns_lock()) return HSA_STATUS_ERROR;
++  std::lock_guard<std::mutex> args_guard(kernarg_lock_);
++  kernarg_closing_ = true;
++  if (retained_copy_uncertain_) return HSA_STATUS_ERROR;
++  const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(2);
+   for (auto h : kernarg_retire_) {
+     if (!h.handle) continue;
+@@ -622,9 +623,10 @@
+ }
+ 
+-hsa_status_t BlitKernel::Destroy() {
+-  std::lock_guard<std::mutex> guard(lock_);
+-  std::unique_lock<std::shared_mutex> gate(submission_gate_);
+-  std::lock_guard<std::mutex> args_guard(kernarg_lock_);
+-  kernarg_closing_ = true;
++hsa_status_t BlitKernel::Destroy() {
++  std::lock_guard<std::mutex> guard(lock_);
++  std::unique_lock<std::shared_mutex> gate(submission_gate_);
++  std::lock_guard<std::mutex> args_guard(kernarg_lock_);
++  kernarg_closing_ = true;
++  if (retained_copy_uncertain_) return HSA_STATUS_ERROR;
+   const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(2);
+   for (auto h : kernarg_retire_) {
+@@ -662,8 +664,12 @@
+ hsa_status_t BlitKernel::SubmitLinearCopyCommand(void* dst, const void* src,
+                                                  size_t size) {
+-  // Protect completion_signal_.
+-  std::lock_guard<std::mutex> guard(lock_);
+-
+-  HSA::hsa_signal_store_relaxed(completion_signal_, 1);
++  // Protect completion_signal_.
++  std::lock_guard<std::mutex> guard(lock_);
++  {
++    std::lock_guard<std::mutex> args_guard(kernarg_lock_);
++    if (kernarg_closing_) return HSA_STATUS_ERROR;
++  }
++
++  HSA::hsa_signal_store_relaxed(completion_signal_, 1);
+ 
+   std::vector<core::Signal*> dep_signals(0);
+@@ -692,7 +698,32 @@
+ }
+ 
+-hsa_status_t BlitKernel::SubmitLinearCopyCommand(
+-    void* dst, const void* src, size_t size,
+-    std::vector<core::Signal*>& dep_signals, core::Signal& out_signal,
++hsa_status_t BlitKernel::SubmitRetainedLinearCopyCommand(void* dst, const void* src,
++                                                        size_t size) {
++  std::lock_guard<std::mutex> guard(lock_);
++  {
++    std::lock_guard<std::mutex> args_guard(kernarg_lock_);
++    if (kernarg_closing_) return HSA_STATUS_ERROR;
++  }
++  auto* signal = core::Signal::Convert(completion_signal_);
++  signal->StoreRelease(1);
++  std::vector<core::Signal*> deps, gangs;
++  const auto status = SubmitLinearCopyCommand(dst, src, size, deps, *signal, gangs);
++  if (status != HSA_STATUS_SUCCESS) return status;
++  const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(10);
++  do {
++    if (signal->IsValid() && signal->LoadAcquire() == 0) return HSA_STATUS_SUCCESS;
++    os::YieldThread();
++  } while (std::chrono::steady_clock::now() < deadline);
++  // RegionMemory retains both allocations. Never reuse the completion
++  // signal or unload backing after an uncertain copy.
++  std::lock_guard<std::mutex> args_guard(kernarg_lock_);
++  retained_copy_uncertain_ = true;
++  kernarg_closing_ = true;
++  return HSA_STATUS_ERROR;
++}
++
++hsa_status_t BlitKernel::SubmitLinearCopyCommand(
++    void* dst, const void* src, size_t size,
++    std::vector<core::Signal*>& dep_signals, core::Signal& out_signal,
+     std::vector<core::Signal*>& gang_signals) {
+   std::shared_lock<std::shared_mutex> gate(submission_gate_);
