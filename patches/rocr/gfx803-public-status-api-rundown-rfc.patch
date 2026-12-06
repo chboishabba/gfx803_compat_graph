@@ -1,0 +1,1424 @@
+Subject: [RFC] ROCr exported status API rundown before final shutdown
+
+All public status-returning dispatch stubs (except init/shutdown and
+status_string) retain a static admission count. Final release refuses while
+calls are active and closes before destructive preflight. Internal namespace
+calls and raw AQL/signal operations remain caller/owner quiescence obligations.
+This is source RFC; initialization races and direct extension table callers
+are not claimed qualified.
+
+diff --git a/projects/rocr-runtime/runtime/hsa-runtime/core/inc/hsa_table_interface.h b/projects/rocr-runtime/runtime/hsa-runtime/core/inc/hsa_table_interface.h
+--- a/projects/rocr-runtime/runtime/hsa-runtime/core/inc/hsa_table_interface.h
++++ b/projects/rocr-runtime/runtime/hsa-runtime/core/inc/hsa_table_interface.h
+@@ -44,5 +44,66 @@
+ #define RUNTIME_HSA_RUNTIME_CORE_INC_HSA_TABLE_INTERFACE_H_
+ 
+-#include "inc/hsa_api_trace.h"
++#include "inc/hsa_api_trace.h"
++#include <atomic>
++#include <cstdint>
++#include <cassert>
++
++namespace rocr {
++namespace core {
++
++// Public status-returning dispatch calls own an admission count for their
++// entire execution. The state has static lifetime, independent of Runtime.
++// Closing succeeds only with no admitted calls, so no wait under bootstrap
++// lock and no shutdown-versus-callback lock cycle is needed.
++class PublicApiRundown {
++ public:
++  class Guard {
++   public:
++    Guard() {
++      auto& state = State();
++      auto old = state.load(std::memory_order_acquire);
++      while (!(old & Closed) && old != Closed - 1) {
++        if (state.compare_exchange_weak(old, old + 1,
++                                        std::memory_order_acq_rel,
++                                        std::memory_order_acquire)) {
++          admitted_ = true;
++          return;
++        }
++      }
++    }
++    ~Guard() {
++      if (admitted_) State().fetch_sub(1, std::memory_order_acq_rel);
++    }
++    Guard(const Guard&) = delete;
++    Guard& operator=(const Guard&) = delete;
++    explicit operator bool() const { return admitted_; }
++   private:
++    bool admitted_ = false;
++  };
++
++  static bool TryClose() {
++    uint64_t expected = 0;
++    return State().compare_exchange_strong(expected, Closed,
++                                           std::memory_order_acq_rel,
++                                           std::memory_order_acquire);
++  }
++  static bool IsClosed() {
++    return (State().load(std::memory_order_acquire) & Closed) != 0;
++  }
++  static void Reopen() {
++    assert(State().load(std::memory_order_relaxed) == Closed);
++    State().store(0, std::memory_order_release);
++  }
++
++ private:
++  static constexpr uint64_t Closed = uint64_t(1) << 63;
++  static std::atomic<uint64_t>& State() {
++    static std::atomic<uint64_t> state{0};
++    return state;
++  }
++};
++
++}  // namespace core
++}  // namespace rocr
+ 
+ void hsa_table_interface_init(const HsaApiTable* apiTable);
+diff --git a/projects/rocr-runtime/runtime/hsa-runtime/core/runtime/hsa.cpp b/projects/rocr-runtime/runtime/hsa-runtime/core/runtime/hsa.cpp
+--- a/projects/rocr-runtime/runtime/hsa-runtime/core/runtime/hsa.cpp
++++ b/projects/rocr-runtime/runtime/hsa-runtime/core/runtime/hsa.cpp
+@@ -204,5 +204,5 @@
+ hsa_status_t hsa_init() {
+   TRY;
+-  return core::Runtime::runtime_singleton_->Acquire();
++  return core::Runtime::Acquire();
+   CATCH;
+ }
+@@ -210,6 +210,5 @@
+ hsa_status_t hsa_shut_down() {
+   TRY;
+-  IS_OPEN();
+-  return core::Runtime::runtime_singleton_->Release();
++  return core::Runtime::Release();
+   CATCH;
+ }
+diff --git a/projects/rocr-runtime/runtime/hsa-runtime/core/runtime/runtime.cpp b/projects/rocr-runtime/runtime/hsa-runtime/core/runtime/runtime.cpp
+--- a/projects/rocr-runtime/runtime/hsa-runtime/core/runtime/runtime.cpp
++++ b/projects/rocr-runtime/runtime/hsa-runtime/core/runtime/runtime.cpp
+@@ -120,6 +120,7 @@
+ Runtime* Runtime::runtime_singleton_ = NULL;
+ 
+-hsa_status_t Runtime::Acquire() {
+-  std::lock_guard<std::mutex> boot(bootstrap_lock());
++hsa_status_t Runtime::Acquire() {
++  std::lock_guard<std::mutex> boot(bootstrap_lock());
++  if (PublicApiRundown::IsClosed()) return HSA_STATUS_ERROR;
+ 
+   if (runtime_singleton_ == NULL) {
+@@ -152,8 +153,18 @@
+   std::lock_guard<std::mutex> boot(bootstrap_lock());
+ 
+-  if (runtime_singleton_ == nullptr) return HSA_STATUS_ERROR_NOT_INITIALIZED;
+-  if (runtime_singleton_->shutdown_retirement_failed_.load(std::memory_order_acquire))
+-    return HSA_STATUS_ERROR;
+-  if (runtime_singleton_->ref_count_ == 1) {
++  if (runtime_singleton_ == nullptr || runtime_singleton_->ref_count_ == 0)
++    return HSA_STATUS_ERROR_NOT_INITIALIZED;
++  if (runtime_singleton_->shutdown_retirement_failed_.load(std::memory_order_acquire))
++    return HSA_STATUS_ERROR;
++  bool closing = false;
++  MAKE_NAMED_SCOPE_GUARD(rundown_failure, [&]() {
++    if (closing && runtime_singleton_) {
++      runtime_singleton_->shutdown_retirement_failed_.store(true, std::memory_order_release);
++      if (runtime_singleton_->ref_count_ == 0) runtime_singleton_->ref_count_ = 1;
++    }
++  });
++  if (runtime_singleton_->ref_count_ == 1) {
++    if (!PublicApiRundown::TryClose()) return HSA_STATUS_ERROR;
++    closing = true;
+     // Before callbacks, sanitizer purge, loader destruction or pool release.
+     for (auto& node : runtime_singleton_->agents_by_node_) {
+@@ -201,9 +212,13 @@
+ 
+   if (runtime_singleton_->ref_count_ == 0) {
+-    delete runtime_singleton_;
+-    runtime_singleton_ = nullptr;
+-  }
+-
+-  return HSA_STATUS_SUCCESS;
++    delete runtime_singleton_;
++    runtime_singleton_ = nullptr;
++  }
++  if (closing) {
++    PublicApiRundown::Reopen();
++    closing = false;
++  }
++
++  return HSA_STATUS_SUCCESS;
+ }
+ 
+diff --git a/projects/rocr-runtime/runtime/hsa-runtime/core/common/hsa_table_interface.cpp b/projects/rocr-runtime/runtime/hsa-runtime/core/common/hsa_table_interface.cpp
+--- a/projects/rocr-runtime/runtime/hsa-runtime/core/common/hsa_table_interface.cpp
++++ b/projects/rocr-runtime/runtime/hsa-runtime/core/common/hsa_table_interface.cpp
+@@ -42,5 +42,6 @@
+ 
+ #include "inc/hsa_api_trace.h"
+-#include "core/inc/hsa_api_trace_int.h"
++#include "core/inc/hsa_api_trace_int.h"
++#include "core/inc/hsa_table_interface.h"
+ 
+ static const HsaApiTable* hsaApiTable;
+@@ -74,5 +75,7 @@
+ 
+ hsa_status_t HSA_API
+-    hsa_system_get_info(hsa_system_info_t attribute, void* value) {
++    hsa_system_get_info(hsa_system_info_t attribute, void* value) {
++  rocr::core::PublicApiRundown::Guard admission;
++  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
+   return coreApiTable->hsa_system_get_info_fn(attribute, value);
+ }
+@@ -78,5 +81,7 @@
+ }
+ 
+-hsa_status_t HSA_API hsa_extension_get_name(uint16_t extension, const char** name) {
++hsa_status_t HSA_API hsa_extension_get_name(uint16_t extension, const char** name) {
++  rocr::core::PublicApiRundown::Guard admission;
++  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
+   return coreApiTable->hsa_extension_get_name_fn(extension, name);
+ }
+@@ -84,5 +89,7 @@
+ hsa_status_t HSA_API
+     hsa_system_extension_supported(uint16_t extension, uint16_t version_major,
+-                                   uint16_t version_minor, bool* result) {
++                                   uint16_t version_minor, bool* result) {
++  rocr::core::PublicApiRundown::Guard admission;
++  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
+   return coreApiTable->hsa_system_extension_supported_fn(
+       extension, version_major, version_minor, result);
+@@ -91,5 +98,7 @@
+ hsa_status_t HSA_API hsa_system_major_extension_supported(uint16_t extension,
+                                                           uint16_t version_major,
+-                                                          uint16_t* version_minor, bool* result) {
++                                                          uint16_t* version_minor, bool* result) {
++  rocr::core::PublicApiRundown::Guard admission;
++  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
+   return coreApiTable->hsa_system_major_extension_supported_fn(extension, version_major,
+                                                                version_minor, result);
+@@ -97,5 +106,7 @@
+ 
+ hsa_status_t HSA_API hsa_system_get_extension_table(uint16_t extension, uint16_t version_major,
+-                                                    uint16_t version_minor, void* table) {
++                                                    uint16_t version_minor, void* table) {
++  rocr::core::PublicApiRundown::Guard admission;
++  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
+   return coreApiTable->hsa_system_get_extension_table_fn(
+       extension, version_major, version_minor, table);
+@@ -104,5 +115,7 @@
+ hsa_status_t HSA_API hsa_system_get_major_extension_table(uint16_t extension,
+                                                           uint16_t version_major,
+-                                                          size_t table_length, void* table) {
++                                                          size_t table_length, void* table) {
++  rocr::core::PublicApiRundown::Guard admission;
++  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
+   return coreApiTable->hsa_system_get_major_extension_table_fn(extension, version_major,
+                                                                table_length, table);
+@@ -111,5 +124,7 @@
+ hsa_status_t HSA_API
+     hsa_iterate_agents(hsa_status_t (*callback)(hsa_agent_t agent, void* data),
+-                       void* data) {
++                       void* data) {
++  rocr::core::PublicApiRundown::Guard admission;
++  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
+   return coreApiTable->hsa_iterate_agents_fn(callback, data);
+ }
+@@ -117,5 +132,7 @@
+ hsa_status_t HSA_API hsa_agent_get_info(hsa_agent_t agent,
+                                         hsa_agent_info_t attribute,
+-                                        void* value) {
++                                        void* value) {
++  rocr::core::PublicApiRundown::Guard admission;
++  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
+   return coreApiTable->hsa_agent_get_info_fn(agent, attribute, value);
+ }
+@@ -123,5 +140,7 @@
+ hsa_status_t HSA_API hsa_agent_get_exception_policies(hsa_agent_t agent,
+                                                       hsa_profile_t profile,
+-                                                      uint16_t* mask) {
++                                                      uint16_t* mask) {
++  rocr::core::PublicApiRundown::Guard admission;
++  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
+   return coreApiTable->hsa_agent_get_exception_policies_fn(agent, profile, mask);
+ }
+@@ -128,5 +147,7 @@
+ 
+ hsa_status_t HSA_API hsa_cache_get_info(hsa_cache_t cache, hsa_cache_info_t attribute,
+-                                        void* value) {
++                                        void* value) {
++  rocr::core::PublicApiRundown::Guard admission;
++  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
+   return coreApiTable->hsa_cache_get_info_fn(cache, attribute, value);
+ }
+@@ -133,5 +154,7 @@
+ 
+ hsa_status_t HSA_API hsa_agent_iterate_caches(
+-    hsa_agent_t agent, hsa_status_t (*callback)(hsa_cache_t cache, void* data), void* value) {
++    hsa_agent_t agent, hsa_status_t (*callback)(hsa_cache_t cache, void* data), void* value) {
++  rocr::core::PublicApiRundown::Guard admission;
++  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
+   return coreApiTable->hsa_agent_iterate_caches_fn(agent, callback, value);
+ }
+@@ -140,5 +163,7 @@
+     hsa_agent_extension_supported(uint16_t extension, hsa_agent_t agent,
+                                   uint16_t version_major,
+-                                  uint16_t version_minor, bool* result) {
++                                  uint16_t version_minor, bool* result) {
++  rocr::core::PublicApiRundown::Guard admission;
++  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
+   return coreApiTable->hsa_agent_extension_supported_fn(
+       extension, agent, version_major, version_minor, result);
+@@ -147,5 +172,7 @@
+ hsa_status_t HSA_API hsa_agent_major_extension_supported(uint16_t extension, hsa_agent_t agent,
+                                                          uint16_t version_major,
+-                                                         uint16_t* version_minor, bool* result) {
++                                                         uint16_t* version_minor, bool* result) {
++  rocr::core::PublicApiRundown::Guard admission;
++  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
+   return coreApiTable->hsa_agent_major_extension_supported_fn(extension, agent, version_major,
+                                                               version_minor, result);
+@@ -157,5 +184,7 @@
+                                       void* data),
+                      void* data, uint32_t private_segment_size,
+-                     uint32_t group_segment_size, hsa_queue_t** queue) {
++                     uint32_t group_segment_size, hsa_queue_t** queue) {
++  rocr::core::PublicApiRundown::Guard admission;
++  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
+   return coreApiTable->hsa_queue_create_fn(agent, size, type, callback, data,
+                                           private_segment_size,
+@@ -166,5 +195,7 @@
+     hsa_soft_queue_create(hsa_region_t region, uint32_t size,
+                           hsa_queue_type32_t type, uint32_t features,
+-                          hsa_signal_t completion_signal, hsa_queue_t** queue) {
++                          hsa_signal_t completion_signal, hsa_queue_t** queue) {
++  rocr::core::PublicApiRundown::Guard admission;
++  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
+   return coreApiTable->hsa_soft_queue_create_fn(region, size, type, features,
+                                                completion_signal, queue);
+@@ -171,5 +202,7 @@
+ }
+ 
+-hsa_status_t HSA_API hsa_queue_destroy(hsa_queue_t* queue) {
++hsa_status_t HSA_API hsa_queue_destroy(hsa_queue_t* queue) {
++  rocr::core::PublicApiRundown::Guard admission;
++  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
+   return coreApiTable->hsa_queue_destroy_fn(queue);
+ }
+@@ -175,5 +208,7 @@
+ }
+ 
+-hsa_status_t HSA_API hsa_queue_inactivate(hsa_queue_t* queue) {
++hsa_status_t HSA_API hsa_queue_inactivate(hsa_queue_t* queue) {
++  rocr::core::PublicApiRundown::Guard admission;
++  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
+   return coreApiTable->hsa_queue_inactivate_fn(queue);
+ }
+@@ -254,5 +289,7 @@
+ hsa_status_t HSA_API hsa_agent_iterate_regions(
+     hsa_agent_t agent,
+-    hsa_status_t (*callback)(hsa_region_t region, void* data), void* data) {
++    hsa_status_t (*callback)(hsa_region_t region, void* data), void* data) {
++  rocr::core::PublicApiRundown::Guard admission;
++  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
+   return coreApiTable->hsa_agent_iterate_regions_fn(agent, callback, data);
+ }
+@@ -260,5 +297,7 @@
+ hsa_status_t HSA_API hsa_region_get_info(hsa_region_t region,
+                                          hsa_region_info_t attribute,
+-                                         void* value) {
++                                         void* value) {
++  rocr::core::PublicApiRundown::Guard admission;
++  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
+   return coreApiTable->hsa_region_get_info_fn(region, attribute, value);
+ }
+@@ -264,5 +303,7 @@
+ }
+ 
+-hsa_status_t HSA_API hsa_memory_register(void* address, size_t size) {
++hsa_status_t HSA_API hsa_memory_register(void* address, size_t size) {
++  rocr::core::PublicApiRundown::Guard admission;
++  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
+   return coreApiTable->hsa_memory_register_fn(address, size);
+ }
+@@ -268,5 +309,7 @@
+ }
+ 
+-hsa_status_t HSA_API hsa_memory_deregister(void* address, size_t size) {
++hsa_status_t HSA_API hsa_memory_deregister(void* address, size_t size) {
++  rocr::core::PublicApiRundown::Guard admission;
++  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
+   return coreApiTable->hsa_memory_deregister_fn(address, size);
+ }
+@@ -273,5 +316,7 @@
+ 
+ hsa_status_t HSA_API
+-    hsa_memory_allocate(hsa_region_t region, size_t size, void** ptr) {
++    hsa_memory_allocate(hsa_region_t region, size_t size, void** ptr) {
++  rocr::core::PublicApiRundown::Guard admission;
++  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
+   return coreApiTable->hsa_memory_allocate_fn(region, size, ptr);
+ }
+@@ -277,5 +322,7 @@
+ }
+ 
+-hsa_status_t HSA_API hsa_memory_free(void* ptr) {
++hsa_status_t HSA_API hsa_memory_free(void* ptr) {
++  rocr::core::PublicApiRundown::Guard admission;
++  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
+   return coreApiTable->hsa_memory_free_fn(ptr);
+ }
+@@ -281,5 +328,7 @@
+ }
+ 
+-hsa_status_t HSA_API hsa_memory_copy(void* dst, const void* src, size_t size) {
++hsa_status_t HSA_API hsa_memory_copy(void* dst, const void* src, size_t size) {
++  rocr::core::PublicApiRundown::Guard admission;
++  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
+   return coreApiTable->hsa_memory_copy_fn(dst, src, size);
+ }
+@@ -286,5 +335,7 @@
+ 
+ hsa_status_t HSA_API hsa_memory_assign_agent(void* ptr, hsa_agent_t agent,
+-                                             hsa_access_permission_t access) {
++                                             hsa_access_permission_t access) {
++  rocr::core::PublicApiRundown::Guard admission;
++  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
+   return coreApiTable->hsa_memory_assign_agent_fn(ptr, agent, access);
+ }
+@@ -292,5 +343,7 @@
+ hsa_status_t HSA_API
+     hsa_signal_create(hsa_signal_value_t initial_value, uint32_t num_consumers,
+-                      const hsa_agent_t* consumers, hsa_signal_t* signal) {
++                      const hsa_agent_t* consumers, hsa_signal_t* signal) {
++  rocr::core::PublicApiRundown::Guard admission;
++  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
+   return coreApiTable->hsa_signal_create_fn(initial_value, num_consumers,
+                                            consumers, signal);
+@@ -297,5 +350,7 @@
+ }
+ 
+-hsa_status_t HSA_API hsa_signal_destroy(hsa_signal_t signal) {
++hsa_status_t HSA_API hsa_signal_destroy(hsa_signal_t signal) {
++  rocr::core::PublicApiRundown::Guard admission;
++  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
+   return coreApiTable->hsa_signal_destroy_fn(signal);
+ }
+@@ -347,5 +402,7 @@
+ hsa_status_t HSA_API hsa_signal_group_create(uint32_t num_signals, const hsa_signal_t* signals,
+                                              uint32_t num_consumers, const hsa_agent_t* consumers,
+-                                             hsa_signal_group_t* signal_group) {
++                                             hsa_signal_group_t* signal_group) {
++  rocr::core::PublicApiRundown::Guard admission;
++  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
+   return coreApiTable->hsa_signal_group_create_fn(num_signals, signals, num_consumers, consumers,
+                                                   signal_group);
+@@ -352,5 +409,7 @@
+ }
+ 
+-hsa_status_t HSA_API hsa_signal_group_destroy(hsa_signal_group_t signal_group) {
++hsa_status_t HSA_API hsa_signal_group_destroy(hsa_signal_group_t signal_group) {
++  rocr::core::PublicApiRundown::Guard admission;
++  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
+   return coreApiTable->hsa_signal_group_destroy_fn(signal_group);
+ }
+@@ -361,5 +420,7 @@
+                                                        hsa_wait_state_t wait_state_hint,
+                                                        hsa_signal_t* signal,
+-                                                       hsa_signal_value_t* value) {
++                                                       hsa_signal_value_t* value) {
++  rocr::core::PublicApiRundown::Guard admission;
++  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
+   return coreApiTable->hsa_signal_group_wait_any_relaxed_fn(
+       signal_group, conditions, compare_values, wait_state_hint, signal, value);
+@@ -371,5 +432,7 @@
+                                                          hsa_wait_state_t wait_state_hint,
+                                                          hsa_signal_t* signal,
+-                                                         hsa_signal_value_t* value) {
++                                                         hsa_signal_value_t* value) {
++  rocr::core::PublicApiRundown::Guard admission;
++  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
+   return coreApiTable->hsa_signal_group_wait_any_scacquire_fn(
+       signal_group, conditions, compare_values, wait_state_hint, signal, value);
+@@ -509,5 +572,7 @@
+ hsa_status_t HSA_API hsa_isa_from_name(
+     const char *name,
+-    hsa_isa_t *isa) {
++    hsa_isa_t *isa) {
++  rocr::core::PublicApiRundown::Guard admission;
++  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
+   return coreApiTable->hsa_isa_from_name_fn(name, isa);
+ }
+@@ -517,5 +582,7 @@
+     hsa_status_t (*callback)(hsa_isa_t isa,
+                              void *data),
+-    void *data) {
++    void *data) {
++  rocr::core::PublicApiRundown::Guard admission;
++  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
+   return coreApiTable->hsa_agent_iterate_isas_fn(agent, callback, data);
+ }
+@@ -532,5 +599,7 @@
+     hsa_isa_t isa,
+     hsa_isa_info_t attribute,
+-    void *value) {
++    void *value) {
++  rocr::core::PublicApiRundown::Guard admission;
++  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
+   return coreApiTable->hsa_isa_get_info_alt_fn(isa, attribute, value);
+ }
+@@ -539,5 +608,7 @@
+     hsa_isa_t isa,
+     hsa_profile_t profile,
+-    uint16_t *mask) {
++    uint16_t *mask) {
++  rocr::core::PublicApiRundown::Guard admission;
++  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
+   return coreApiTable->hsa_isa_get_exception_policies_fn(isa, profile, mask);
+ }
+@@ -547,5 +618,7 @@
+     hsa_fp_type_t fp_type,
+     hsa_flush_mode_t flush_mode,
+-    hsa_round_method_t *round_method) {
++    hsa_round_method_t *round_method) {
++  rocr::core::PublicApiRundown::Guard admission;
++  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
+   return coreApiTable->hsa_isa_get_round_method_fn(
+       isa, fp_type, flush_mode, round_method);
+@@ -555,5 +628,7 @@
+     hsa_wavefront_t wavefront,
+     hsa_wavefront_info_t attribute,
+-    void *value) {
++    void *value) {
++  rocr::core::PublicApiRundown::Guard admission;
++  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
+   return coreApiTable->hsa_wavefront_get_info_fn(wavefront, attribute, value);
+ }
+@@ -563,5 +638,7 @@
+     hsa_status_t (*callback)(hsa_wavefront_t wavefront,
+                              void *data),
+-    void *data) {
++    void *data) {
++  rocr::core::PublicApiRundown::Guard admission;
++  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
+   return coreApiTable->hsa_isa_iterate_wavefronts_fn(isa, callback, data);
+ }
+@@ -653,5 +730,7 @@
+ hsa_status_t HSA_API hsa_code_object_reader_create_from_file(
+     hsa_file_t file,
+-    hsa_code_object_reader_t *code_object_reader) {
++    hsa_code_object_reader_t *code_object_reader) {
++  rocr::core::PublicApiRundown::Guard admission;
++  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
+   return coreApiTable->hsa_code_object_reader_create_from_file_fn(
+       file, code_object_reader);
+@@ -661,5 +740,7 @@
+     const void *code_object,
+     size_t size,
+-    hsa_code_object_reader_t *code_object_reader) {
++    hsa_code_object_reader_t *code_object_reader) {
++  rocr::core::PublicApiRundown::Guard admission;
++  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
+   return coreApiTable->hsa_code_object_reader_create_from_memory_fn(
+       code_object, size, code_object_reader);
+@@ -667,5 +748,7 @@
+ 
+ hsa_status_t HSA_API hsa_code_object_reader_destroy(
+-    hsa_code_object_reader_t code_object_reader) {
++    hsa_code_object_reader_t code_object_reader) {
++  rocr::core::PublicApiRundown::Guard admission;
++  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
+   return coreApiTable->hsa_code_object_reader_destroy_fn(code_object_reader);
+ }
+@@ -684,5 +767,7 @@
+     hsa_default_float_rounding_mode_t default_float_rounding_mode,
+     const char *options,
+-    hsa_executable_t *executable) {
++    hsa_executable_t *executable) {
++  rocr::core::PublicApiRundown::Guard admission;
++  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
+   return coreApiTable->hsa_executable_create_alt_fn(
+       profile, default_float_rounding_mode, options, executable);
+@@ -690,5 +775,7 @@
+ 
+ hsa_status_t HSA_API hsa_executable_destroy(
+-    hsa_executable_t executable) {
++    hsa_executable_t executable) {
++  rocr::core::PublicApiRundown::Guard admission;
++  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
+   return coreApiTable->hsa_executable_destroy_fn(executable);
+ }
+@@ -707,5 +794,7 @@
+     hsa_code_object_reader_t code_object_reader,
+     const char *options,
+-    hsa_loaded_code_object_t *loaded_code_object) {
++    hsa_loaded_code_object_t *loaded_code_object) {
++  rocr::core::PublicApiRundown::Guard admission;
++  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
+   return coreApiTable->hsa_executable_load_program_code_object_fn(
+       executable, code_object_reader, options, loaded_code_object);
+@@ -717,5 +806,7 @@
+     hsa_code_object_reader_t code_object_reader,
+     const char *options,
+-    hsa_loaded_code_object_t *loaded_code_object) {
++    hsa_loaded_code_object_t *loaded_code_object) {
++  rocr::core::PublicApiRundown::Guard admission;
++  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
+   return coreApiTable->hsa_executable_load_agent_code_object_fn(
+       executable, agent, code_object_reader, options, loaded_code_object);
+@@ -724,5 +815,7 @@
+ hsa_status_t HSA_API hsa_executable_freeze(
+     hsa_executable_t executable,
+-    const char *options) {
++    const char *options) {
++  rocr::core::PublicApiRundown::Guard admission;
++  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
+   return coreApiTable->hsa_executable_freeze_fn(executable, options);
+ }
+@@ -731,5 +824,7 @@
+     hsa_executable_t executable,
+     hsa_executable_info_t attribute,
+-    void *value) {
++    void *value) {
++  rocr::core::PublicApiRundown::Guard admission;
++  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
+   return coreApiTable->hsa_executable_get_info_fn(executable, attribute, value);
+ }
+@@ -738,5 +833,7 @@
+     hsa_executable_t executable,
+     const char *variable_name,
+-    void *address) {
++    void *address) {
++  rocr::core::PublicApiRundown::Guard admission;
++  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
+   return coreApiTable->hsa_executable_global_variable_define_fn(
+       executable, variable_name, address);
+@@ -747,5 +844,7 @@
+     hsa_agent_t agent,
+     const char *variable_name,
+-    void *address) {
++    void *address) {
++  rocr::core::PublicApiRundown::Guard admission;
++  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
+   return coreApiTable->hsa_executable_agent_global_variable_define_fn(
+       executable, agent, variable_name, address);
+@@ -756,5 +855,7 @@
+     hsa_agent_t agent,
+     const char *variable_name,
+-    void *address) {
++    void *address) {
++  rocr::core::PublicApiRundown::Guard admission;
++  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
+   return coreApiTable->hsa_executable_readonly_variable_define_fn(
+       executable, agent, variable_name, address);
+@@ -763,5 +864,7 @@
+ hsa_status_t HSA_API hsa_executable_validate(
+     hsa_executable_t executable,
+-    uint32_t *result) {
++    uint32_t *result) {
++  rocr::core::PublicApiRundown::Guard admission;
++  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
+   return coreApiTable->hsa_executable_validate_fn(executable, result);
+ }
+@@ -770,5 +873,7 @@
+     hsa_executable_t executable,
+     const char *options,
+-    uint32_t *result) {
++    uint32_t *result) {
++  rocr::core::PublicApiRundown::Guard admission;
++  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
+   return coreApiTable->hsa_executable_validate_alt_fn(
+       executable, options, result);
+@@ -790,5 +895,7 @@
+     const char *symbol_name,
+     const hsa_agent_t *agent,
+-    hsa_executable_symbol_t *symbol) {
++    hsa_executable_symbol_t *symbol) {
++  rocr::core::PublicApiRundown::Guard admission;
++  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
+   return coreApiTable->hsa_executable_get_symbol_by_name_fn(
+       executable, symbol_name, agent, symbol);
+@@ -798,5 +905,7 @@
+     hsa_executable_symbol_t executable_symbol,
+     hsa_executable_symbol_info_t attribute,
+-    void *value) {
++    void *value) {
++  rocr::core::PublicApiRundown::Guard admission;
++  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
+   return coreApiTable->hsa_executable_symbol_get_info_fn(
+       executable_symbol, attribute, value);
+@@ -820,5 +929,7 @@
+                              hsa_executable_symbol_t symbol,
+                              void *data),
+-    void *data) {
++    void *data) {
++  rocr::core::PublicApiRundown::Guard admission;
++  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
+   return coreApiTable->hsa_executable_iterate_agent_symbols_fn(
+       executable, agent, callback, data);
+@@ -830,5 +941,7 @@
+                              hsa_executable_symbol_t symbol,
+                              void *data),
+-    void *data) {
++    void *data) {
++  rocr::core::PublicApiRundown::Guard admission;
++  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
+   return coreApiTable->hsa_executable_iterate_program_symbols_fn(
+       executable, callback, data);
+@@ -849,5 +962,7 @@
+ // Pass through stub functions
+ hsa_status_t HSA_API hsa_amd_coherency_get_type(hsa_agent_t agent,
+-                                                hsa_amd_coherency_type_t* type) {
++                                                hsa_amd_coherency_type_t* type) {
++  rocr::core::PublicApiRundown::Guard admission;
++  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
+   return amdExtTable->hsa_amd_coherency_get_type_fn(agent, type);
+ }
+@@ -855,5 +970,7 @@
+ // Pass through stub functions
+ hsa_status_t HSA_API hsa_amd_coherency_set_type(hsa_agent_t agent,
+-                                                hsa_amd_coherency_type_t type) {
++                                                hsa_amd_coherency_type_t type) {
++  rocr::core::PublicApiRundown::Guard admission;
++  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
+   return amdExtTable->hsa_amd_coherency_set_type_fn(agent, type);
+ }
+@@ -861,5 +978,7 @@
+ // Mirrors Amd Extension Apis
+ hsa_status_t HSA_API
+-    hsa_amd_profiling_set_profiler_enabled(hsa_queue_t* queue, int enable) {
++    hsa_amd_profiling_set_profiler_enabled(hsa_queue_t* queue, int enable) {
++  rocr::core::PublicApiRundown::Guard admission;
++  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
+   return amdExtTable->hsa_amd_profiling_set_profiler_enabled_fn(
+                                      queue, enable);
+@@ -867,5 +986,7 @@
+ 
+ hsa_status_t HSA_API
+-  hsa_amd_profiling_async_copy_enable(bool enable) {
++  hsa_amd_profiling_async_copy_enable(bool enable) {
++  rocr::core::PublicApiRundown::Guard admission;
++  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
+     return amdExtTable->hsa_amd_profiling_async_copy_enable_fn(enable);
+ }
+@@ -872,5 +993,7 @@
+ 
+ hsa_status_t HSA_API
+-  hsa_amd_agent_preload(hsa_agent_t agent, uint64_t flags) {
++  hsa_amd_agent_preload(hsa_agent_t agent, uint64_t flags) {
++  rocr::core::PublicApiRundown::Guard admission;
++  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
+     return amdExtTable->hsa_amd_agent_preload_fn(agent, flags);
+ }
+@@ -879,5 +1002,7 @@
+ hsa_status_t HSA_API hsa_amd_profiling_get_dispatch_time(
+     hsa_agent_t agent, hsa_signal_t signal,
+-    hsa_amd_profiling_dispatch_time_t* time) {
++    hsa_amd_profiling_dispatch_time_t* time) {
++  rocr::core::PublicApiRundown::Guard admission;
++  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
+   return amdExtTable->hsa_amd_profiling_get_dispatch_time_fn(
+                                      agent, signal, time);
+@@ -886,5 +1011,7 @@
+ hsa_status_t HSA_API
+   hsa_amd_profiling_get_async_copy_time(
+-    hsa_signal_t hsa_signal, hsa_amd_profiling_async_copy_time_t* time) {
++    hsa_signal_t hsa_signal, hsa_amd_profiling_async_copy_time_t* time) {
++  rocr::core::PublicApiRundown::Guard admission;
++  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
+       return amdExtTable->hsa_amd_profiling_get_async_copy_time_fn(hsa_signal, time);
+ }
+@@ -894,5 +1021,7 @@
+     hsa_amd_profiling_convert_tick_to_system_domain(hsa_agent_t agent,
+                                                     uint64_t agent_tick,
+-                                                    uint64_t* system_tick) {
++                                                    uint64_t* system_tick) {
++  rocr::core::PublicApiRundown::Guard admission;
++  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
+   return amdExtTable->hsa_amd_profiling_convert_tick_to_system_domain_fn(
+                                      agent, agent_tick, system_tick);
+@@ -904,5 +1033,7 @@
+                                  hsa_signal_condition_t cond,
+                                  hsa_signal_value_t value,
+-                                 hsa_amd_signal_handler handler, void* arg) {
++                                 hsa_amd_signal_handler handler, void* arg) {
++  rocr::core::PublicApiRundown::Guard admission;
++  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
+   return amdExtTable->hsa_amd_signal_async_handler_fn(
+                                      signal, cond, value, handler, arg);
+@@ -911,5 +1042,7 @@
+ // Mirrors Amd Extension Apis
+ hsa_status_t HSA_API
+-    hsa_amd_async_function(void (*callback)(void* arg), void* arg) {
++    hsa_amd_async_function(void (*callback)(void* arg), void* arg) {
++  rocr::core::PublicApiRundown::Guard admission;
++  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
+   return amdExtTable->hsa_amd_async_function_fn(callback, arg);
+ }
+@@ -940,5 +1073,7 @@
+ hsa_status_t HSA_API hsa_amd_queue_cu_set_mask(const hsa_queue_t* queue,
+                                                uint32_t num_cu_mask_count,
+-                                               const uint32_t* cu_mask) {
++                                               const uint32_t* cu_mask) {
++  rocr::core::PublicApiRundown::Guard admission;
++  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
+   return amdExtTable->hsa_amd_queue_cu_set_mask_fn(
+                                      queue, num_cu_mask_count, cu_mask);
+@@ -947,5 +1082,7 @@
+ // Mirrors Amd Extension Apis
+ hsa_status_t HSA_API hsa_amd_queue_cu_get_mask(const hsa_queue_t* queue, uint32_t num_cu_mask_count,
+-                                               uint32_t* cu_mask) {
++                                               uint32_t* cu_mask) {
++  rocr::core::PublicApiRundown::Guard admission;
++  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
+   return amdExtTable->hsa_amd_queue_cu_get_mask_fn(queue, num_cu_mask_count, cu_mask);
+ }
+@@ -955,5 +1092,7 @@
+     hsa_amd_memory_pool_get_info(hsa_amd_memory_pool_t memory_pool,
+                                  hsa_amd_memory_pool_info_t attribute,
+-                                 void* value) {
++                                 void* value) {
++  rocr::core::PublicApiRundown::Guard admission;
++  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
+   return amdExtTable->hsa_amd_memory_pool_get_info_fn(
+                                      memory_pool, attribute, value);
+@@ -964,5 +1103,7 @@
+     hsa_agent_t agent,
+     hsa_status_t (*callback)(hsa_amd_memory_pool_t memory_pool, void* data),
+-    void* data) {
++    void* data) {
++  rocr::core::PublicApiRundown::Guard admission;
++  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
+   return amdExtTable->hsa_amd_agent_iterate_memory_pools_fn(
+                                      agent, callback, data);
+@@ -972,5 +1113,7 @@
+ hsa_status_t HSA_API
+     hsa_amd_memory_pool_allocate(hsa_amd_memory_pool_t memory_pool, size_t size,
+-                                 uint32_t flags, void** ptr) {
++                                 uint32_t flags, void** ptr) {
++  rocr::core::PublicApiRundown::Guard admission;
++  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
+   return amdExtTable->hsa_amd_memory_pool_allocate_fn(
+                                      memory_pool, size, flags, ptr);
+@@ -978,5 +1121,7 @@
+ 
+ // Mirrors Amd Extension Apis
+-hsa_status_t HSA_API hsa_amd_memory_pool_free(void* ptr) {
++hsa_status_t HSA_API hsa_amd_memory_pool_free(void* ptr) {
++  rocr::core::PublicApiRundown::Guard admission;
++  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
+   return amdExtTable->hsa_amd_memory_pool_free_fn(ptr);
+ }
+@@ -988,5 +1133,7 @@
+                               uint32_t num_dep_signals,
+                               const hsa_signal_t* dep_signals,
+-                              hsa_signal_t completion_signal) {
++                              hsa_signal_t completion_signal) {
++  rocr::core::PublicApiRundown::Guard admission;
++  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
+   return amdExtTable->hsa_amd_memory_async_copy_fn(
+                                      dst, dst_agent, src, src_agent, size,
+@@ -1002,5 +1149,7 @@
+                               hsa_signal_t completion_signal,
+                               hsa_amd_sdma_engine_id_t engine_id,
+-                              bool force_copy_on_sdma) {
++                              bool force_copy_on_sdma) {
++  rocr::core::PublicApiRundown::Guard admission;
++  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
+   return amdExtTable->hsa_amd_memory_async_copy_on_engine_fn(
+                                      dst, dst_agent, src, src_agent, size,
+@@ -1014,5 +1163,7 @@
+                               uint32_t num_copy_ops,
+                               uint32_t num_dep_signals,
+-                              const hsa_signal_t* dep_signals) {
++                              const hsa_signal_t* dep_signals) {
++  rocr::core::PublicApiRundown::Guard admission;
++  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
+   return amdExtTable->hsa_amd_memory_async_batch_copy_fn(
+                                      copy_ops, num_copy_ops,
+@@ -1023,5 +1174,7 @@
+ hsa_status_t HSA_API
+     hsa_amd_memory_copy_engine_status(hsa_agent_t dst_agent, hsa_agent_t src_agent,
+-                                      uint32_t *engine_ids_mask) {
++                                      uint32_t *engine_ids_mask) {
++  rocr::core::PublicApiRundown::Guard admission;
++  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
+   return amdExtTable->hsa_amd_memory_copy_engine_status_fn(dst_agent, src_agent,
+                                                            engine_ids_mask);
+@@ -1031,5 +1184,7 @@
+ hsa_status_t HSA_API
+     hsa_amd_memory_get_preferred_copy_engine(hsa_agent_t dst_agent, hsa_agent_t src_agent,
+-                                             uint32_t* recommended_ids_mask) {
++                                             uint32_t* recommended_ids_mask) {
++  rocr::core::PublicApiRundown::Guard admission;
++  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
+   return amdExtTable->hsa_amd_memory_get_preferred_copy_engine_fn(dst_agent, src_agent,
+                                                                   recommended_ids_mask);
+@@ -1041,5 +1196,7 @@
+     const hsa_dim3_t* src_offset, const hsa_dim3_t* range, hsa_agent_t copy_agent,
+     hsa_amd_copy_direction_t dir, uint32_t num_dep_signals, const hsa_signal_t* dep_signals,
+-    hsa_signal_t completion_signal) {
++    hsa_signal_t completion_signal) {
++  rocr::core::PublicApiRundown::Guard admission;
++  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
+   return amdExtTable->hsa_amd_memory_async_copy_rect_fn(dst, dst_offset, src, src_offset, range,
+                                                         copy_agent, dir, num_dep_signals,
+@@ -1050,5 +1207,7 @@
+ hsa_status_t HSA_API hsa_amd_agent_memory_pool_get_info(
+     hsa_agent_t agent, hsa_amd_memory_pool_t memory_pool,
+-    hsa_amd_agent_memory_pool_info_t attribute, void* value) {
++    hsa_amd_agent_memory_pool_info_t attribute, void* value) {
++  rocr::core::PublicApiRundown::Guard admission;
++  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
+   return amdExtTable->hsa_amd_agent_memory_pool_get_info_fn(
+                                      agent, memory_pool, attribute, value);
+@@ -1058,5 +1217,7 @@
+ hsa_status_t HSA_API
+     hsa_amd_agents_allow_access(uint32_t num_agents, const hsa_agent_t* agents,
+-                                const uint32_t* flags, const void* ptr) {
++                                const uint32_t* flags, const void* ptr) {
++  rocr::core::PublicApiRundown::Guard admission;
++  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
+   return amdExtTable->hsa_amd_agents_allow_access_fn(
+                                      num_agents, agents, flags, ptr);
+@@ -1067,5 +1228,7 @@
+     hsa_amd_memory_pool_can_migrate(hsa_amd_memory_pool_t src_memory_pool,
+                                     hsa_amd_memory_pool_t dst_memory_pool,
+-                                    bool* result) {
++                                    bool* result) {
++  rocr::core::PublicApiRundown::Guard admission;
++  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
+   return amdExtTable->hsa_amd_memory_pool_can_migrate_fn(
+                                      src_memory_pool, dst_memory_pool, result);
+@@ -1075,5 +1238,7 @@
+ hsa_status_t HSA_API hsa_amd_memory_migrate(const void* ptr,
+                                             hsa_amd_memory_pool_t memory_pool,
+-                                            uint32_t flags) {
++                                            uint32_t flags) {
++  rocr::core::PublicApiRundown::Guard admission;
++  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
+   return amdExtTable->hsa_amd_memory_migrate_fn(
+                                      ptr, memory_pool, flags);
+@@ -1083,5 +1248,7 @@
+ hsa_status_t HSA_API hsa_amd_memory_lock(void* host_ptr, size_t size,
+                                          hsa_agent_t* agents, int num_agent,
+-                                         void** agent_ptr) {
++                                         void** agent_ptr) {
++  rocr::core::PublicApiRundown::Guard admission;
++  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
+   return amdExtTable->hsa_amd_memory_lock_fn(
+                                      host_ptr, size, agents, num_agent, agent_ptr);
+@@ -1091,5 +1258,7 @@
+ hsa_status_t HSA_API hsa_amd_memory_lock_to_pool(void* host_ptr, size_t size, hsa_agent_t* agents,
+                                                  int num_agent, hsa_amd_memory_pool_t pool,
+-                                                 uint32_t flags, void** agent_ptr) {
++                                                 uint32_t flags, void** agent_ptr) {
++  rocr::core::PublicApiRundown::Guard admission;
++  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
+   return amdExtTable->hsa_amd_memory_lock_to_pool_fn(host_ptr, size, agents, num_agent, pool, flags,
+                                                      agent_ptr);
+@@ -1097,5 +1266,7 @@
+ 
+ // Mirrors Amd Extension Apis
+-hsa_status_t HSA_API hsa_amd_memory_unlock(void* host_ptr) {
++hsa_status_t HSA_API hsa_amd_memory_unlock(void* host_ptr) {
++  rocr::core::PublicApiRundown::Guard admission;
++  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
+   return amdExtTable->hsa_amd_memory_unlock_fn(host_ptr);
+ 
+@@ -1104,5 +1275,7 @@
+ // Mirrors Amd Extension Apis
+ hsa_status_t HSA_API
+-    hsa_amd_memory_fill(void* ptr, uint32_t value, size_t count) {
++    hsa_amd_memory_fill(void* ptr, uint32_t value, size_t count) {
++  rocr::core::PublicApiRundown::Guard admission;
++  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
+   return amdExtTable->hsa_amd_memory_fill_fn(ptr, value, count);
+ }
+@@ -1112,5 +1285,7 @@
+                                                 hsa_handle_t interop_handle, uint32_t flags,
+                                                 size_t* size, void** ptr, size_t* metadata_size,
+-                                                const void** metadata) {
++                                                const void** metadata) {
++  rocr::core::PublicApiRundown::Guard admission;
++  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
+   return amdExtTable->hsa_amd_interop_map_buffer_fn(num_agents, agents, interop_handle, flags, size,
+                                                     ptr, metadata_size, metadata);
+@@ -1118,5 +1293,7 @@
+ 
+ // Mirrors Amd Extension Apis
+-hsa_status_t HSA_API hsa_amd_interop_unmap_buffer(void* ptr) {
++hsa_status_t HSA_API hsa_amd_interop_unmap_buffer(void* ptr) {
++  rocr::core::PublicApiRundown::Guard admission;
++  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
+   return amdExtTable->hsa_amd_interop_unmap_buffer_fn(ptr);
+ }
+@@ -1129,5 +1306,7 @@
+   const void *image_data,
+   hsa_access_permission_t access_permission,
+-  hsa_ext_image_t *image) {
++  hsa_ext_image_t *image) {
++  rocr::core::PublicApiRundown::Guard admission;
++  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
+   return amdExtTable->hsa_amd_image_create_fn(agent, image_descriptor,
+                           image_layout, image_data, access_permission, image);
+@@ -1136,5 +1315,7 @@
+ // Mirrors Amd Extension Apis
+ hsa_status_t hsa_amd_pointer_info(const void* ptr, hsa_amd_pointer_info_t* info, void* (*alloc)(size_t),
+-                              uint32_t* num_agents_accessible, hsa_agent_t** accessible) {
++                              uint32_t* num_agents_accessible, hsa_agent_t** accessible) {
++  rocr::core::PublicApiRundown::Guard admission;
++  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
+   return amdExtTable->hsa_amd_pointer_info_fn(ptr, info, alloc, num_agents_accessible, accessible);
+ }
+@@ -1141,5 +1322,7 @@
+ 
+ // Mirrors Amd Extension Apis
+-hsa_status_t hsa_amd_pointer_info_set_userdata(const void* ptr, void* userptr) {
++hsa_status_t hsa_amd_pointer_info_set_userdata(const void* ptr, void* userptr) {
++  rocr::core::PublicApiRundown::Guard admission;
++  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
+   return amdExtTable->hsa_amd_pointer_info_set_userdata_fn(ptr, userptr);
+ }
+@@ -1146,5 +1329,7 @@
+ 
+ // Mirrors Amd Extension Apis
+-hsa_status_t hsa_amd_ipc_memory_create(void* ptr, size_t len, hsa_amd_ipc_memory_t* handle) {
++hsa_status_t hsa_amd_ipc_memory_create(void* ptr, size_t len, hsa_amd_ipc_memory_t* handle) {
++  rocr::core::PublicApiRundown::Guard admission;
++  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
+   return amdExtTable->hsa_amd_ipc_memory_create_fn(ptr, len, handle);
+ }
+@@ -1153,5 +1338,7 @@
+ hsa_status_t hsa_amd_ipc_memory_attach(const hsa_amd_ipc_memory_t* ipc, size_t len,
+                                        uint32_t num_agents, const hsa_agent_t* mapping_agents,
+-                                       void** mapped_ptr) {
++                                       void** mapped_ptr) {
++  rocr::core::PublicApiRundown::Guard admission;
++  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
+   return amdExtTable->hsa_amd_ipc_memory_attach_fn(ipc, len, num_agents, mapping_agents,
+                                                    mapped_ptr);
+@@ -1159,5 +1346,7 @@
+ 
+ // Mirrors Amd Extension Apis
+-hsa_status_t hsa_amd_ipc_memory_detach(void* mapped_ptr) {
++hsa_status_t hsa_amd_ipc_memory_detach(void* mapped_ptr) {
++  rocr::core::PublicApiRundown::Guard admission;
++  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
+   return amdExtTable->hsa_amd_ipc_memory_detach_fn(mapped_ptr);
+ }
+@@ -1166,5 +1355,7 @@
+ hsa_status_t hsa_amd_signal_create(hsa_signal_value_t initial_value, uint32_t num_consumers,
+                                    const hsa_agent_t* consumers, uint64_t attributes,
+-                                   hsa_signal_t* signal) {
++                                   hsa_signal_t* signal) {
++  rocr::core::PublicApiRundown::Guard admission;
++  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
+   return amdExtTable->hsa_amd_signal_create_fn(initial_value, num_consumers, consumers, attributes,
+                                                signal);
+@@ -1172,5 +1363,7 @@
+ 
+ // Mirrors Amd Extension Apis
+-hsa_status_t HSA_API hsa_amd_ipc_signal_create(hsa_signal_t signal, hsa_amd_ipc_signal_t* handle) {
++hsa_status_t HSA_API hsa_amd_ipc_signal_create(hsa_signal_t signal, hsa_amd_ipc_signal_t* handle) {
++  rocr::core::PublicApiRundown::Guard admission;
++  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
+   return amdExtTable->hsa_amd_ipc_signal_create_fn(signal, handle);
+ }
+@@ -1178,5 +1371,7 @@
+ // Mirrors Amd Extension Apis
+ hsa_status_t HSA_API hsa_amd_ipc_signal_attach(const hsa_amd_ipc_signal_t* handle,
+-                                               hsa_signal_t* signal) {
++                                               hsa_signal_t* signal) {
++  rocr::core::PublicApiRundown::Guard admission;
++  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
+   return amdExtTable->hsa_amd_ipc_signal_attach_fn(handle, signal);
+ }
+@@ -1184,5 +1379,7 @@
+ // Mirrors Amd Extension Apis
+ hsa_status_t HSA_API hsa_amd_register_system_event_handler(
+-    hsa_amd_system_event_callback_t callback, void* data) {
++    hsa_amd_system_event_callback_t callback, void* data) {
++  rocr::core::PublicApiRundown::Guard admission;
++  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
+   return amdExtTable->hsa_amd_register_system_event_handler_fn(callback, data);
+ }
+@@ -1190,5 +1387,7 @@
+ // Mirrors Amd Extension Apis
+ hsa_status_t HSA_API hsa_amd_queue_set_priority(hsa_queue_t* queue,
+-                                                hsa_amd_queue_priority_t priority) {
++                                                hsa_amd_queue_priority_t priority) {
++  rocr::core::PublicApiRundown::Guard admission;
++  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
+   return amdExtTable->hsa_amd_queue_set_priority_fn(queue, priority);
+ }
+@@ -1197,5 +1396,7 @@
+ hsa_status_t HSA_API hsa_amd_queue_create(hsa_agent_t agent,
+                                           hsa_amd_queue_create_desc_t* descs,
+-                                          uint32_t num_descs) {
++                                          uint32_t num_descs) {
++  rocr::core::PublicApiRundown::Guard admission;
++  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
+   return amdExtTable->hsa_amd_queue_create_fn(agent, descs, num_descs);
+ }
+@@ -1204,5 +1405,7 @@
+ hsa_status_t HSA_API hsa_amd_register_deallocation_callback(void* ptr,
+                                                     hsa_amd_deallocation_callback_t callback,
+-                                                    void* user_data) {
++                                                    void* user_data) {
++  rocr::core::PublicApiRundown::Guard admission;
++  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
+   return amdExtTable->hsa_amd_register_deallocation_callback_fn(ptr, callback, user_data);
+ }
+@@ -1210,5 +1413,7 @@
+ // Mirrors Amd Extension Apis
+ hsa_status_t HSA_API hsa_amd_deregister_deallocation_callback(void* ptr,
+-                                                      hsa_amd_deallocation_callback_t callback) {
++                                                      hsa_amd_deallocation_callback_t callback) {
++  rocr::core::PublicApiRundown::Guard admission;
++  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
+   return amdExtTable->hsa_amd_deregister_deallocation_callback_fn(ptr, callback);
+ }
+@@ -1216,5 +1421,7 @@
+ // Mirrors Amd Extension Apis
+ hsa_status_t HSA_API hsa_amd_signal_value_pointer(hsa_signal_t signal,
+-                                                  volatile hsa_signal_value_t** value_ptr) {
++                                                  volatile hsa_signal_value_t** value_ptr) {
++  rocr::core::PublicApiRundown::Guard admission;
++  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
+   return amdExtTable->hsa_amd_signal_value_pointer_fn(signal, value_ptr);
+ }
+@@ -1223,5 +1430,7 @@
+ hsa_status_t HSA_API hsa_amd_svm_attributes_set(void* ptr, size_t size,
+                                         hsa_amd_svm_attribute_pair_t* attribute_list,
+-                                        size_t attribute_count) {
++                                        size_t attribute_count) {
++  rocr::core::PublicApiRundown::Guard admission;
++  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
+   return amdExtTable->hsa_amd_svm_attributes_set_fn(ptr, size, attribute_list, attribute_count);
+ }
+@@ -1230,5 +1439,7 @@
+ hsa_status_t HSA_API hsa_amd_svm_attributes_get(void* ptr, size_t size,
+                                         hsa_amd_svm_attribute_pair_t* attribute_list,
+-                                        size_t attribute_count) {
++                                        size_t attribute_count) {
++  rocr::core::PublicApiRundown::Guard admission;
++  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
+   return amdExtTable->hsa_amd_svm_attributes_get_fn(ptr, size, attribute_list, attribute_count);
+ }
+@@ -1237,5 +1448,7 @@
+ hsa_status_t HSA_API hsa_amd_svm_prefetch_async(void* ptr, size_t size, hsa_agent_t agent,
+                                         uint32_t num_dep_signals, const hsa_signal_t* dep_signals,
+-                                        hsa_signal_t completion_signal) {
++                                        hsa_signal_t completion_signal) {
++  rocr::core::PublicApiRundown::Guard admission;
++  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
+   return amdExtTable->hsa_amd_svm_prefetch_async_fn(ptr, size, agent, num_dep_signals, dep_signals, completion_signal);
+ }
+@@ -1242,5 +1455,7 @@
+ 
+ // Mirrors Amd Extension Apis
+-hsa_status_t HSA_API hsa_amd_spm_acquire(hsa_agent_t agent) {
++hsa_status_t HSA_API hsa_amd_spm_acquire(hsa_agent_t agent) {
++  rocr::core::PublicApiRundown::Guard admission;
++  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
+   return amdExtTable->hsa_amd_spm_acquire_fn(agent);
+ }
+@@ -1247,5 +1462,7 @@
+ 
+ // Mirrors Amd Extension Apis
+-hsa_status_t HSA_API hsa_amd_spm_release(hsa_agent_t agent) {
++hsa_status_t HSA_API hsa_amd_spm_release(hsa_agent_t agent) {
++  rocr::core::PublicApiRundown::Guard admission;
++  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
+   return amdExtTable->hsa_amd_spm_release_fn(agent);
+ }
+@@ -1254,5 +1471,7 @@
+ hsa_status_t HSA_API hsa_amd_spm_set_dest_buffer(hsa_agent_t agent, size_t size, uint32_t* timeout,
+                                                  uint32_t* size_copied, void* dest,
+-                                                 bool* is_data_loss) {
++                                                 bool* is_data_loss) {
++  rocr::core::PublicApiRundown::Guard admission;
++  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
+   return amdExtTable->hsa_amd_spm_set_dest_buffer_fn(agent, size, timeout, size_copied, dest,
+                                                      is_data_loss);
+@@ -1261,5 +1480,7 @@
+ // Mirrors Amd Extension Apis
+ hsa_status_t HSA_API hsa_amd_portable_export_dmabuf(const void* ptr, size_t size, int* dmabuf,
+-                                                    uint64_t* offset) {
++                                                    uint64_t* offset) {
++  rocr::core::PublicApiRundown::Guard admission;
++  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
+   return amdExtTable->hsa_amd_portable_export_dmabuf_fn(ptr, size, dmabuf, offset);
+ }
+@@ -1267,5 +1488,7 @@
+ // Mirrors Amd Extension Apis
+ hsa_status_t HSA_API hsa_amd_portable_export_dmabuf_v2(const void* ptr, size_t size, int* dmabuf,
+-                                                    uint64_t* offset, uint64_t flags) {
++                                                    uint64_t* offset, uint64_t flags) {
++  rocr::core::PublicApiRundown::Guard admission;
++  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
+   return amdExtTable->hsa_amd_portable_export_dmabuf_v2_fn(ptr, size, dmabuf, offset, flags);
+ }
+@@ -1272,5 +1495,7 @@
+ 
+ // Mirrors Amd Extension Apis
+-hsa_status_t HSA_API hsa_amd_portable_close_dmabuf(int dmabuf) {
++hsa_status_t HSA_API hsa_amd_portable_close_dmabuf(int dmabuf) {
++  rocr::core::PublicApiRundown::Guard admission;
++  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
+   return amdExtTable->hsa_amd_portable_close_dmabuf_fn(dmabuf);
+ }
+@@ -1277,5 +1502,7 @@
+ 
+ hsa_status_t HSA_API hsa_amd_vmem_address_reserve(void** ptr, size_t size, uint64_t address,
+-                                                  uint64_t flags) {
++                                                  uint64_t flags) {
++  rocr::core::PublicApiRundown::Guard admission;
++  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
+   return amdExtTable->hsa_amd_vmem_address_reserve_fn(ptr, size, address, flags);
+ }
+@@ -1282,5 +1509,7 @@
+ 
+ hsa_status_t HSA_API hsa_amd_vmem_address_reserve_align(void** ptr, size_t size, uint64_t address,
+-                                                  uint64_t alignment, uint64_t flags) {
++                                                  uint64_t alignment, uint64_t flags) {
++  rocr::core::PublicApiRundown::Guard admission;
++  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
+   return amdExtTable->hsa_amd_vmem_address_reserve_align_fn(ptr, size, address, alignment, flags);
+ }
+@@ -1286,5 +1515,7 @@
+ }
+ 
+-hsa_status_t HSA_API hsa_amd_vmem_address_free(void* ptr, size_t size) {
++hsa_status_t HSA_API hsa_amd_vmem_address_free(void* ptr, size_t size) {
++  rocr::core::PublicApiRundown::Guard admission;
++  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
+   return amdExtTable->hsa_amd_vmem_address_free_fn(ptr, size);
+ }
+@@ -1292,5 +1523,7 @@
+ hsa_status_t HSA_API hsa_amd_vmem_handle_create(hsa_amd_memory_pool_t pool, size_t size,
+                                                 hsa_amd_memory_type_t type, uint64_t flags,
+-                                                hsa_amd_vmem_alloc_handle_t* memory_handle) {
++                                                hsa_amd_vmem_alloc_handle_t* memory_handle) {
++  rocr::core::PublicApiRundown::Guard admission;
++  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
+   return amdExtTable->hsa_amd_vmem_handle_create_fn(pool, size, type, flags, memory_handle);
+ }
+@@ -1296,5 +1529,7 @@
+ }
+ 
+-hsa_status_t HSA_API hsa_amd_vmem_handle_release(hsa_amd_vmem_alloc_handle_t memory_handle) {
++hsa_status_t HSA_API hsa_amd_vmem_handle_release(hsa_amd_vmem_alloc_handle_t memory_handle) {
++  rocr::core::PublicApiRundown::Guard admission;
++  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
+   return amdExtTable->hsa_amd_vmem_handle_release_fn(memory_handle);
+ }
+@@ -1301,5 +1536,7 @@
+ 
+ hsa_status_t HSA_API hsa_amd_vmem_map(void* va, size_t size, size_t in_offset,
+-                                      hsa_amd_vmem_alloc_handle_t memory_handle, uint64_t flags) {
++                                      hsa_amd_vmem_alloc_handle_t memory_handle, uint64_t flags) {
++  rocr::core::PublicApiRundown::Guard admission;
++  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
+   return amdExtTable->hsa_amd_vmem_map_fn(va, size, in_offset, memory_handle, flags);
+ }
+@@ -1305,5 +1542,7 @@
+ }
+ 
+-hsa_status_t HSA_API hsa_amd_vmem_unmap(void* va, size_t size) {
++hsa_status_t HSA_API hsa_amd_vmem_unmap(void* va, size_t size) {
++  rocr::core::PublicApiRundown::Guard admission;
++  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
+   return amdExtTable->hsa_amd_vmem_unmap_fn(va, size);
+ }
+@@ -1311,5 +1550,7 @@
+ hsa_status_t HSA_API hsa_amd_vmem_set_access(void* va, size_t size,
+                                              const hsa_amd_memory_access_desc_t* desc,
+-                                             const size_t desc_cnt) {
++                                             const size_t desc_cnt) {
++  rocr::core::PublicApiRundown::Guard admission;
++  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
+   return amdExtTable->hsa_amd_vmem_set_access_fn(va, size, desc, desc_cnt);
+ }
+@@ -1316,5 +1557,7 @@
+ 
+ hsa_status_t HSA_API hsa_amd_vmem_get_access(void* va, hsa_access_permission_t* perms,
+-                                             const hsa_agent_t agent_handle) {
++                                             const hsa_agent_t agent_handle) {
++  rocr::core::PublicApiRundown::Guard admission;
++  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
+   return amdExtTable->hsa_amd_vmem_get_access_fn(va, perms, agent_handle);
+ }
+@@ -1322,5 +1565,7 @@
+ hsa_status_t HSA_API hsa_amd_vmem_export_shareable_handle(int* dmabuf_fd,
+                                                           hsa_amd_vmem_alloc_handle_t handle,
+-                                                          uint64_t flags) {
++                                                          uint64_t flags) {
++  rocr::core::PublicApiRundown::Guard admission;
++  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
+   return amdExtTable->hsa_amd_vmem_export_shareable_handle_fn(dmabuf_fd, handle, flags);
+ }
+@@ -1327,5 +1572,7 @@
+ 
+ hsa_status_t HSA_API hsa_amd_vmem_import_shareable_handle(int dmabuf_fd,
+-                                                          hsa_amd_vmem_alloc_handle_t* handle) {
++                                                          hsa_amd_vmem_alloc_handle_t* handle) {
++  rocr::core::PublicApiRundown::Guard admission;
++  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
+   return amdExtTable->hsa_amd_vmem_import_shareable_handle_fn(dmabuf_fd, handle);
+ }
+@@ -1332,5 +1579,7 @@
+ 
+ hsa_status_t HSA_API hsa_amd_vmem_retain_alloc_handle(hsa_amd_vmem_alloc_handle_t* handle,
+-                                                      void* addr) {
++                                                      void* addr) {
++  rocr::core::PublicApiRundown::Guard admission;
++  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
+   return amdExtTable->hsa_amd_vmem_retain_alloc_handle_fn(handle, addr);
+ }
+@@ -1338,5 +1587,7 @@
+ hsa_status_t HSA_API hsa_amd_vmem_export_fabric_handle(hsa_fabric_handle_t *fabric_handle,
+                                                        hsa_amd_vmem_alloc_handle_t handle,
+-                                                       uint64_t flags) {
++                                                       uint64_t flags) {
++  rocr::core::PublicApiRundown::Guard admission;
++  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
+   return amdExtTable->hsa_amd_vmem_export_fabric_handle_fn(fabric_handle, handle, flags);
+ }
+@@ -1343,5 +1594,7 @@
+ 
+ hsa_status_t HSA_API hsa_amd_vmem_import_fabric_handle(hsa_fabric_handle_t fabric_handle,
+-                                               hsa_amd_vmem_alloc_handle_t* handle) {
++                                               hsa_amd_vmem_alloc_handle_t* handle) {
++  rocr::core::PublicApiRundown::Guard admission;
++  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
+   return amdExtTable->hsa_amd_vmem_import_fabric_handle_fn(fabric_handle, handle);
+ }
+@@ -1349,5 +1602,7 @@
+ hsa_status_t HSA_API hsa_amd_vmem_get_alloc_properties_from_handle(
+     hsa_amd_vmem_alloc_handle_t alloc_handle, hsa_amd_memory_pool_t* pool,
+-    hsa_amd_memory_type_t* type) {
++    hsa_amd_memory_type_t* type) {
++  rocr::core::PublicApiRundown::Guard admission;
++  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
+   return amdExtTable->hsa_amd_vmem_get_alloc_properties_from_handle_fn(alloc_handle, pool, type);
+ }
+@@ -1353,5 +1608,7 @@
+ }
+ 
+-hsa_status_t HSA_API hsa_amd_agent_set_async_scratch_limit(hsa_agent_t agent, size_t threshold) {
++hsa_status_t HSA_API hsa_amd_agent_set_async_scratch_limit(hsa_agent_t agent, size_t threshold) {
++  rocr::core::PublicApiRundown::Guard admission;
++  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
+   return amdExtTable->hsa_amd_agent_set_async_scratch_limit_fn(agent, threshold);
+ }
+@@ -1358,5 +1615,7 @@
+ 
+ hsa_status_t HSA_API hsa_amd_queue_get_info(hsa_queue_t* queue,
+-                                            hsa_queue_info_attribute_t attribute, void* value) {
++                                            hsa_queue_info_attribute_t attribute, void* value) {
++  rocr::core::PublicApiRundown::Guard admission;
++  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
+   return amdExtTable->hsa_amd_queue_get_info_fn(queue, attribute, value);
+ }
+@@ -1362,5 +1621,7 @@
+ }
+ 
+-hsa_status_t HSA_API hsa_amd_enable_logging(uint8_t* flags, void* file) {
++hsa_status_t HSA_API hsa_amd_enable_logging(uint8_t* flags, void* file) {
++  rocr::core::PublicApiRundown::Guard admission;
++  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
+   return amdExtTable->hsa_amd_enable_logging_fn(flags, file);
+ }
+@@ -1368,5 +1629,7 @@
+ hsa_status_t HSA_API hsa_amd_ais_file_write(hsa_amd_ais_file_handle_t handle, void *devicePtr,
+                                             uint64_t size, int64_t file_offset,
+-                                            uint64_t *size_copied, int32_t *status) {
++                                            uint64_t *size_copied, int32_t *status) {
++  rocr::core::PublicApiRundown::Guard admission;
++  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
+   return amdExtTable->hsa_amd_ais_file_write_fn(handle, devicePtr, size, file_offset,
+                                             size_copied, status);
+@@ -1375,5 +1638,7 @@
+ hsa_status_t HSA_API hsa_amd_ais_file_read(hsa_amd_ais_file_handle_t handle, void *devicePtr,
+                                            uint64_t size, int64_t file_offset,
+-                                           uint64_t *size_copied, int32_t *status) {
++                                           uint64_t *size_copied, int32_t *status) {
++  rocr::core::PublicApiRundown::Guard admission;
++  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
+   return amdExtTable->hsa_amd_ais_file_read_fn(handle, devicePtr, size, file_offset,
+                                            size_copied, status);
+@@ -1383,5 +1648,7 @@
+     hsa_agent_t agent, hsa_queue_type_t type, hsa_amd_queue_priority_t priority,
+     void (*callback)(hsa_status_t status, hsa_queue_t* source, void* data), void* data,
+-    uint64_t flags, hsa_queue_t** queue) {
++    uint64_t flags, hsa_queue_t** queue) {
++  rocr::core::PublicApiRundown::Guard admission;
++  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
+   return amdExtTable->hsa_amd_counted_queue_acquire_fn(agent, type, priority, callback, data, flags,
+                                                     queue);
+@@ -1388,5 +1655,7 @@
+ }
+ 
+-hsa_status_t HSA_API hsa_amd_counted_queue_release(hsa_queue_t* queue) {
++hsa_status_t HSA_API hsa_amd_counted_queue_release(hsa_queue_t* queue) {
++  rocr::core::PublicApiRundown::Guard admission;
++  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
+   return amdExtTable->hsa_amd_counted_queue_release_fn(queue);
+ }
+@@ -1393,5 +1662,7 @@
+ 
+ hsa_status_t HSA_API hsa_amd_svm_discard_batch_async(void** ptrs, size_t* sizes, uint32_t count, uint32_t num_dep_signals,
+-                          const hsa_signal_t* dep_signals, hsa_signal_t completion_signal) {
++                          const hsa_signal_t* dep_signals, hsa_signal_t completion_signal) {
++  rocr::core::PublicApiRundown::Guard admission;
++  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
+   return amdExtTable->hsa_amd_svm_discard_batch_async_fn(ptrs, sizes, count, num_dep_signals, dep_signals,
+                                                    completion_signal);
+@@ -1398,5 +1669,7 @@
+ }
+ 
+-hsa_status_t HSA_API hsa_amd_signal_get_event_id(hsa_signal_t signal, uint32_t *event_id) {
++hsa_status_t HSA_API hsa_amd_signal_get_event_id(hsa_signal_t signal, uint32_t *event_id) {
++  rocr::core::PublicApiRundown::Guard admission;
++  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
+   return amdExtTable->hsa_amd_signal_get_event_id_fn(signal, event_id);
+ }
+@@ -1406,5 +1679,7 @@
+     hsa_agent_t agent,
+     const hsa_amd_external_semaphore_handle_descriptor_t *desc,
+-    hsa_amd_external_semaphore_t *out_sem) {
++    hsa_amd_external_semaphore_t *out_sem) {
++  rocr::core::PublicApiRundown::Guard admission;
++  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
+   return amdExtTable->hsa_amd_external_semaphore_handle_open_fn(agent, desc, out_sem);
+ }
+@@ -1412,5 +1687,7 @@
+ // Mirrors Amd Extension Apis
+ hsa_status_t HSA_API hsa_amd_external_semaphore_handle_close(
+-    hsa_amd_external_semaphore_t sem) {
++    hsa_amd_external_semaphore_t sem) {
++  rocr::core::PublicApiRundown::Guard admission;
++  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
+   return amdExtTable->hsa_amd_external_semaphore_handle_close_fn(sem);
+ }
+@@ -1423,5 +1700,7 @@
+     hsa_agent_t agent_handle, uint32_t size, hsa_queue_type32_t type,
+     void (*callback)(hsa_status_t status, hsa_queue_t* source, void* data), void* data,
+-    uint32_t private_segment_size, uint32_t group_segment_size, hsa_queue_t** queue) {
++    uint32_t private_segment_size, uint32_t group_segment_size, hsa_queue_t** queue) {
++  rocr::core::PublicApiRundown::Guard admission;
++  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
+   return amdExtTable->hsa_amd_queue_intercept_create_fn(
+       agent_handle, size, type, callback, data, private_segment_size, group_segment_size, queue);
+@@ -1431,5 +1710,7 @@
+ hsa_status_t hsa_amd_queue_intercept_register(hsa_queue_t* queue,
+                                               hsa_amd_queue_intercept_handler callback,
+-                                              void* user_data) {
++                                              void* user_data) {
++  rocr::core::PublicApiRundown::Guard admission;
++  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
+   return amdExtTable->hsa_amd_queue_intercept_register_fn(queue, callback, user_data);
+ }
