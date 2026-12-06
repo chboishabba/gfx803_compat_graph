@@ -1,0 +1,214 @@
+Subject: [RFC] GFX8 AQL constructor publication ownership
+
+Reserve PM4 before hardware publication; after successful CreateQueue, keep
+complete C++ owner on setup failure and hand retirement to factory. Track
+which callbacks were registered, avoid publishing failed handles, and keep
+scratch with retained owner. Does not cover ambiguous CreateQueue error,
+callback registration side effects on error, or global API rundown.
+
+diff --git a/projects/rocr-runtime/runtime/hsa-runtime/core/inc/amd_aql_queue.h b/projects/rocr-runtime/runtime/hsa-runtime/core/inc/amd_aql_queue.h
+--- a/projects/rocr-runtime/runtime/hsa-runtime/core/inc/amd_aql_queue.h
++++ b/projects/rocr-runtime/runtime/hsa-runtime/core/inc/amd_aql_queue.h
+@@ -81,5 +81,6 @@
+   void Destroy() override;
+   // Agent-owned final shutdown and GWS release must preflight before delete.
+-  hsa_status_t PrepareDestroy();
++  hsa_status_t PrepareDestroy();
++  hsa_status_t CreationStatus() const { return creation_status_; }
+ 
+   /// @brief Invoke the per-queue error callback if one is registered
+@@ -336,5 +337,8 @@
+   hsa_status_t inactivate_status_ = HSA_STATUS_SUCCESS;
+   bool retirement_prepared_ = false;
+-  bool retirement_failed_ = false;
++  bool retirement_failed_ = false;
++  hsa_status_t creation_status_ = HSA_STATUS_SUCCESS;
++  bool scratch_handler_registered_ = false;
++  bool exception_handler_registered_ = false;
+ 
+   // Handle of agent, which queue is attached to
+diff --git a/projects/rocr-runtime/runtime/hsa-runtime/core/runtime/amd_aql_queue.cpp b/projects/rocr-runtime/runtime/hsa-runtime/core/runtime/amd_aql_queue.cpp
+--- a/projects/rocr-runtime/runtime/hsa-runtime/core/runtime/amd_aql_queue.cpp
++++ b/projects/rocr-runtime/runtime/hsa-runtime/core/runtime/amd_aql_queue.cpp
+@@ -268,5 +268,12 @@
+   exception_signal_->WaitingInc();
+ 
+-  // Ensure the amd_queue_ is fully initialized before creating the KFD queue.
++  // Reserve the PM4 allocation before publishing any hardware queue.
++  pm4_ib_buf_ = agent_->system_allocator()(pm4_ib_size_b_, 0x1000,
++                                          core::MemoryRegion::AllocateExecutable);
++  if (pm4_ib_buf_ == nullptr)
++    throw AMD::hsa_exception(HSA_STATUS_ERROR_OUT_OF_RESOURCES, "PM4 IB allocation failed.\n");
++  MAKE_NAMED_SCOPE_GUARD(PM4IBGuard, [&]() { agent_->system_deallocator()(pm4_ib_buf_); });
++
++  // Ensure the amd_queue_ is fully initialized before creating the KFD queue.
+   // This ensures that the debugger can access the fields once it detects there
+   // is a KFD queue. The debugger may access the aperture addresses, queue
+@@ -298,5 +305,16 @@
+ 
+   queue_id_ = queue_rsrc.QueueId;
+-  MAKE_NAMED_SCOPE_GUARD(QueueGuard, [&]() { agent_->driver().DestroyQueue(queue_id_); });
++  MAKE_NAMED_SCOPE_GUARD(QueueGuard, [&]() { agent_->driver().DestroyQueue(queue_id_); });
++  const bool retain_on_failure = agent_->supported_isas()[0]->GetMajorVersion() == 8;
++  if (retain_on_failure) {
++    // Construction returns a live owner even if subsequent setup fails.
++    active_ = true;
++    PM4IBGuard.Dismiss();
++    RingGuard.Dismiss();
++    QueueGuard.Dismiss();
++    EventGuard.Dismiss();
++    SignalGuard.Dismiss();
++  }
++  try {
+ 
+   amd_queue_.scratch_max_use_index = UINT64_MAX;
+@@ -318,7 +336,8 @@
+                                           0, DynamicQueueEventsHandler<false>,
+                                           this) != HSA_STATUS_SUCCESS)
+-      throw AMD::hsa_exception(HSA_STATUS_ERROR_OUT_OF_RESOURCES,
+-                               "Queue event handler failed registration.\n");
+-    if (AMD::hsa_amd_signal_async_handler(core::Signal::Convert(exception_signal_),
++      throw AMD::hsa_exception(HSA_STATUS_ERROR_OUT_OF_RESOURCES,
++                               "Queue event handler failed registration.\n");
++    scratch_handler_registered_ = true;
++    if (AMD::hsa_amd_signal_async_handler(core::Signal::Convert(exception_signal_),
+                                           HSA_SIGNAL_CONDITION_NE, 0, ExceptionHandler,
+                                           this) != HSA_STATUS_SUCCESS)
+@@ -323,7 +342,8 @@
+                                           HSA_SIGNAL_CONDITION_NE, 0, ExceptionHandler,
+                                           this) != HSA_STATUS_SUCCESS)
+-      throw AMD::hsa_exception(HSA_STATUS_ERROR_OUT_OF_RESOURCES,
+-                               "Queue event handler failed registration.\n");
+-  } else {
++      throw AMD::hsa_exception(HSA_STATUS_ERROR_OUT_OF_RESOURCES,
++                               "Queue event handler failed registration.\n");
++    exception_handler_registered_ = true;
++  } else {
+     if (AMD::hsa_amd_signal_async_handler(amd_queue_.queue_inactive_signal, HSA_SIGNAL_CONDITION_NE,
+                                           0, DynamicQueueEventsHandler<true>,
+@@ -331,13 +351,6 @@
+       throw AMD::hsa_exception(HSA_STATUS_ERROR_OUT_OF_RESOURCES,
+                                "Queue event handler failed registration.\n");
+-    exceptionState = ERROR_HANDLER_DONE;
+-  }
+-
+-  // Allocate IB for icache flushes.
+-  pm4_ib_buf_ =
+-      agent_->system_allocator()(pm4_ib_size_b_, 0x1000, core::MemoryRegion::AllocateExecutable);
+-  if (pm4_ib_buf_ == nullptr)
+-    throw AMD::hsa_exception(HSA_STATUS_ERROR_OUT_OF_RESOURCES, "PM4 IB allocation failed.\n");
+-
+-  MAKE_NAMED_SCOPE_GUARD(PM4IBGuard, [&]() { agent_->system_deallocator()(pm4_ib_buf_); });
++    scratch_handler_registered_ = true;
++    exceptionState = ERROR_HANDLER_DONE;
++  }
+ 
+@@ -343,13 +356,24 @@
+ 
+-  // Set initial CU mask
+-  if (!core::Runtime::runtime_singleton_->flag().cu_mask_skip_init()) SetCUMasking(0, nullptr);
+-
+-  active_ = true;
+-
+-  PM4IBGuard.Dismiss();
+-  RingGuard.Dismiss();
+-  QueueGuard.Dismiss();
+-  EventGuard.Dismiss();
+-  SignalGuard.Dismiss();
++  // Set initial CU mask
++  if (!core::Runtime::runtime_singleton_->flag().cu_mask_skip_init()) {
++    const auto mask_status = SetCUMasking(0, nullptr);
++    if (retain_on_failure && mask_status != HSA_STATUS_SUCCESS &&
++        mask_status != HSA_STATUS_CU_MASK_REDUCED)
++      throw AMD::hsa_exception(mask_status, "Initial CU mask failed");
++  }
++  } catch (...) {
++    if (!retain_on_failure) throw;
++    creation_status_ = HSA_STATUS_ERROR_OUT_OF_RESOURCES;
++    return;
++  }
++
++  if (!retain_on_failure) {
++    active_ = true;
++    PM4IBGuard.Dismiss();
++    RingGuard.Dismiss();
++    QueueGuard.Dismiss();
++    EventGuard.Dismiss();
++    SignalGuard.Dismiss();
++  }
+ }
+ 
+@@ -424,6 +448,7 @@
+     return HSA_STATUS_ERROR;
+   };
+-  dynamicScratchState |= ERROR_HANDLER_TERMINATE;
+-  while ((dynamicScratchState & ERROR_HANDLER_DONE) != ERROR_HANDLER_DONE &&
++  if (scratch_handler_registered_) {
++  dynamicScratchState |= ERROR_HANDLER_TERMINATE;
++  while ((dynamicScratchState & ERROR_HANDLER_DONE) != ERROR_HANDLER_DONE &&
+          std::chrono::steady_clock::now() < deadline) {
+     HSA::hsa_signal_store_screlease(amd_queue_.queue_inactive_signal, 0x8000000000000000ull);
+@@ -430,6 +455,7 @@
+     os::YieldThread();
+   }
+-  if ((dynamicScratchState & ERROR_HANDLER_DONE) != ERROR_HANDLER_DONE) return fail();
+-  if (core::Runtime::runtime_singleton_->KfdVersion().supports_exception_debugging) {
++  if ((dynamicScratchState & ERROR_HANDLER_DONE) != ERROR_HANDLER_DONE) return fail();
++  }
++  if (exception_handler_registered_) {
+     exceptionState |= ERROR_HANDLER_TERMINATE;
+     while ((exceptionState & ERROR_HANDLER_DONE) != ERROR_HANDLER_DONE &&
+diff --git a/projects/rocr-runtime/runtime/hsa-runtime/core/runtime/amd_gpu_agent.cpp b/projects/rocr-runtime/runtime/hsa-runtime/core/runtime/amd_gpu_agent.cpp
+--- a/projects/rocr-runtime/runtime/hsa-runtime/core/runtime/amd_gpu_agent.cpp
++++ b/projects/rocr-runtime/runtime/hsa-runtime/core/runtime/amd_gpu_agent.cpp
+@@ -2698,10 +2698,29 @@
+   auto aql_queue = new AqlQueue(shared_queue, this, size, node_id(), scratch, event_callback, data,
+                                 metadata_queue, flags);
+-  *queue = aql_queue;
+-
+-  {
+-    std::lock_guard<std::mutex> lock(aql_queues_lock_);
+-    aql_queues_.push_back(aql_queue);
+-  }
++  if (supported_isas()[0]->GetMajorVersion() == 8) {
++    // Constructed object owns scratch even on failed setup.
++    scratchGuard.Dismiss();
++    auto retire_failed_creation = [&]() {
++      const auto retired = aql_queue->PrepareDestroy();
++      if (retired == HSA_STATUS_SUCCESS) delete aql_queue;
++      else MarkAqlRetirementFailed();  // retain complete live object
++    };
++    if (aql_queue->CreationStatus() != HSA_STATUS_SUCCESS) {
++      const auto status = aql_queue->CreationStatus();
++      retire_failed_creation();
++      return status;
++    }
++    try {
++      std::lock_guard<std::mutex> lock(aql_queues_lock_);
++      aql_queues_.push_back(aql_queue);
++    } catch (...) {
++      retire_failed_creation();
++      return HSA_STATUS_ERROR_OUT_OF_RESOURCES;
++    }
++  } else {
++    std::lock_guard<std::mutex> lock(aql_queues_lock_);
++    aql_queues_.push_back(aql_queue);
++  }
++  *queue = aql_queue;
+ 
+   if (doorbell_queue_map_) {
+@@ -2712,9 +2731,9 @@
+   }
+ 
+-  scratchGuard.Dismiss();
+-  return HSA_STATUS_SUCCESS;
+-}
+-
+-void GpuAgent::UnregisterAqlQueue(core::Queue* queue) {
++  if (supported_isas()[0]->GetMajorVersion() != 8) scratchGuard.Dismiss();
++  return HSA_STATUS_SUCCESS;
++}
++
++void GpuAgent::UnregisterAqlQueue(core::Queue* queue) {
+   std::lock_guard<std::mutex> lock(aql_queues_lock_);
+   auto queue_it = std::find(aql_queues_.begin(), aql_queues_.end(), queue);
