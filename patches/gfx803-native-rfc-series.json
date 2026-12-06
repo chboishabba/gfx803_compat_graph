@@ -35,7 +35,8 @@
     ],
     "separate_unqualified_rfc": [
       "gfx803-hmm-physical-pin-owner-candidate.patch",
-      "gfx803-process-release-consumer-candidate.patch"
+      "gfx803-process-release-consumer-candidate.patch",
+      "gfx803-tlb-fence-failure-consumer-rfc.patch"
     ]
   },
   "rocr": {
