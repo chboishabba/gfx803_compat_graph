@@ -14,7 +14,8 @@
       "gfx803-kfd-reset-return-rfc.patch",
       "gfx803-queue-update-ring-owner-rfc.patch",
       "gfx803-memory-retirement-admission-rfc.patch",
-      "gfx803-parent-retirement-userptr-publication-rfc.patch"
+      "gfx803-parent-retirement-userptr-publication-rfc.patch",
+      "gfx803-native-hardware-fini-disposition-rfc.patch"
     ],
     "superseded_by_integrated": [
       "gfx803-gtt-retirement-retention-rfc.patch",
@@ -61,6 +62,7 @@
   "blocking": [
     "Actual deployed source and binary identity and complete native build unverified.",
     "Physical DMA isolation and parent device/process teardown remain open. KFD stop/termination failure propagates before logical identity reuse and unmap stopped-state success; void device teardown still lacks a physical release witness. No IOMMU/PCI reset helper success is accepted as isolation by itself.",
+    "GFX8 KCQ reservation, HQD dequeue and CP/RLC idle failures now have native source dispositions; the higher-level void hardware/software teardown still does not consume an authenticated physical-isolation receipt.",
     "HMM replacement pages are published only after notifier sequence and sticky error checks; restoration refuses known failure. In-flight TTM/PTE mutations, MMU release, physical USERPTR backing retention and DMA/TLB/cache isolation remain unqualified. Same-geometry AQL update retains original owner; live replacement refused.",
     "ROCr common completion disposition closes admission on deadline; retained-owner loader may return failure; generic caller-owned copy/fill waits for exact completion and cannot guarantee bounded return on a dead GPU.",
     "ROCr final-shutdown preflight includes registered AQL owners, internal lazy/GWS queue release before scratch, and final GWS reference retirement. Constructor unwind, other direct delete routes, global in-flight API rundown and process-exit physical isolation remain open.",
