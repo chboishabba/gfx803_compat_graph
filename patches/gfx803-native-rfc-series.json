@@ -16,7 +16,8 @@
       "gfx803-memory-retirement-admission-rfc.patch",
       "gfx803-parent-retirement-userptr-publication-rfc.patch",
       "gfx803-native-hardware-fini-disposition-rfc.patch",
-      "gfx803-gpuvm-dma-release-disposition-rfc.patch"
+      "gfx803-gpuvm-dma-release-disposition-rfc.patch",
+      "gfx803-gpuvm-checked-fence-release-rfc.patch"
     ],
     "superseded_by_integrated": [
       "gfx803-gtt-retirement-retention-rfc.patch",
@@ -70,7 +71,7 @@
     "Physical DMA isolation and parent device/process teardown remain open. KFD stop/termination failure propagates before logical identity reuse and unmap stopped-state success; void device teardown still lacks a physical release witness. No IOMMU/PCI reset helper success is accepted as isolation by itself.",
     "GFX8 KCQ reservation, HQD dequeue and CP/RLC idle failures now have native source dispositions; the higher-level void hardware/software teardown still does not consume an authenticated physical-isolation receipt.",
     "HMM replacement pages are published only after notifier sequence and sticky error checks; restoration refuses known failure. In-flight TTM/PTE mutations, MMU release, physical USERPTR backing retention and DMA/TLB/cache isolation remain unqualified. Same-geometry AQL update retains original owner; live replacement refused.",
-    "GPUVM/peer-DMA release failures now propagate, with sticky process disposition and retained mapping on failed TTM placement. Initial HMM snapshot is checked. Fence error, admitted-operation races and parent physical release authority remain unqualified. Native FOLL_PIN preparation/rollback/transfer is a separate candidate only; published pin budget and mapping-retirement consumer are not implemented.",
+    "GPUVM/peer-DMA release failures propagate with sticky process disposition; checked unmap fence status and checked clone/wait protect the addressed GPUVM paths. TLB/ATC and DMA drain, admitted-operation races and physical parent release authority remain unqualified. Native FOLL_PIN preparation/rollback/transfer is a separate candidate only; published pin budget and mapping-retirement consumer are not implemented.",
     "ROCr common completion disposition closes admission on deadline; retained-owner loader may return failure; generic caller-owned copy/fill waits for exact completion and cannot guarantee bounded return on a dead GPU.",
     "ROCr final-shutdown preflight includes registered AQL owners, internal lazy/GWS queue release before scratch, and final GWS reference retirement. GFX8 post-CreateQueue construction failures retain the complete owner; public status-returning entry points have atomic rundown. Ambiguous CreateQueue failure, callback partial publication, raw signal/ring and nonstatus API access, direct extension table paths, initialization races and process-exit physical isolation remain open.",
     "Private AQL retirement barrier and performance require hardware validation.",
