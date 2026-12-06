@@ -83,7 +83,7 @@ diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_hmm.c b/drivers/gpu/drm/amd/amdgp
 +	if (locked)
 +		mmap_read_unlock(mm);
 +
-+	if (got != npages) {
++	if (got < 0 || (unsigned long)got != npages) {
 +		/* Positive partial GUP results carry actual pin ownership. */
 +		if (got > 0)
 +			unpin_user_pages(batch->pages, got);
@@ -118,7 +118,7 @@ diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_hmm.c b/drivers/gpu/drm/amd/amdgp
 +	struct hmm_range *hmm;
 +	unsigned long i;
 +
-+	if (!batch || !range || !amdgpu_hmm_range_valid(range))
++	if (!batch || !range || !range->hmm_range.notifier || !amdgpu_hmm_range_valid(range))
 +		return false;
 +	hmm = &range->hmm_range;
 +	if (!hmm->hmm_pfns || hmm->notifier->mm != batch->mm ||
@@ -139,7 +139,7 @@ diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_hmm.c b/drivers/gpu/drm/amd/amdgp
 +/* Only the PREPARED slot may be aborted; it has never been DMA-published. */
 +void amdgpu_hmm_pin_abort_unpublished(struct amdgpu_hmm_pin_batch **prepared)
 +{
-+	struct amdgpu_hmm_pin_batch *batch = *prepared;
++	struct amdgpu_hmm_pin_batch *batch = prepared ? *prepared : NULL;
 +
 +	if (!batch)
 +		return;
