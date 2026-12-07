@@ -1,0 +1,569 @@
+Subject: [RFC CANDIDATE, NOT FOR DEPLOYMENT] consume held local HWS retirement in physical pin free
+
+Paired with the HWS scope candidate. Restrict the candidate to a single local GPUVM geometry, no peer/export/GART, check attachment and fence status, retain real GUP through TTM DMA unmap, then dirty-unpin and drop retained GEM/DRM/module references. Source-only and no fault-parent or replacement qualification.
+
+diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_ttm.c b/drivers/gpu/drm/amd/amdgpu/amdgpu_ttm.c
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu_ttm.c
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_ttm.c
+@@ -777,11 +777,16 @@
+ 	if (!prepared || !*prepared || (*prepared)->npages != gtt->ttm.num_pages ||
+ 	    (*prepared)->start != gtt->userptr)
+ 		return -EINVAL;
+-	ret = amdgpu_hmm_pin_commit(prepared, range, &gtt->physical_pin);
+-	if (ret)
+-		return ret;
+-	gtt->physical_owner = amdgpu_bo_ref(bo);
+-	return 0;
++	if (!try_module_get(THIS_MODULE))
++		return -ENODEV;
++	ret = amdgpu_hmm_pin_commit(prepared, range, &gtt->physical_pin);
++	if (ret) {
++		module_put(THIS_MODULE);
++		return ret;
++	}
++	drm_dev_get(gtt->gobj->dev);
++	gtt->physical_owner = amdgpu_bo_ref(bo);
++	return 0;
+ }
+ 
+ /* The initial caller owns another BO reference and still holds resv. */
+@@ -802,11 +807,51 @@
+ 	if (WARN_ON_ONCE(gtt->userptr_dma_mapped || gtt->bound))
+ 		return -EIO;
+ 	amdgpu_ttm_tt_set_user_pages(&gtt->ttm, NULL);
+-	amdgpu_hmm_pin_abort_unpublished(&gtt->physical_pin);
+-	amdgpu_bo_unref(&gtt->physical_owner);
+-	return ret ? ret : -EIO;
+-}
+-#endif
++	amdgpu_hmm_pin_abort_unpublished(&gtt->physical_pin);
++	drm_dev_put(gtt->gobj->dev);
++	amdgpu_bo_unref(&gtt->physical_owner);
++	module_put(THIS_MODULE);
++	return ret ? ret : -EIO;
++}
++
++/* Only the allocation-specific HWS scope calls this with all aliases
++ * removed, the notifier detached and the original BO reserved.
++ * No GART/AGP mapping or peer DMA is admitted in this candidate.
++ */
++int amdgpu_ttm_kfd_pin_retire_hws(struct amdgpu_bo *bo)
++{
++	struct ttm_operation_ctx ctx = { false, false };
++	struct amdgpu_ttm_tt *gtt = ttm_to_amdgpu_ttm_tt(bo->tbo.ttm);
++	struct drm_device *drm = gtt->gobj->dev;
++	int ret;
++
++	dma_resv_assert_held(bo->tbo.base.resv);
++	if (!gtt->physical_pin || !gtt->physical_owner ||
++	    !gtt->physical_published || !gtt->userptr_dma_mapped ||
++	    gtt->bound || gtt->offset != AMDGPU_BO_INVALID_OFFSET ||
++	    bo->tbo.pin_count != 1)
++		return -EOPNOTSUPP;
++
++	/* TTM's TT -> SYSTEM move consumes the original SG DMA mapping.
++	 * Keep the actual GUP owner through the entire move. */
++	ttm_bo_unpin(&bo->tbo);
++	amdgpu_bo_placement_from_domain(bo, AMDGPU_GEM_DOMAIN_CPU);
++	ret = ttm_bo_validate(&bo->tbo, &bo->placement, &ctx);
++	if (ret || gtt->userptr_dma_mapped || gtt->bound ||
++	    bo->tbo.resource->mem_type != TTM_PL_SYSTEM) {
++		ttm_bo_pin(&bo->tbo);
++		return ret ? ret : -EIO;
++	}
++
++	amdgpu_ttm_tt_set_user_pages(&gtt->ttm, NULL);
++	amdgpu_hmm_pin_release_retired(&gtt->physical_pin);
++	WRITE_ONCE(gtt->physical_published, false);
++	drm_dev_put(drm);
++	amdgpu_bo_unref(&gtt->physical_owner);
++	module_put(THIS_MODULE);
++	return 0;
++}
++#endif
+ 
+ #ifdef CONFIG_DRM_AMDGPU_USERPTR
+ /*
+@@ -1077,10 +1122,15 @@
+ 	uint64_t flags;
+ 	int r;
+ 
+-	if (!bo_mem)
+-		return -EINVAL;
+-
+-	if (gtt->bound) {
++	if (!bo_mem)
++		return -EINVAL;
++	/* The local HWS proof is not a GART/VMID0 proof. Do not publish a
++	 * second translation geometry for the physical-pin candidate. */
++	if (gtt->physical_pin && bo_mem->mem_type == TTM_PL_TT &&
++	    amdgpu_gtt_mgr_has_gart_addr(bo_mem))
++		return -EOPNOTSUPP;
++
++	if (gtt->bound) {
+ 		if (gtt->userptr)
+ 			return gtt->userptr_dma_mapped ?
+ 				amdgpu_ttm_tt_pin_userptr(bdev, ttm) : -EIO;
+@@ -1151,10 +1201,12 @@
+ 	uint64_t addr, flags;
+ 	int r;
+ 
+-	if (bo->resource->start != AMDGPU_BO_INVALID_OFFSET)
+-		return 0;
+-
+-	addr = amdgpu_gmc_agp_addr(bo);
++	if (gtt->physical_pin)
++		return -EOPNOTSUPP;
++	if (bo->resource->start != AMDGPU_BO_INVALID_OFFSET)
++		return 0;
++
++	addr = amdgpu_gmc_agp_addr(bo);
+ 	if (addr != AMDGPU_BO_INVALID_OFFSET)
+ 		return 0;
+ 
+diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_ttm.h b/drivers/gpu/drm/amd/amdgpu/amdgpu_ttm.h
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu_ttm.h
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_ttm.h
+@@ -247,8 +247,14 @@
+ int amdgpu_ttm_kfd_pin_commit(struct amdgpu_bo *bo,
+ 			      struct amdgpu_hmm_range *range,
+ 			      struct amdgpu_hmm_pin_batch **prepared);
+-int amdgpu_ttm_kfd_pin_finish_initial(struct amdgpu_bo *bo, int ret);
+-#endif
++int amdgpu_ttm_kfd_pin_finish_initial(struct amdgpu_bo *bo, int ret);
++int amdgpu_ttm_kfd_pin_retire_hws(struct amdgpu_bo *bo);
++#else
++static inline int amdgpu_ttm_kfd_pin_retire_hws(struct amdgpu_bo *bo)
++{
++	return -EOPNOTSUPP;
++}
++#endif
+ void amdgpu_ttm_tt_set_user_pages(struct ttm_tt *ttm, struct amdgpu_hmm_range *range);
+ int amdgpu_ttm_tt_get_userptr(const struct ttm_buffer_object *tbo,
+ 			      uint64_t *user_addr);
+diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.c b/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.c
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.c
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.c
+@@ -823,9 +823,11 @@
+ 	return 0;
+ }
+ 
+-static int kfd_mem_export_dmabuf(struct kgd_mem *mem)
+-{
+-	if (!mem->dmabuf) {
++static int kfd_mem_export_dmabuf(struct kgd_mem *mem)
++{
++	if (amdgpu_ttm_kfd_pin_live(mem->bo))
++		return -EOPNOTSUPP;
++	if (!mem->dmabuf) {
+ 		struct amdgpu_device *bo_adev;
+ 		struct dma_buf *dmabuf;
+ 
+@@ -876,21 +878,25 @@
+  * 4. Alloc page tables and directories if needed
+  * 4a.  Validate new page tables and directories
+  */
+-static int kfd_mem_attach(struct amdgpu_device *adev, struct kgd_mem *mem,
+-		struct amdgpu_vm *vm, bool is_aql)
+-{
+-	struct amdgpu_device *bo_adev = amdgpu_ttm_adev(mem->bo->tbo.bdev);
+-	unsigned long bo_size = mem->bo->tbo.base.size;
+-	uint64_t va = mem->va;
+-	struct kfd_mem_attachment *attachment[2] = {NULL, NULL};
+-	struct amdgpu_bo *bo[2] = {NULL, NULL};
+-	struct amdgpu_bo_va *bo_va;
+-	bool same_hive = false;
+-	struct drm_exec exec;
+-	int i, ret;
+-
+-	if (!va) {
+-		pr_err("Invalid VA when adding BO to VM\n");
++static int kfd_mem_attach(struct amdgpu_device *adev, struct kgd_mem *mem,
++		struct amdgpu_vm *vm, bool is_aql)
++{
++	struct amdgpu_device *bo_adev = amdgpu_ttm_adev(mem->bo->tbo.bdev);
++	unsigned long bo_size = mem->bo->tbo.base.size;
++	uint64_t va = mem->va;
++	struct kfd_mem_attachment *attachment[2] = {NULL, NULL};
++	struct amdgpu_bo *bo[2] = {NULL, NULL};
++	struct amdgpu_bo_va *bo_va;
++	bool same_hive = false;
++	struct drm_exec exec;
++	int i, ret;
++
++	if (!va) {
++		pr_err("Invalid VA when adding BO to VM\n");
++	/* A local HWS scope cannot retire another device or process VM. */
++	if (amdgpu_ttm_kfd_pin_live(mem->bo) &&
++	    (adev != bo_adev || vm->process_info != mem->process_info))
++		return -EOPNOTSUPP;
+ 		return -EINVAL;
+ 	}
+ 
+@@ -1345,9 +1351,14 @@
+ 	if (ret)
+ 		return ret;
+ 
+-	/* VM entity stopped if process killed, don't clear freed pt bo */
+-	if (!amdgpu_vm_ready(vm))
+-		return 0;
++	/* Logical VA removal without PTE removal is not a local DMA
++	 * retirement receipt, even if the VM entity is stopped. */
++	if (!amdgpu_vm_ready(vm)) {
++		if (!amdgpu_ttm_kfd_pin_live(mem->bo))
++			return 0;
++		cmpxchg(&mem->process_info->gpuvm_retirement_error, 0, -EIO);
++		return -EIO;
++	}
+ 
+ 	ret = amdgpu_vm_clear_freed(adev, vm, &bo_va->last_pt_update);
+ 	/* Check actual PTE update before the caller clears is_mapped. */
+@@ -2005,142 +2016,192 @@
+ 	return ret;
+ }
+ 
+-int amdgpu_amdkfd_gpuvm_free_memory_of_gpu(
+-		struct amdgpu_device *adev, struct kgd_mem *mem, void *drm_priv,
+-		uint64_t *size)
+-{
+-	struct amdkfd_process_info *process_info = mem->process_info;
+-	unsigned long bo_size = mem->bo->tbo.base.size;
+-	bool use_release_notifier = (mem->bo->kfd_bo == mem);
+-	struct kfd_mem_attachment *entry, *tmp;
+-	struct bo_vm_reservation_context ctx;
+-	unsigned int mapped_to_gpu_memory;
+-	int ret;
+-	bool is_imported = false;
+-
+-	/* Refuse before dismantling any owner; not deployable until release
+-	 * has a qualified producer. No normal-release success is asserted.
+-	 */
+-	if (amdgpu_ttm_kfd_pin_live(mem->bo))
+-		return -EOPNOTSUPP;
+-
+-	ret = READ_ONCE(process_info->gpuvm_retirement_error);
+-	if (ret)
+-		return ret;
+-	mutex_lock(&mem->lock);
+-
+-	mapped_to_gpu_memory = mem->mapped_to_gpu_memory;
+-	is_imported = mem->is_imported;
+-	mutex_unlock(&mem->lock);
+-	/* lock is not needed after this, since mem is unused and will
+-	 * be freed anyway
+-	 */
+-
+-	if (mapped_to_gpu_memory > 0) {
+-		pr_debug("BO VA 0x%llx size 0x%lx is still mapped.\n",
+-				mem->va, bo_size);
+-		return -EBUSY;
+-	}
+-
+-	/* At this point the BO is guaranteed to be freed, so unpin the
+-	 * MMIO/DOORBELL BOs that were pinned during allocation.
+-	 */
+-	if (mem->alloc_flags &
+-	    (KFD_IOC_ALLOC_MEM_FLAGS_DOORBELL |
+-	     KFD_IOC_ALLOC_MEM_FLAGS_MMIO_REMAP)) {
+-		amdgpu_amdkfd_gpuvm_unpin_bo(mem->bo);
+-	}
+-
+-	/* Make sure restore workers don't access the BO any more */
+-	mutex_lock(&process_info->lock);
+-	if (!list_empty(&mem->validate_list))
+-		list_del_init(&mem->validate_list);
+-	mutex_unlock(&process_info->lock);
+-
+-	ret = reserve_bo_and_cond_vms(mem, NULL, BO_VM_ALL, &ctx);
+-	if (unlikely(ret))
+-		return ret;
+-
+-	amdgpu_amdkfd_remove_eviction_fence(mem->bo,
+-					process_info->eviction_fence);
+-
+-	/* Finish all attachment unmaps before deleting notifier or attachment
+-	 * ownership. A failed TTM move must keep the SG table and DMA mapping.
+-	 */
+-	list_for_each_entry(entry, &mem->attachments, list) {
+-		ret = kfd_mem_dmaunmap_attachment(mem, entry);
+-		if (ret) {
+-			cmpxchg(&process_info->gpuvm_retirement_error, 0, ret);
+-			unreserve_bo_and_vms(&ctx, false, false);
+-			return ret;
+-		}
+-	}
+-
+-	/* Cleanup user pages and MMU notifiers */
+-	if (amdgpu_ttm_tt_is_userptr(mem->bo->tbo.ttm)) {
+-		amdgpu_hmm_unregister(mem->bo);
+-		amdgpu_hmm_range_free(mem->range);
+-		mem->range = NULL;
+-	}
+-
+-	pr_debug("Release VA 0x%llx - 0x%llx\n", mem->va,
+-		mem->va + bo_size * (1 + mem->aql_queue));
+-
+-	/* Remove from VM internal data structures */
+-	list_for_each_entry_safe(entry, tmp, &mem->attachments, list) {
+-		kfd_mem_detach(entry);
+-	}
+-
+-	ret = unreserve_bo_and_vms(&ctx, false, false);
+-
+-	/* Free the sync object */
+-	amdgpu_sync_free(&mem->sync);
+-
+-	/* If the SG is not NULL, it's one we created for a doorbell or mmio
+-	 * remap BO. We need to free it.
+-	 */
+-	if (mem->bo->tbo.sg) {
+-		sg_free_table(mem->bo->tbo.sg);
+-		kfree(mem->bo->tbo.sg);
+-	}
+-
+-	/* Update the size of the BO being freed if it was allocated from
+-	 * VRAM and is not imported. For APP APU VRAM allocations are done
+-	 * in GTT domain
+-	 */
+-	if (size) {
+-		if (!is_imported &&
+-		   mem->alloc_flags & KFD_IOC_ALLOC_MEM_FLAGS_VRAM)
+-			*size = bo_size;
+-		else
+-			*size = 0;
+-	}
+-
+-	/* Free the BO*/
+-	drm_vma_node_revoke(&mem->bo->tbo.base.vma_node, drm_priv);
+-	drm_gem_handle_delete(adev->kfd.client.file, mem->gem_handle);
+-	if (mem->dmabuf) {
+-		dma_buf_put(mem->dmabuf);
+-		mem->dmabuf = NULL;
+-	}
+-	mutex_destroy(&mem->lock);
+-
+-	/* If this releases the last reference, it will end up calling
+-	 * amdgpu_amdkfd_release_notify and kfree the mem struct. That's why
+-	 * this needs to be the last call here.
+-	 */
+-	drm_gem_object_put(&mem->bo->tbo.base);
+-
+-	/*
+-	 * For kgd_mem allocated in import_obj_create() via
+-	 * amdgpu_amdkfd_gpuvm_import_dmabuf_fd(),
+-	 * explicitly free it here.
+-	 */
+-	if (!use_release_notifier)
+-		kfree(mem);
+-
+-	return ret;
+-}
++static int free_memory_of_gpu(struct amdgpu_device *adev, struct kgd_mem *mem,
++			      void *drm_priv, uint64_t *size, bool hws_scope)
++{
++	struct amdkfd_process_info *process_info = mem->process_info;
++	unsigned long bo_size = mem->bo->tbo.base.size;
++	bool use_release_notifier = (mem->bo->kfd_bo == mem);
++	struct kfd_mem_attachment *entry, *tmp;
++	struct bo_vm_reservation_context ctx;
++	unsigned int mapped_to_gpu_memory;
++	int ret;
++	bool is_imported = false;
++
++	bool physical = amdgpu_ttm_kfd_pin_live(mem->bo);
++
++	/* hws_scope is supplied only by the KFD held-eviction transaction.
++	 * All other callers, including uncertain process teardown, refuse. */
++	if (physical != hws_scope)
++		return -EOPNOTSUPP;
++
++	ret = READ_ONCE(process_info->gpuvm_retirement_error);
++	if (ret)
++		return ret;
++	mutex_lock(&mem->lock);
++
++	mapped_to_gpu_memory = mem->mapped_to_gpu_memory;
++	is_imported = mem->is_imported;
++	mutex_unlock(&mem->lock);
++	/* lock is not needed after this, since mem is unused and will
++	 * be freed anyway
++	 */
++
++	if (mapped_to_gpu_memory > 0) {
++		pr_debug("BO VA 0x%llx size 0x%lx is still mapped.\n",
++				mem->va, bo_size);
++		return -EBUSY;
++	}
++
++	if (physical) {
++		if (adev != amdgpu_ttm_adev(mem->bo->tbo.bdev) ||
++		    mem->dmabuf || mem->is_imported || mem->bo->tbo.sg ||
++		    drm_priv_to_vm(drm_priv)->process_info != process_info)
++			return -EOPNOTSUPP;
++		list_for_each_entry(entry, &mem->attachments, list) {
++			if (entry->adev != adev || entry->is_mapped ||
++			    entry->type != KFD_MEM_ATT_SHARED ||
++			    entry->bo_va->base.vm != drm_priv_to_vm(drm_priv) ||
++			    entry->bo_va->base.bo != mem->bo)
++				return -EOPNOTSUPP;
++		}
++		ret = amdgpu_amdkfd_gpuvm_sync_memory(adev, mem, false);
++		if (ret)
++			return ret;
++	}
++
++	/* At this point the BO is guaranteed to be freed, so unpin the
++	 * MMIO/DOORBELL BOs that were pinned during allocation.
++	 */
++	if (mem->alloc_flags &
++	    (KFD_IOC_ALLOC_MEM_FLAGS_DOORBELL |
++	     KFD_IOC_ALLOC_MEM_FLAGS_MMIO_REMAP)) {
++		amdgpu_amdkfd_gpuvm_unpin_bo(mem->bo);
++	}
++
++	/* Make sure restore workers don't access the BO any more */
++	mutex_lock(&process_info->lock);
++	if (!list_empty(&mem->validate_list))
++		list_del_init(&mem->validate_list);
++	mutex_unlock(&process_info->lock);
++
++	ret = reserve_bo_and_cond_vms(mem, NULL, BO_VM_ALL, &ctx);
++	if (unlikely(ret)) {
++		if (physical)
++			cmpxchg(&process_info->gpuvm_retirement_error, 0, ret);
++		return ret;
++	}
++
++	amdgpu_amdkfd_remove_eviction_fence(mem->bo,
++					process_info->eviction_fence);
++
++	/* Finish all attachment unmaps before deleting notifier or attachment
++	 * ownership. A failed TTM move must keep the SG table and DMA mapping.
++	 */
++	list_for_each_entry(entry, &mem->attachments, list) {
++		ret = kfd_mem_dmaunmap_attachment(mem, entry);
++		if (ret) {
++			cmpxchg(&process_info->gpuvm_retirement_error, 0, ret);
++			unreserve_bo_and_vms(&ctx, false, false);
++			return ret;
++		}
++	}
++
++	/* Cleanup user pages and MMU notifiers */
++	if (amdgpu_ttm_tt_is_userptr(mem->bo->tbo.ttm)) {
++		amdgpu_hmm_unregister(mem->bo);
++		amdgpu_hmm_range_free(mem->range);
++		mem->range = NULL;
++	}
++
++	if (physical) {
++		ret = READ_ONCE(process_info->gpuvm_retirement_error);
++		if (!ret)
++			ret = amdgpu_ttm_kfd_pin_retire_hws(mem->bo);
++		if (ret) {
++			cmpxchg(&process_info->gpuvm_retirement_error, 0, ret);
++			unreserve_bo_and_vms(&ctx, false, false);
++			return ret;
++		}
++	}
++
++	pr_debug("Release VA 0x%llx - 0x%llx\n", mem->va,
++		mem->va + bo_size * (1 + mem->aql_queue));
++
++	/* Remove from VM internal data structures */
++	list_for_each_entry_safe(entry, tmp, &mem->attachments, list) {
++		kfd_mem_detach(entry);
++	}
++
++	ret = unreserve_bo_and_vms(&ctx, false, false);
++
++	/* Free the sync object */
++	amdgpu_sync_free(&mem->sync);
++
++	/* If the SG is not NULL, it's one we created for a doorbell or mmio
++	 * remap BO. We need to free it.
++	 */
++	if (mem->bo->tbo.sg) {
++		sg_free_table(mem->bo->tbo.sg);
++		kfree(mem->bo->tbo.sg);
++	}
++
++	/* Update the size of the BO being freed if it was allocated from
++	 * VRAM and is not imported. For APP APU VRAM allocations are done
++	 * in GTT domain
++	 */
++	if (size) {
++		if (!is_imported &&
++		   mem->alloc_flags & KFD_IOC_ALLOC_MEM_FLAGS_VRAM)
++			*size = bo_size;
++		else
++			*size = 0;
++	}
++
++	/* Free the BO*/
++	drm_vma_node_revoke(&mem->bo->tbo.base.vma_node, drm_priv);
++	drm_gem_handle_delete(adev->kfd.client.file, mem->gem_handle);
++	if (mem->dmabuf) {
++		dma_buf_put(mem->dmabuf);
++		mem->dmabuf = NULL;
++	}
++	mutex_destroy(&mem->lock);
++
++	/* If this releases the last reference, it will end up calling
++	 * amdgpu_amdkfd_release_notify and kfree the mem struct. That's why
++	 * this needs to be the last call here.
++	 */
++	drm_gem_object_put(&mem->bo->tbo.base);
++
++	/*
++	 * For kgd_mem allocated in import_obj_create() via
++	 * amdgpu_amdkfd_gpuvm_import_dmabuf_fd(),
++	 * explicitly free it here.
++	 */
++	if (!use_release_notifier)
++		kfree(mem);
++
++	return ret;
++}
++
++bool amdgpu_amdkfd_gpuvm_has_physical_pin(struct kgd_mem *mem)
++{
++	return amdgpu_ttm_kfd_pin_live(mem->bo);
++}
++
++int amdgpu_amdkfd_gpuvm_free_memory_of_gpu(
++		struct amdgpu_device *adev, struct kgd_mem *mem, void *drm_priv,
++		uint64_t *size)
++{
++	return free_memory_of_gpu(adev, mem, drm_priv, size, false);
++}
++
++int amdgpu_amdkfd_gpuvm_free_memory_hws(struct amdgpu_device *adev,
++				     struct kgd_mem *mem, void *drm_priv,
++				     u64 *size)
++{
++	return free_memory_of_gpu(adev, mem, drm_priv, size, true);
++}
+ 
+ int amdgpu_amdkfd_gpuvm_map_memory_to_gpu(
+ 		struct amdgpu_device *adev, struct kgd_mem *mem,
+diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd.h b/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd.h
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd.h
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd.h
+@@ -327,9 +327,13 @@
+ 		struct amdgpu_device *adev, uint64_t va, uint64_t size,
+ 		void *drm_priv, struct kgd_mem **mem,
+ 		uint64_t *offset, uint32_t flags, bool criu_resume);
+-int amdgpu_amdkfd_gpuvm_free_memory_of_gpu(
+-		struct amdgpu_device *adev, struct kgd_mem *mem, void *drm_priv,
+-		uint64_t *size);
++int amdgpu_amdkfd_gpuvm_free_memory_of_gpu(
++		struct amdgpu_device *adev, struct kgd_mem *mem, void *drm_priv,
++		uint64_t *size);
++bool amdgpu_amdkfd_gpuvm_has_physical_pin(struct kgd_mem *mem);
++int amdgpu_amdkfd_gpuvm_free_memory_hws(struct amdgpu_device *adev,
++				     struct kgd_mem *mem, void *drm_priv,
++				     u64 *size);
+ int amdgpu_amdkfd_gpuvm_map_memory_to_gpu(struct amdgpu_device *adev,
+ 					  struct kgd_mem *mem, void *drm_priv);
+ int amdgpu_amdkfd_gpuvm_unmap_memory_from_gpu(
