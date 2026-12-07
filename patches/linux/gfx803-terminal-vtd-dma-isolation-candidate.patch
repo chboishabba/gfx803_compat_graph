@@ -70,7 +70,7 @@ diff --git a/drivers/iommu/iommu.c b/drivers/iommu/iommu.c
  
  	mutex_lock(&group->mutex);
 -	/* We may race against bus_iommu_probe() finalising groups here */
-+	if (group->recovery_cnt) {
++	if (__dev_to_gdev(dev) && __dev_to_gdev(dev)->terminal_blocked) {
 +		ret = -EBUSY;
 +		goto unlock_out;
 +	}
