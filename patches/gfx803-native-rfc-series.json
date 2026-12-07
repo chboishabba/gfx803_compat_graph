@@ -39,6 +39,11 @@
       "gfx803-hmm-physical-pin-owner-candidate.patch",
       "gfx803-process-release-consumer-candidate.patch",
       "gfx803-tlb-fence-failure-consumer-rfc.patch"
+    ],
+    "qualification_patches": [
+      "gfx803-tlb-fence-failure-consumer-rfc.patch",
+      "gfx803-hmm-physical-pin-owner-candidate.patch",
+      "gfx803-process-release-consumer-candidate.patch"
     ]
   },
   "rocr": {
@@ -71,6 +76,9 @@
     ],
     "separate_unported_rfc": [
       "gfx803-aql-inactivation-disposition-rfc.patch"
+    ],
+    "qualification_patches": [
+      "gfx803-fmm-retirement-transaction-candidate.patch"
     ]
   },
   "blocking": [
@@ -87,6 +95,7 @@
     "Static direct image, PC sampling, finalizer and loader extension table calls now use public rundown guards; dynamic AQLProfile symbols and raw queue/signal APIs remain outside that proof. Full source build and ABI qualification pending.",
     "GFX8 utility PM4 validates IB and reserves capacity before AQL publication; loader retains both allocations on cache invalidation failure. Postpublication completion and mutex acquisition remain unbounded; no reset or retry on uncertainty.",
     "Private AQL retirement barrier and performance require hardware validation.",
-    "Do not clear blocked boot or use this as deploy-ready acceptance."
+    "Do not clear blocked boot or use this as deploy-ready acceptance.",
+    "Compile-only qualification profile stages all three excluded Linux candidates and FMM retirement candidate in order. Candidate source integration is not a deployment promotion; healthy published pin retirement, physical isolation, and parent ownership remain unqualified."
   ]
 }
