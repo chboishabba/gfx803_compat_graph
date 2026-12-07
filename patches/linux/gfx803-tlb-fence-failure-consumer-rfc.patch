@@ -4,7 +4,7 @@ Do not replace failed dependency/invalidation with a successful stub. Return
 synchronous fallback error through VM updater; KIQ reset-pending early exit
 is not fence completion. Legacy GFX8 void MMIO flush remains unqualified. Prevent VI reset-domain
 skips and cached sequence hits from masquerading as successful flushes;
-other-family sequences are published only after the flush loop succeeds.
+other-family sequences are published only after the flush loop succeeds. Failed synchronous VM updates retain pending PT entries in a live VM and latch process disposition; VM/device destruction and asynchronous fence qualification remain separate.
 
 diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_vm_tlb_fence.c b/drivers/gpu/drm/amd/amdgpu/amdgpu_vm_tlb_fence.c
 --- a/drivers/gpu/drm/amd/amdgpu/amdgpu_vm_tlb_fence.c
@@ -119,10 +119,18 @@ diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_vm_tlb_fence.c b/drivers/gpu/drm/
 +	*fence = &f->base;
 +	return 0;
  }
-
 diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_vm.c b/drivers/gpu/drm/amd/amdgpu/amdgpu_vm.c
 --- a/drivers/gpu/drm/amd/amdgpu/amdgpu_vm.c
 +++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_vm.c
+@@ -678,7 +678,7 @@
+ 	amdgpu_vm_assert_locked(vm);
+ 
+ 	amdgpu_vm_eviction_lock(vm);
+-	ret = !vm->evicting;
++	ret = !vm->evicting && !vm->tlb_retirement_error;
+ 	amdgpu_vm_eviction_unlock(vm);
+ 
+ 	ret &= list_empty(&vm->kernel.evicted);
 @@ -1072,33 +1072,37 @@
 -static void
 -amdgpu_vm_tlb_flush(struct amdgpu_vm_update_params *params,
@@ -193,17 +201,73 @@ diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_vm.c b/drivers/gpu/drm/amd/amdgpu
 +	}
 +	return 0;
  }
-@@ -1248,7 +1252,7 @@
+@@ -1170,11 +1174,15 @@
+ 	params.override_pte = allow_override && adev->gmc.override_pte;
+ 	INIT_LIST_HEAD(&params.tlb_flush_waitlist);
+ 
+-	amdgpu_vm_eviction_lock(vm);
+-	if (vm->evicting) {
+-		r = -EBUSY;
+-		goto error_free;
+-	}
++	amdgpu_vm_eviction_lock(vm);
++	if (vm->tlb_retirement_error) {
++		r = vm->tlb_retirement_error;
++		goto error_free;
++	}
++	if (vm->evicting) {
++		r = -EBUSY;
++		goto error_free;
++	}
+ 
+ 	if (!unlocked && !dma_fence_is_signaled(vm->last_unlocked)) {
+ 		struct dma_fence *tmp = dma_fence_get_stub();
+@@ -1247,15 +1255,35 @@
+ 	if (r)
  		goto error_free;
  
- 	if (params.needs_flush) {
+-	if (params.needs_flush) {
 -		amdgpu_vm_tlb_flush(&params, fence, tlb_cb);
+-		tlb_cb = NULL;
+-	}
+-
+-	amdgpu_vm_pt_free_list(adev, &params);
+-
+-error_free:
+-	kfree(tlb_cb);
++	if (params.needs_flush) {
 +		r = amdgpu_vm_tlb_flush(&params, fence, tlb_cb);
- 		tlb_cb = NULL;
- 	}
- 
-
-@@ -1717,31 +1721,36 @@
++		tlb_cb = NULL;
++		if (r) {
++			/* Do not treat failed flush as release authority. */
++			if (!vm->tlb_retirement_error)
++				vm->tlb_retirement_error = r;
++			goto error_free;
++		}
++	}
++
++	amdgpu_vm_pt_free_list(adev, &params);
++
++error_free:
++	/* The intrusive list cannot outlive stack-local params. Retain it
++	 * in the VM and refuse subsequent update admission on uncertainty.
++	 * Parent/device destruction still requires physical retirement.
++	 */
++	if (r && !list_empty(&params.tlb_flush_waitlist)) {
++		list_splice_tail_init(&params.tlb_flush_waitlist,
++				      &vm->tlb_retained_pt);
++		if (!vm->tlb_retirement_error)
++			vm->tlb_retirement_error = r;
++	}
++	if (vm->tlb_retirement_error && vm->is_compute_context &&
++	    vm->process_info)
++		cmpxchg(&vm->process_info->gpuvm_retirement_error, 0,
++			vm->tlb_retirement_error);
++	kfree(tlb_cb);
+ 	amdgpu_vm_eviction_unlock(vm);
+ 	drm_dev_exit(idx);
+ 	return r;
+@@ -1717,31 +1745,38 @@
 -int amdgpu_vm_flush_compute_tlb(struct amdgpu_device *adev,
 -				struct amdgpu_vm *vm,
 -				uint32_t flush_type,
@@ -247,6 +311,8 @@ diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_vm.c b/drivers/gpu/drm/amd/amdgpu
 +	int xcc = 0, r = 0;
 +
 +	WARN_ON_ONCE(!vm->is_compute_context);
++	if (READ_ONCE(vm->tlb_retirement_error))
++		return READ_ONCE(vm->tlb_retirement_error);
 +
 +	/* VI uses a void MMIO request callback, not a completion receipt.
 +	 * Never let a cached sequence manufacture successful retirement.
@@ -271,7 +337,17 @@ diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_vm.c b/drivers/gpu/drm/amd/amdgpu
 +		atomic64_cmpxchg(&vm->kfd_last_flushed_seq, observed_seq, tlb_seq);
 +	return r;
 +}
-
+@@ -2606,7 +2641,9 @@
+ 	amdgpu_vm_bo_status_init(&vm->always_valid);
+ 	spin_lock_init(&vm->individual_lock);
+ 	amdgpu_vm_bo_status_init(&vm->individual);
+-	INIT_LIST_HEAD(&vm->freed);
++	INIT_LIST_HEAD(&vm->freed);
++	INIT_LIST_HEAD(&vm->tlb_retained_pt);
++	vm->tlb_retirement_error = 0;
+ 	INIT_KFIFO(vm->faults);
+ 	spin_lock_init(&vm->stats_lock);
+ 
 diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_gmc.c b/drivers/gpu/drm/amd/amdgpu/amdgpu_gmc.c
 --- a/drivers/gpu/drm/amd/amdgpu/amdgpu_gmc.c
 +++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_gmc.c
@@ -317,11 +393,22 @@ diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_gmc.c b/drivers/gpu/drm/amd/amdgp
  		} else
  			r = 0;
  	}
-
 diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_vm.h b/drivers/gpu/drm/amd/amdgpu/amdgpu_vm.h
 --- a/drivers/gpu/drm/amd/amdgpu/amdgpu_vm.h
 +++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_vm.h
-@@ -685,3 +685,3 @@
+@@ -391,7 +391,10 @@
+ 	 * This list contains amdgpu_bo_va_mapping objects which have been freed
+ 	 * but not updated in the PTs
+ 	 */
+-	struct list_head	freed;
++	struct list_head	freed;
++	/* Failed synchronous VM update: retain pending PT list, no reuse. */
++	struct list_head	tlb_retained_pt;
++	int			tlb_retirement_error;
+ 
+ 	/* contains the page directory */
+ 	struct amdgpu_vm_bo_base     root;
+@@ -685,3 +688,3 @@
 -void amdgpu_vm_tlb_fence_create(struct amdgpu_device *adev,
 +int amdgpu_vm_tlb_fence_create(struct amdgpu_device *adev,
  				 struct amdgpu_vm *vm,
