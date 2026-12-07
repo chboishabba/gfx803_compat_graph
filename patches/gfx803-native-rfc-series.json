@@ -17,7 +17,8 @@
       "gfx803-parent-retirement-userptr-publication-rfc.patch",
       "gfx803-native-hardware-fini-disposition-rfc.patch",
       "gfx803-gpuvm-dma-release-disposition-rfc.patch",
-      "gfx803-gpuvm-checked-fence-release-rfc.patch"
+      "gfx803-gpuvm-checked-fence-release-rfc.patch",
+      "gfx803-userptr-identity-and-release-join-rfc.patch"
     ],
     "superseded_by_integrated": [
       "gfx803-gtt-retirement-retention-rfc.patch",
@@ -77,6 +78,7 @@
     "GFX8 KCQ reservation, HQD dequeue and CP/RLC idle failures now have native source dispositions; the higher-level void hardware/software teardown still does not consume an authenticated physical-isolation receipt.",
     "HMM replacement pages are published only after notifier sequence and sticky error checks; restoration refuses known failure. In-flight TTM/PTE mutations, MMU release, physical USERPTR backing retention and DMA/TLB/cache isolation remain unqualified. Same-geometry AQL update retains original owner; live replacement refused.",
     "GPUVM/peer-DMA release failures propagate with sticky process disposition and checked fences. Separate USERPTR pin candidate now includes pinned_vm/RLIMIT_MEMLOCK accounting and dirty unpin for a retired owner, but no qualified native publication or release caller. Separate process release consumer candidate checks sticky GPUVM process status before eviction-fence signaling, checks unmap/sync/free and retains remaining IDR/PDD/DRM/VM owners on failure. Neither candidate is staged; physical device/module lifetime, MMU release, TTM/IOVA reuse and physical isolation remain open.",
+    "KFD GPUVM and ordinary BO pin classification no longer depend on a detached task mm; quiesce and resume failure also latch the GPUVM release disposition. Physical GUP and DMA lifetime are still not qualified.",
     "Separate TLB candidate refuses VI reset-domain skips and missing callbacks, and does not cache VI void invalidation as completion. Actual GFX8 TLB/DMA isolation remains unproved; Synchronous VM flush failure now retains pending PT entries on the live VM and latches GPUVM process disposition; asynchronous completion and terminal VM/device destruction still require a durable physical owner, and TTM USERPTR unbind still unmaps DMA before GART invalidation. No candidate promotion.",
     "ROCr common completion disposition closes admission on deadline; retained-owner loader may return failure; generic caller-owned copy/fill waits for exact completion and cannot guarantee bounded return on a dead GPU.",
     "ROCr final-shutdown preflight includes registered AQL owners, internal lazy/GWS queue release before scratch, and final GWS reference retirement. GFX8 CreateQueue ambiguity and callback publication uncertainty now retain the complete runtime owner; the thunk uses the pointer-encoded rollback handle, retains uncertain submitted AQL creation allocations and closes create admission. Already-admitted creators, direct thunk clients, raw signal/ring and nonstatus API access, dynamic AQLProfile/tool table paths, stale handles across reinitialization, initialization races and process-exit physical isolation remain open.",
