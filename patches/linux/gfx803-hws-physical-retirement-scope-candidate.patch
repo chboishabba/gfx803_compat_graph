@@ -5,7 +5,7 @@ Use VI write-acknowledged HWS query with a unique value and no successful reset 
 diff --git a/drivers/gpu/drm/amd/amdkfd/kfd_device_queue_manager.c b/drivers/gpu/drm/amd/amdkfd/kfd_device_queue_manager.c
 --- a/drivers/gpu/drm/amd/amdkfd/kfd_device_queue_manager.c
 +++ b/drivers/gpu/drm/amd/amdkfd/kfd_device_queue_manager.c
-@@ -1490,82 +1490,113 @@
+@@ -1490,82 +1490,115 @@
  	return ret;
  }
  
@@ -175,6 +175,8 @@ diff --git a/drivers/gpu/drm/amd/amdkfd/kfd_device_queue_manager.c b/drivers/gpu
 +
 +	if (release_scope && !retval) {
 +		if (before == dqm->hws_retired_seq ||
++		    qpd->hws_dynamic_publish_seq > dqm->hws_retired_seq ||
++		    qpd->hws_static_publish_seq > dqm->hws_all_retired_seq ||
 +		    READ_ONCE(dqm->dev->kfd->gtt_retirement_uncertain)) {
 +			retval = -EIO;
 +			kfd_gtt_sa_retirement_uncertain(dqm->dev, retval);
@@ -195,7 +197,7 @@ diff --git a/drivers/gpu/drm/amd/amdkfd/kfd_device_queue_manager.c b/drivers/gpu
  
  static int restore_process_queues_nocpsch(struct device_queue_manager *dqm,
  					  struct qcm_process_device *qpd)
-@@ -1658,80 +1689,192 @@
+@@ -1658,80 +1691,192 @@
  	return ret;
  }
  
@@ -462,7 +464,7 @@ diff --git a/drivers/gpu/drm/amd/amdkfd/kfd_device_queue_manager.c b/drivers/gpu
  
  static int register_process(struct device_queue_manager *dqm,
  					struct qcm_process_device *qpd)
-@@ -2475,7 +2618,7 @@
+@@ -2475,7 +2620,7 @@
  	struct device *dev = dqm->dev->adev->dev;
  	uint64_t *fence_addr = dqm->fence_addr;
  
@@ -471,7 +473,7 @@ diff --git a/drivers/gpu/drm/amd/amdkfd/kfd_device_queue_manager.c b/drivers/gpu
  		/* Fatal err detected, this response won't come */
  		if (amdgpu_amdkfd_is_fed(dqm->dev->adev) ||
  		    amdgpu_in_reset(dqm->dev->adev))
-@@ -2500,6 +2643,33 @@
+@@ -2500,6 +2645,33 @@
  	if (dqm->active_runlist)
  		return 0;
  
@@ -505,7 +507,7 @@ diff --git a/drivers/gpu/drm/amd/amdkfd/kfd_device_queue_manager.c b/drivers/gpu
  	retval = pm_send_runlist(&dqm->packet_mgr, &dqm->queues);
  	pr_debug("%s sent runlist\n", __func__);
  	if (retval) {
-@@ -2786,96 +2956,125 @@
+@@ -2786,96 +2958,125 @@
   *   This is configured by setting CP_IQ_WAIT_TIME2.SCH_WAVE
   *
   */
