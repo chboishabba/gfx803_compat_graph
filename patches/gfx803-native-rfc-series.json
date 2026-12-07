@@ -41,7 +41,8 @@
       "gfx803-tlb-fence-failure-consumer-rfc.patch",
       "gfx803-hws-physical-pin-release-candidate.patch",
       "gfx803-hws-physical-retirement-scope-candidate.patch",
-      "gfx803-terminal-vtd-dma-isolation-candidate.patch"
+      "gfx803-terminal-vtd-dma-isolation-candidate.patch",
+      "gfx803-terminal-hws-vm-close-candidate.patch"
     ],
     "qualification_patches": [
       "gfx803-tlb-fence-failure-consumer-rfc.patch",
@@ -49,7 +50,8 @@
       "gfx803-process-release-consumer-candidate.patch",
       "gfx803-hws-physical-pin-release-candidate.patch",
       "gfx803-hws-physical-retirement-scope-candidate.patch",
-      "gfx803-terminal-vtd-dma-isolation-candidate.patch"
+      "gfx803-terminal-vtd-dma-isolation-candidate.patch",
+      "gfx803-terminal-hws-vm-close-candidate.patch"
     ]
   },
   "rocr": {
@@ -92,7 +94,7 @@
     "Physical DMA isolation and parent device/process teardown remain open. KFD stop/termination failure propagates before logical identity reuse and unmap stopped-state success; void device teardown still lacks a physical release witness. No IOMMU/PCI reset helper success is accepted as isolation by itself.",
     "GFX8 KCQ reservation, HQD dequeue and CP/RLC idle failures now have native source dispositions; the higher-level void hardware/software teardown still does not consume an authenticated physical-isolation receipt.",
     "HMM replacement pages are published only after notifier sequence and sticky error checks; restoration refuses known failure. In-flight TTM/PTE mutations, MMU release, physical USERPTR backing retention and DMA/TLB/cache isolation remain unqualified. Same-geometry AQL update retains original owner; live replacement refused.",
-    "GPUVM/peer-DMA errors remain sticky. Local HWS physical free consumes fresh or previously acknowledged per-PDD publication debt, with a terminal-process caller. Static/dynamic scopes are distinct. No GART/export/peer release. Replacement and VI PT-list refusal remain open; no native build or hardware qualification.",
+    "GPUVM/peer-DMA errors remain sticky. Terminal local HWS VM closure prevents new validation/CS/PDE/PTE publication, drains known fences, keeps the PT tree until final VM teardown and consumes logical unmap without new GPU submission. Faulted or pending PT retirement and reset-generation mismatch still refuse; no GART/export/peer release. Native build and hardware qualification outstanding.",
     "KFD GPUVM and ordinary BO pin classification no longer depend on a detached task mm; quiesce and resume failure also latch the GPUVM release disposition. Physical GUP initial publication is source-integrated in the excluded candidate; DMA lifetime is still not qualified.",
     "TTM USERPTR DMA SG identity is tracked separately from GART bound; duplicate mapping and malformed DMA extent are refused. Original unbind ordering and physical isolation remain unqualified.",
     "Separate TLB candidate refuses VI reset-domain skips and missing callbacks, and does not cache VI void invalidation as completion. Actual GFX8 TLB/DMA isolation remains unproved; Synchronous VM flush failure now retains pending PT entries on the live VM and latches GPUVM process disposition; asynchronous completion and terminal VM/device destruction still require a durable physical owner, and TTM USERPTR unbind still unmaps DMA before GART invalidation. No candidate promotion.",
@@ -102,8 +104,9 @@
     "GFX8 utility PM4 validates IB and reserves capacity before AQL publication; loader retains both allocations on cache invalidation failure. Postpublication completion and mutex acquisition remain unbounded; no reset or retry on uncertainty.",
     "Private AQL retirement barrier and performance require hardware validation.",
     "Do not clear blocked boot or use this as deploy-ready acceptance.",
-    "Compile-only profile includes six excluded Linux candidates and FMM candidate; no deployment promotion.",
+    "Compile-only profile includes seven excluded Linux candidates and FMM candidate; no deployment promotion.",
     "Scoped HWS retirement producer and actual TTM DMA-unmap/dirty-unpin consumer are source-only. No completed fault DMA isolation or physical device-parent containment; do not deploy.",
-    "Terminal legacy Intel VT-d block/drain candidate invokes checked context and IOTLB read/write drain before PCI unload for known KFD failure. Requires strict translated singleton group without aliases/ATS/PASID; platform qualification and bounded QI failure handling pending. Does not authorize retained parent release: void PCI remove/devres still cannot abort safely, surprise removal and fault process cleanup remain unresolved."
+    "Terminal legacy Intel VT-d block/drain candidate invokes checked context and IOTLB read/write drain before PCI unload for known KFD failure. Requires strict translated singleton group without aliases/ATS/PASID; platform qualification and bounded QI failure handling pending. Does not authorize retained parent release: void PCI remove/devres still cannot abort safely, surprise removal and fault process cleanup remain unresolved.",
+    "Terminal VM close is source-only; requires one local PDD, paid HWS publication debt, successful known fences, no retained PT error, and unchanged reset generation. Parent resource closure across failed quiesce and void PCI removal/devres is not implemented. Native qualification requires actual Intel IOMMU and IOMMU core compilation."
   ]
 }
