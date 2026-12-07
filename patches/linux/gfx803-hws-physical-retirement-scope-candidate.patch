@@ -195,7 +195,7 @@ diff --git a/drivers/gpu/drm/amd/amdkfd/kfd_device_queue_manager.c b/drivers/gpu
  
  static int restore_process_queues_nocpsch(struct device_queue_manager *dqm,
  					  struct qcm_process_device *qpd)
-@@ -1658,80 +1689,145 @@
+@@ -1658,80 +1689,192 @@
  	return ret;
  }
  
@@ -352,6 +352,34 @@ diff --git a/drivers/gpu/drm/amd/amdkfd/kfd_device_queue_manager.c b/drivers/gpu
 +	return retval;
 +}
 +
++/* DQM lock. Zero means never published on this DQM. The last actual
++ * publication survives queue removal and unregister_process. A dynamic
++ * query cannot pay static queue debt, and a PASID/reset query pays neither.
++ */
++static bool hws_pdd_drained(struct device_queue_manager *dqm,
++			    struct qcm_process_device *qpd)
++{
++	return qpd->hws_dynamic_publish_seq <= dqm->hws_retired_seq &&
++	       qpd->hws_static_publish_seq <= dqm->hws_all_retired_seq &&
++	       !READ_ONCE(dqm->dev->kfd->gtt_retirement_uncertain) &&
++	       !qpd->reset_wavefronts;
++}
++
++bool kfd_hws_pdd_retired(struct kfd_process_device *pdd)
++{
++	struct device_queue_manager *dqm = pdd->dev->dqm;
++	bool retired;
++
++	dqm_lock(dqm);
++	retired = dqm->sched_policy != KFD_SCHED_POLICY_NO_HWS &&
++		  !pdd->dev->kfd->shared_resources.enable_mes &&
++		  list_empty(&pdd->qpd.queues_list) &&
++		  list_empty(&pdd->qpd.priv_queue_list) &&
++		  hws_pdd_drained(dqm, &pdd->qpd);
++	dqm_unlock(dqm);
++	return retired;
++}
++
 +/*
 + * Source candidate for single-device GPUVM-only physical USERPTR free.
 + * The native HWS contract drains outstanding accesses on queue eviction.
@@ -366,8 +394,9 @@ diff --git a/drivers/gpu/drm/amd/amdkfd/kfd_device_queue_manager.c b/drivers/gpu
 +	struct device_queue_manager *dqm = pdd->dev->dqm;
 +	struct amdgpu_device *adev = pdd->dev->adev;
 +	int idx, ret, restore;
++	bool idle;
 +
-+	if (pdd->process->n_pdds != 1 || pdd->already_dequeued ||
++	if (pdd->process->n_pdds != 1 ||
 +	    KFD_GC_VERSION(pdd->dev) < IP_VERSION(8, 0, 0) ||
 +	    KFD_GC_VERSION(pdd->dev) >= IP_VERSION(9, 0, 0) ||
 +	    dqm->sched_policy == KFD_SCHED_POLICY_NO_HWS ||
@@ -385,10 +414,26 @@ diff --git a/drivers/gpu/drm/amd/amdkfd/kfd_device_queue_manager.c b/drivers/gpu
 +		ret = -EIO;
 +		goto out_reset;
 +	}
-+	ret = evict_process_queues_cpsch_impl(dqm, &pdd->qpd, true);
-+	if (ret)
++	/* process->mutex excludes new user queue/map publication. On exit
++	 * the process has already been removed from the lookup table. */
++	idle = kfd_hws_pdd_retired(pdd);
++	if (pdd->already_dequeued && !idle) {
++		ret = -EIO;
 +		goto out_reset;
++	}
++	if (!idle) {
++		ret = evict_process_queues_cpsch_impl(dqm, &pdd->qpd, true);
++		if (ret)
++			goto out_reset;
++	}
 +
++	if (pdd->already_dequeued &&
++	    amdgpu_amdkfd_bo_mapped_to_dev(pdd->drm_priv, mem)) {
++		ret = amdgpu_amdkfd_gpuvm_unmap_memory_from_gpu(adev, mem,
++							     pdd->drm_priv);
++		if (ret)
++			goto out_reset;
++	}
 +	ret = amdgpu_amdkfd_gpuvm_free_memory_hws(adev, mem, pdd->drm_priv, size);
 +	/* A failed, possibly mutating transaction cannot restore producers. */
 +	if (amdgpu_amdkfd_gpuvm_release_status(pdd->drm_priv) ||
@@ -396,6 +441,8 @@ diff --git a/drivers/gpu/drm/amd/amdkfd/kfd_device_queue_manager.c b/drivers/gpu
 +		kfd_gtt_sa_retirement_uncertain(pdd->dev, ret ? ret : -EIO);
 +		goto out_reset;
 +	}
++	if (idle)
++		goto out_reset;
 +	dqm_lock(dqm);
 +	pdd->qpd.hws_pin_release_hold = false;
 +	dqm_unlock(dqm);
@@ -415,7 +462,7 @@ diff --git a/drivers/gpu/drm/amd/amdkfd/kfd_device_queue_manager.c b/drivers/gpu
  
  static int register_process(struct device_queue_manager *dqm,
  					struct qcm_process_device *qpd)
-@@ -2475,7 +2571,7 @@
+@@ -2475,7 +2618,7 @@
  	struct device *dev = dqm->dev->adev->dev;
  	uint64_t *fence_addr = dqm->fence_addr;
  
@@ -424,7 +471,41 @@ diff --git a/drivers/gpu/drm/amd/amdkfd/kfd_device_queue_manager.c b/drivers/gpu
  		/* Fatal err detected, this response won't come */
  		if (amdgpu_amdkfd_is_fed(dqm->dev->adev) ||
  		    amdgpu_in_reset(dqm->dev->adev))
-@@ -2786,96 +2882,120 @@
+@@ -2500,6 +2643,33 @@
+ 	if (dqm->active_runlist)
+ 		return 0;
+ 
++	/* Record possible hardware publication before submitting the IB.
++	 * The same monotonic clock is consumed by the next unmap query.
++	 * Inactive process descriptors alone do not submit memory users.
++	 */
++	if (KFD_GC_VERSION(dqm->dev) >= IP_VERSION(8, 0, 0) &&
++	    KFD_GC_VERSION(dqm->dev) < IP_VERSION(9, 0, 0)) {
++		struct device_process_node *cur;
++		struct queue *q;
++		struct kernel_queue *kq;
++
++		if (dqm->hws_query_seq == U64_MAX) {
++			kfd_gtt_sa_retirement_uncertain(dqm->dev, -EOVERFLOW);
++			return -EOVERFLOW;
++		}
++		list_for_each_entry(cur, &dqm->queues, list) {
++			list_for_each_entry(q, &cur->qpd->queues_list, list)
++				if (q->properties.is_active) {
++					if (cur->qpd->is_debug)
++						cur->qpd->hws_static_publish_seq = dqm->hws_query_seq + 1;
++					else
++						cur->qpd->hws_dynamic_publish_seq = dqm->hws_query_seq + 1;
++				}
++			list_for_each_entry(kq, &cur->qpd->priv_queue_list, list)
++				if (kq->queue->properties.is_active)
++					cur->qpd->hws_static_publish_seq = dqm->hws_query_seq + 1;
++		}
++	}
+ 	retval = pm_send_runlist(&dqm->packet_mgr, &dqm->queues);
+ 	pr_debug("%s sent runlist\n", __func__);
+ 	if (retval) {
+@@ -2786,96 +2956,125 @@
   *   This is configured by setting CP_IQ_WAIT_TIME2.SCH_WAVE
   *
   */
@@ -616,8 +697,13 @@ diff --git a/drivers/gpu/drm/amd/amdkfd/kfd_device_queue_manager.c b/drivers/gpu
 +		retval = -EIO;
 +		goto out;
 +	}
-+	if (vi && !reset)
++	if (vi && !reset &&
++	    (filter == KFD_UNMAP_QUEUES_FILTER_DYNAMIC_QUEUES ||
++	     filter == KFD_UNMAP_QUEUES_FILTER_ALL_QUEUES)) {
 +		dqm->hws_retired_seq = query;
++		if (filter == KFD_UNMAP_QUEUES_FILTER_ALL_QUEUES)
++			dqm->hws_all_retired_seq = query;
++	}
 +	pm_release_ib(&dqm->packet_mgr);
 +	dqm->active_runlist = false;
 +out:
@@ -638,7 +724,7 @@ diff --git a/drivers/gpu/drm/amd/amdkfd/kfd_device_queue_manager.c b/drivers/gpu
 diff --git a/drivers/gpu/drm/amd/amdkfd/kfd_device_queue_manager.h b/drivers/gpu/drm/amd/amdkfd/kfd_device_queue_manager.h
 --- a/drivers/gpu/drm/amd/amdkfd/kfd_device_queue_manager.h
 +++ b/drivers/gpu/drm/amd/amdkfd/kfd_device_queue_manager.h
-@@ -262,8 +262,11 @@
+@@ -262,8 +262,12 @@
  	uint16_t		vmid_pasid[VMID_NUM];
  	uint64_t		pipelines_addr;
  	uint64_t		fence_gpu_addr;
@@ -648,6 +734,7 @@ diff --git a/drivers/gpu/drm/amd/amdkfd/kfd_device_queue_manager.h b/drivers/gpu
 +	/* Monotonic within the DQM lifetime; never reuse a query value. */
 +	u64 hws_query_seq;
 +	u64 hws_retired_seq;
++	u64 hws_all_retired_seq;
 +	struct kfd_mem_obj	*fence_mem;
  	bool			active_runlist;
  	int			sched_policy;
@@ -655,17 +742,19 @@ diff --git a/drivers/gpu/drm/amd/amdkfd/kfd_device_queue_manager.h b/drivers/gpu
 diff --git a/drivers/gpu/drm/amd/amdkfd/kfd_priv.h b/drivers/gpu/drm/amd/amdkfd/kfd_priv.h
 --- a/drivers/gpu/drm/amd/amdkfd/kfd_priv.h
 +++ b/drivers/gpu/drm/amd/amdkfd/kfd_priv.h
-@@ -724,7 +724,8 @@
+@@ -724,7 +724,10 @@
  	unsigned int queue_count;
  	unsigned int vmid;
  	bool is_debug;
 -	unsigned int evicted; /* eviction counter, 0=active */
 +	unsigned int evicted; /* eviction counter, 0=active */
 +	bool hws_pin_release_hold; /* DQM lock; explicit free owns one eviction */
++	u64 hws_dynamic_publish_seq;
++	u64 hws_static_publish_seq;
  
  	/* This flag tells if we should reset all wavefronts on
  	 * process termination
-@@ -1164,7 +1165,9 @@
+@@ -1164,7 +1167,10 @@
  
  void kfd_unref_process(struct kfd_process *p);
  int kfd_process_evict_queues(struct kfd_process *p, uint32_t trigger);
@@ -673,6 +762,7 @@ diff --git a/drivers/gpu/drm/amd/amdkfd/kfd_priv.h b/drivers/gpu/drm/amd/amdkfd/
 +int kfd_process_restore_queues(struct kfd_process *p);
 +int kfd_hws_free_userptr(struct kfd_process_device *pdd, struct kgd_mem *mem,
 +			 u64 *size);
++bool kfd_hws_pdd_retired(struct kfd_process_device *pdd);
  void kfd_suspend_all_processes(void);
  int kfd_resume_all_processes(void);
  
