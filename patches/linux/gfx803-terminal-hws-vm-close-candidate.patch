@@ -208,7 +208,7 @@ diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.c b/drivers/gpu/drm/
 -
 -	/* Logical VA removal without PTE removal is not a local DMA
 +	if (READ_ONCE(vm->terminal_hws_closed) &&
-+	    !READ_ONCE(vm->terminal_hws_drained))
++	    !smp_load_acquire(&vm->terminal_hws_drained))
 +		return -EIO;
 +	ret = amdgpu_vm_bo_unmap(adev, bo_va, entry->va);
 +	if (ret)
@@ -216,14 +216,14 @@ diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.c b/drivers/gpu/drm/
 +
 +	/* No hardware user can reach this permanently closed VM.
 +	 * Keep the stale PTEs and their PT tree until vm_fini. */
-+	if (READ_ONCE(vm->terminal_hws_drained))
++	if (smp_load_acquire(&vm->terminal_hws_drained))
 +		return 0;
 +
 +	/* Logical VA removal without PTE removal is not a local DMA
  	 * retirement receipt, even if the VM entity is stopped. */
  	if (!amdgpu_vm_ready(vm)) {
  		if (!amdgpu_ttm_kfd_pin_live(mem->bo))
-@@ -1715,7 +1723,96 @@
+@@ -1715,7 +1723,98 @@
   * GPUVM failure must stop the process release worker before it signals
   * eviction or discards its handles. This is not a physical receipt.
   */
@@ -234,6 +234,7 @@ diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.c b/drivers/gpu/drm/
 +static int terminal_wait_fence(struct dma_fence *f, unsigned long deadline)
 +{
 +	long left;
++	unsigned long now;
 +	int status;
 +
 +	if (!f)
@@ -241,9 +242,10 @@ diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.c b/drivers/gpu/drm/
 +	status = dma_fence_get_status(f);
 +	if (status)
 +		return status > 0 ? 0 : status;
-+	if (time_after_eq(jiffies, deadline))
++	now = jiffies;
++	if (time_after_eq(now, deadline))
 +		return -ETIMEDOUT;
-+	left = dma_fence_wait_timeout(f, false, deadline - jiffies);
++	left = dma_fence_wait_timeout(f, false, deadline - now);
 +	if (left <= 0)
 +		return left < 0 ? (int)left : -ETIMEDOUT;
 +	status = dma_fence_get_status(f);
@@ -308,7 +310,7 @@ diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.c b/drivers/gpu/drm/
 +			goto unlock;
 +	}
 +	vm->terminal_hws_reset = atomic_read(&adev->gpu_reset_counter);
-+	WRITE_ONCE(vm->terminal_hws_drained, true);
++	smp_store_release(&vm->terminal_hws_drained, true);
 +unlock:
 +	amdgpu_bo_unreserve(vm->root.bo);
 +fail:
@@ -321,7 +323,24 @@ diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.c b/drivers/gpu/drm/
  {
  	struct amdgpu_vm *vm = drm_priv_to_vm(drm_priv);
  	struct amdkfd_process_info *info = vm->process_info;
-@@ -2381,11 +2478,19 @@
+@@ -2040,8 +2139,16 @@
+ 	bool is_imported = false;
+ 
+ 	bool physical = amdgpu_ttm_kfd_pin_live(mem->bo);
++	struct amdgpu_vm *terminal_vm = drm_priv ? drm_priv_to_vm(drm_priv) : NULL;
++
++	/* An unmapped handle must not bypass the terminal generation check. */
++	if (terminal_vm && READ_ONCE(terminal_vm->terminal_hws_closed) &&
++	    (!smp_load_acquire(&terminal_vm->terminal_hws_drained) ||
++	     terminal_vm->terminal_hws_reset !=
++		     atomic_read(&adev->gpu_reset_counter)))
++		return -EIO;
+ 
+ 	/* hws_scope is supplied only by the KFD held-eviction transaction.
+ 	 * All other callers, including uncertain process teardown, refuse. */
+ 	if (physical != hws_scope)
+ 		return -EOPNOTSUPP;
+@@ -2381,11 +2488,19 @@
  		goto unreserve_out;
  	}
  
@@ -331,7 +350,7 @@ diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.c b/drivers/gpu/drm/
 -
 -	pr_debug("Unmap VA 0x%llx - 0x%llx from vm %p\n",
 +	if (READ_ONCE(avm->terminal_hws_closed)) {
-+		if (!READ_ONCE(avm->terminal_hws_drained) ||
++		if (!smp_load_acquire(&avm->terminal_hws_drained) ||
 +		    avm->terminal_hws_reset != atomic_read(&adev->gpu_reset_counter)) {
 +			ret = -EIO;
 +			goto unreserve_out;
@@ -346,7 +365,7 @@ diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.c b/drivers/gpu/drm/
  		mem->va,
  		mem->va + bo_size * (1 + mem->aql_queue),
  		avm);
-@@ -2733,10 +2838,12 @@
+@@ -2733,10 +2848,12 @@
  	if (READ_ONCE(process_info->block_mmu_notifications))
  		return 0;
  
@@ -363,7 +382,7 @@ diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.c b/drivers/gpu/drm/
  	if (process_info->userptr_quiesce_error) {
  		r = process_info->userptr_quiesce_error;
  		goto out_notifier;
-@@ -3118,9 +3225,11 @@
+@@ -3118,9 +3235,11 @@
  		return;
  	}
  
@@ -378,7 +397,7 @@ diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.c b/drivers/gpu/drm/
  		goto unlock_out;
  	/* userptr_inval_list can be empty if all evicted userptr BOs
  	 * have been freed. In that case there is nothing to validate
-@@ -3222,10 +3331,14 @@
+@@ -3222,10 +3341,14 @@
  	struct drm_exec exec;
  	int ret;
  
