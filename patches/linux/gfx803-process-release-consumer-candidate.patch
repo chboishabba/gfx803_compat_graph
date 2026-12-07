@@ -1,13 +1,13 @@
 Subject: [RFC CANDIDATE, NOT FOR DEPLOYMENT] KFD process release ownership
 
-Preserve remaining IDR, process, PDD, DRM and VM ownership on failed unmap,
+Route healthy terminal USERPTR free through the paired HWS consumer. Preserve remaining IDR, process, PDD, DRM and VM ownership on failed unmap,
 fence or free. Consume the existing sticky GPUVM process disposition before signalling eviction. No physical device isolation, module lifetime or MMU backing
 containment asserted. Not in active series.
 
 diff --git a/drivers/gpu/drm/amd/amdkfd/kfd_process.c b/drivers/gpu/drm/amd/amdkfd/kfd_process.c
 --- a/drivers/gpu/drm/amd/amdkfd/kfd_process.c
 +++ b/drivers/gpu/drm/amd/amdkfd/kfd_process.c
-@@ -1110,27 +1110,38 @@
+@@ -1110,27 +1110,49 @@
 -static void kfd_process_device_free_bos(struct kfd_process_device *pdd)
 -{
 -	struct kfd_process *p = pdd->process;
@@ -46,6 +46,17 @@ diff --git a/drivers/gpu/drm/amd/amdkfd/kfd_process.c b/drivers/gpu/drm/amd/amdk
 +	 * local memory object
 +	 */
 +	idr_for_each_entry(&pdd->alloc_idr, mem, id) {
++		/* Exit uses the same physical release transaction, including
++		 * checked PTE removal, while the PDD is still owned. */
++		if (amdgpu_amdkfd_gpuvm_has_physical_pin(mem)) {
++			mutex_lock(&p->mutex);
++			ret = kfd_hws_free_userptr(pdd, mem, NULL);
++			mutex_unlock(&p->mutex);
++			if (ret)
++				return ret;
++			kfd_process_device_remove_obj_handle(pdd, id);
++			continue;
++		}
 +
 +		for (i = 0; i < p->n_pdds; i++) {
 +			struct kfd_process_device *peer_pdd = p->pdds[i];
@@ -72,7 +83,7 @@ diff --git a/drivers/gpu/drm/amd/amdkfd/kfd_process.c b/drivers/gpu/drm/amd/amdk
 +	}
 +	return 0;
  }
-@@ -1169,7 +1180,29 @@
+@@ -1169,7 +1191,34 @@
 -static void kfd_process_free_outstanding_kfd_bos(struct kfd_process *p)
 -{
 -	int i;
@@ -103,12 +114,17 @@ diff --git a/drivers/gpu/drm/amd/amdkfd/kfd_process.c b/drivers/gpu/drm/amd/amdk
 +
 +		if (READ_ONCE(pdd->dev->kfd->gtt_retirement_uncertain) ||
 +		    (pdd->drm_priv &&
++		     KFD_GC_VERSION(pdd->dev) >= IP_VERSION(8, 0, 0) &&
++		     KFD_GC_VERSION(pdd->dev) < IP_VERSION(9, 0, 0) &&
++		     pdd->dev->dqm->sched_policy != KFD_SCHED_POLICY_NO_HWS &&
++		     (!pdd->already_dequeued || !kfd_hws_pdd_retired(pdd))) ||
++		    (pdd->drm_priv &&
 +		     amdgpu_amdkfd_gpuvm_release_status(pdd->drm_priv)))
 +			return true;
 +	}
 +	return false;
  }
-@@ -1309,47 +1342,62 @@
+@@ -1309,47 +1358,62 @@
  	struct kfd_process *p = container_of(work, struct kfd_process,
  					     release_work);
  	struct dma_fence *ef;
