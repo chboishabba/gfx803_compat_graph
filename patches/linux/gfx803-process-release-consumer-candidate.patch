@@ -1,7 +1,7 @@
 Subject: [RFC CANDIDATE, NOT FOR DEPLOYMENT] KFD process release ownership
 
 Preserve remaining IDR, process, PDD, DRM and VM ownership on failed unmap,
-fence or free. No physical device isolation, module lifetime or MMU backing
+fence or free. Consume the existing sticky GPUVM process disposition before signalling eviction. No physical device isolation, module lifetime or MMU backing
 containment asserted. Not in active series.
 
 diff --git a/drivers/gpu/drm/amd/amdkfd/kfd_process.c b/drivers/gpu/drm/amd/amdkfd/kfd_process.c
@@ -72,7 +72,7 @@ diff --git a/drivers/gpu/drm/amd/amdkfd/kfd_process.c b/drivers/gpu/drm/amd/amdk
 +	}
 +	return 0;
  }
-@@ -1169,7 +1180,24 @@
+@@ -1169,7 +1180,29 @@
 -static void kfd_process_free_outstanding_kfd_bos(struct kfd_process *p)
 -{
 -	int i;
@@ -98,12 +98,17 @@ diff --git a/drivers/gpu/drm/amd/amdkfd/kfd_process.c b/drivers/gpu/drm/amd/amdk
 +{
 +	int i;
 +
-+	for (i = 0; i < p->n_pdds; i++)
-+		if (READ_ONCE(p->pdds[i]->dev->kfd->gtt_retirement_uncertain))
++	for (i = 0; i < p->n_pdds; i++) {
++		struct kfd_process_device *pdd = p->pdds[i];
++
++		if (READ_ONCE(pdd->dev->kfd->gtt_retirement_uncertain) ||
++		    (pdd->drm_priv &&
++		     amdgpu_amdkfd_gpuvm_release_status(pdd->drm_priv)))
 +			return true;
++	}
 +	return false;
  }
-@@ -1309,47 +1337,62 @@
+@@ -1309,47 +1342,62 @@
  	struct kfd_process *p = container_of(work, struct kfd_process,
  					     release_work);
  	struct dma_fence *ef;
@@ -209,3 +214,37 @@ diff --git a/drivers/gpu/drm/amd/amdkfd/kfd_process.c b/drivers/gpu/drm/amd/amdk
 +	pr_err("KFD: retaining failed process release pasid=%u rc=%d\n",
 +	       p->pasid, ret);
  }
+
+diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.c b/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.c
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.c
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.c
+@@ -1618,6 +1618,18 @@
+ 	}
+ }
+ 
++/* Called while the process still owns its DRM/VM object. A sticky
++ * GPUVM failure must stop the process release worker before it signals
++ * eviction or discards its handles. This is not a physical receipt.
++ */
++int amdgpu_amdkfd_gpuvm_release_status(void *drm_priv)
++{
++	struct amdgpu_vm *vm = drm_priv_to_vm(drm_priv);
++	struct amdkfd_process_info *info = vm->process_info;
++
++	return info ? READ_ONCE(info->gpuvm_retirement_error) : -EINVAL;
++}
++
+ uint64_t amdgpu_amdkfd_gpuvm_get_process_page_dir(void *drm_priv)
+ {
+ 	struct amdgpu_vm *avm = drm_priv_to_vm(drm_priv);
+diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd.h b/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd.h
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd.h
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd.h
+@@ -332,6 +332,7 @@
+ int amdgpu_amdkfd_gpuvm_unmap_memory_from_gpu(
+ 		struct amdgpu_device *adev, struct kgd_mem *mem, void *drm_priv);
+ int amdgpu_amdkfd_gpuvm_dmaunmap_mem(struct kgd_mem *mem, void *drm_priv);
++int amdgpu_amdkfd_gpuvm_release_status(void *drm_priv);
+ int amdgpu_amdkfd_gpuvm_sync_memory(
+ 		struct amdgpu_device *adev, struct kgd_mem *mem, bool intr);
+ int amdgpu_amdkfd_gpuvm_map_bo_to_kernel(struct kgd_mem *mem, void **kptr,
