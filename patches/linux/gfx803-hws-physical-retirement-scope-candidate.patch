@@ -424,7 +424,7 @@ diff --git a/drivers/gpu/drm/amd/amdkfd/kfd_device_queue_manager.c b/drivers/gpu
  		/* Fatal err detected, this response won't come */
  		if (amdgpu_amdkfd_is_fed(dqm->dev->adev) ||
  		    amdgpu_in_reset(dqm->dev->adev))
-@@ -2786,96 +2882,114 @@
+@@ -2786,96 +2882,120 @@
   *   This is configured by setting CP_IQ_WAIT_TIME2.SCH_WAVE
   *
   */
@@ -610,6 +610,12 @@ diff --git a/drivers/gpu/drm/amd/amdkfd/kfd_device_queue_manager.c b/drivers/gpu
 +			dev_err(dev, "Failed to reset grace period\n");
 +	}
 +
++	if (vi && (amdgpu_amdkfd_is_fed(dqm->dev->adev) ||
++		   amdgpu_in_reset(dqm->dev->adev) ||
++		   READ_ONCE(dqm->dev->kfd->gtt_retirement_uncertain))) {
++		retval = -EIO;
++		goto out;
++	}
 +	if (vi && !reset)
 +		dqm->hws_retired_seq = query;
 +	pm_release_ib(&dqm->packet_mgr);
