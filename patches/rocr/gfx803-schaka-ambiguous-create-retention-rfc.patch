@@ -1,0 +1,263 @@
+Subject: [RFC] GFX8 ambiguous queue creation and callback ownership
+
+Source containment, not physical release qualification. Retain complete ROCr
+owner and thunk allocations on uncertain submitted GFX8 AQL create. Correct
+pointer-encoded thunk rollback handle. A failed callback registration cannot
+authorize deleting its argument. Process-local refusal is not exit isolation;
+concurrent already-admitted creators, raw clients and full builds remain open.
+
+diff --git a/projects/rocr-runtime/runtime/hsa-runtime/core/runtime/amd_aql_queue.cpp b/projects/rocr-runtime/runtime/hsa-runtime/core/runtime/amd_aql_queue.cpp
+--- a/projects/rocr-runtime/runtime/hsa-runtime/core/runtime/amd_aql_queue.cpp
++++ b/projects/rocr-runtime/runtime/hsa-runtime/core/runtime/amd_aql_queue.cpp
+@@ -293,79 +293,106 @@
+                                          ring_buf_metadata_alloc_bytes_,
+                                          NULL, queue_rsrc);
+   }
+-  if (status != HSA_STATUS_SUCCESS)
+-    throw AMD::hsa_exception(HSA_STATUS_ERROR_OUT_OF_RESOURCES,
+-                             "Queue create failed\n");
+-  // Complete populating the doorbell signal structure.
+-  signal_.hardware_doorbell_ptr = queue_rsrc.Queue_DoorBell_aql;
+-
+-  // Bind Id of Queue such that is unique i.e. it is not re-used by another
+-  // queue (AQL, HOST) in the same process during its lifetime.
+-  amd_queue_.hsa_queue.id = this->GetQueueId();
+-
+-  queue_id_ = queue_rsrc.QueueId;
+-  MAKE_NAMED_SCOPE_GUARD(QueueGuard, [&]() { agent_->driver().DestroyQueue(queue_id_); });
+-  const bool retain_on_failure = agent_->supported_isas()[0]->GetMajorVersion() == 8;
+-  if (retain_on_failure) {
+-    // Construction returns a live owner even if subsequent setup fails.
+-    active_ = true;
+-    PM4IBGuard.Dismiss();
+-    RingGuard.Dismiss();
+-    QueueGuard.Dismiss();
+-    EventGuard.Dismiss();
+-    SignalGuard.Dismiss();
+-  }
+-  try {
+-
+-  amd_queue_.scratch_max_use_index = UINT64_MAX;
+-  amd_queue_.alt_scratch_max_use_index = UINT64_MAX;
+-
+-  // Set flag to notify CP FW that SW supports the new amd_queue_v2
+-  if (agent_->AsyncScratchReclaimEnabled())
+-    amd_queue_.caps |= AMD_QUEUE_CAPS_SW_ASYNC_RECLAIM;
+-
+-  // On the first queue creation, reserve some scratch memory on this agent.
+-  agent_->ReserveScratch();
+-
+-  // Initialize scratch memory related entities
+-  queue_scratch_.queue_retry = amd_queue_.queue_inactive_signal;
+-  InitScratchSRD();
+-
+-  if (core::Runtime::runtime_singleton_->KfdVersion().supports_exception_debugging) {
+-    if (AMD::hsa_amd_signal_async_handler(amd_queue_.queue_inactive_signal, HSA_SIGNAL_CONDITION_NE,
+-                                          0, DynamicQueueEventsHandler<false>,
+-                                          this) != HSA_STATUS_SUCCESS)
+-      throw AMD::hsa_exception(HSA_STATUS_ERROR_OUT_OF_RESOURCES,
+-                               "Queue event handler failed registration.\n");
+-    scratch_handler_registered_ = true;
+-    if (AMD::hsa_amd_signal_async_handler(core::Signal::Convert(exception_signal_),
+-                                          HSA_SIGNAL_CONDITION_NE, 0, ExceptionHandler,
+-                                          this) != HSA_STATUS_SUCCESS)
+-      throw AMD::hsa_exception(HSA_STATUS_ERROR_OUT_OF_RESOURCES,
+-                               "Queue event handler failed registration.\n");
+-    exception_handler_registered_ = true;
+-  } else {
+-    if (AMD::hsa_amd_signal_async_handler(amd_queue_.queue_inactive_signal, HSA_SIGNAL_CONDITION_NE,
+-                                          0, DynamicQueueEventsHandler<true>,
+-                                          this) != HSA_STATUS_SUCCESS)
+-      throw AMD::hsa_exception(HSA_STATUS_ERROR_OUT_OF_RESOURCES,
+-                               "Queue event handler failed registration.\n");
+-    scratch_handler_registered_ = true;
+-    exceptionState = ERROR_HANDLER_DONE;
+-  }
+-
+-  // Set initial CU mask
+-  if (!core::Runtime::runtime_singleton_->flag().cu_mask_skip_init()) {
+-    const auto mask_status = SetCUMasking(0, nullptr);
+-    if (retain_on_failure && mask_status != HSA_STATUS_SUCCESS &&
+-        mask_status != HSA_STATUS_CU_MASK_REDUCED)
+-      throw AMD::hsa_exception(mask_status, "Initial CU mask failed");
+-  }
+-  } catch (...) {
+-    if (!retain_on_failure) throw;
++  if (status != HSA_STATUS_SUCCESS) {
++    if (agent_->supported_isas()[0]->GetMajorVersion() == 8) {
++      // The driver has flattened prepublication and postpublication errors.
++      // No usable kernel queue handle is known; do not attempt destruction.
++      // The factory owns scratch and will retain this complete object.
++      creation_status_ = status;
++      retirement_failed_ = true;
++      agent_->MarkAqlRetirementFailed();
++      PM4IBGuard.Dismiss();
++      RingGuard.Dismiss();
++      EventGuard.Dismiss();
++      SignalGuard.Dismiss();
++      return;
++    }
++    throw AMD::hsa_exception(HSA_STATUS_ERROR_OUT_OF_RESOURCES,
++                             "Queue create failed\n");
++  }
++  // Complete populating the doorbell signal structure.
++  signal_.hardware_doorbell_ptr = queue_rsrc.Queue_DoorBell_aql;
++
++  // Bind Id of Queue such that is unique i.e. it is not re-used by another
++  // queue (AQL, HOST) in the same process during its lifetime.
++  amd_queue_.hsa_queue.id = this->GetQueueId();
++
++  queue_id_ = queue_rsrc.QueueId;
++  MAKE_NAMED_SCOPE_GUARD(QueueGuard, [&]() { agent_->driver().DestroyQueue(queue_id_); });
++  const bool retain_on_failure = agent_->supported_isas()[0]->GetMajorVersion() == 8;
++  if (retain_on_failure) {
++    // Construction returns a live owner even if subsequent setup fails.
++    active_ = true;
++    PM4IBGuard.Dismiss();
++    RingGuard.Dismiss();
++    QueueGuard.Dismiss();
++    EventGuard.Dismiss();
++    SignalGuard.Dismiss();
++  }
++  bool callback_publication_pending = false;
++  try {
++
++  amd_queue_.scratch_max_use_index = UINT64_MAX;
++  amd_queue_.alt_scratch_max_use_index = UINT64_MAX;
++
++  // Set flag to notify CP FW that SW supports the new amd_queue_v2
++  if (agent_->AsyncScratchReclaimEnabled())
++    amd_queue_.caps |= AMD_QUEUE_CAPS_SW_ASYNC_RECLAIM;
++
++  // On the first queue creation, reserve some scratch memory on this agent.
++  agent_->ReserveScratch();
++
++  // Initialize scratch memory related entities
++  queue_scratch_.queue_retry = amd_queue_.queue_inactive_signal;
++  InitScratchSRD();
++
++  if (core::Runtime::runtime_singleton_->KfdVersion().supports_exception_debugging) {
++    callback_publication_pending = true;
++    if (AMD::hsa_amd_signal_async_handler(amd_queue_.queue_inactive_signal, HSA_SIGNAL_CONDITION_NE,
++                                          0, DynamicQueueEventsHandler<false>,
++                                          this) != HSA_STATUS_SUCCESS)
++      throw AMD::hsa_exception(HSA_STATUS_ERROR_OUT_OF_RESOURCES,
++                               "Queue event handler failed registration.\n");
++    scratch_handler_registered_ = true;
++    callback_publication_pending = false;
++    callback_publication_pending = true;
++    if (AMD::hsa_amd_signal_async_handler(core::Signal::Convert(exception_signal_),
++                                          HSA_SIGNAL_CONDITION_NE, 0, ExceptionHandler,
++                                          this) != HSA_STATUS_SUCCESS)
++      throw AMD::hsa_exception(HSA_STATUS_ERROR_OUT_OF_RESOURCES,
++                               "Queue event handler failed registration.\n");
++    exception_handler_registered_ = true;
++    callback_publication_pending = false;
++  } else {
++    callback_publication_pending = true;
++    if (AMD::hsa_amd_signal_async_handler(amd_queue_.queue_inactive_signal, HSA_SIGNAL_CONDITION_NE,
++                                          0, DynamicQueueEventsHandler<true>,
++                                          this) != HSA_STATUS_SUCCESS)
++      throw AMD::hsa_exception(HSA_STATUS_ERROR_OUT_OF_RESOURCES,
++                               "Queue event handler failed registration.\n");
++    scratch_handler_registered_ = true;
++    callback_publication_pending = false;
++    exceptionState = ERROR_HANDLER_DONE;
++  }
++
++  // Set initial CU mask
++  if (!core::Runtime::runtime_singleton_->flag().cu_mask_skip_init()) {
++    const auto mask_status = SetCUMasking(0, nullptr);
++    if (retain_on_failure && mask_status != HSA_STATUS_SUCCESS &&
++        mask_status != HSA_STATUS_CU_MASK_REDUCED)
++      throw AMD::hsa_exception(mask_status, "Initial CU mask failed");
++  }
++  } catch (...) {
++    if (!retain_on_failure) throw;
++    // A failed registration may have retained or published a callback.
++    // Without its acknowledgement, do not delete the callback argument.
++    if (callback_publication_pending) {
++      retirement_failed_ = true;
++      agent_->MarkAqlRetirementFailed();
++    }
+     creation_status_ = HSA_STATUS_ERROR_OUT_OF_RESOURCES;
+     return;
+   }
+ 
+   if (!retain_on_failure) {
+     active_ = true;
+diff --git a/projects/rocr-runtime/libhsakmt/src/queues.c b/projects/rocr-runtime/libhsakmt/src/queues.c
+--- a/projects/rocr-runtime/libhsakmt/src/queues.c
++++ b/projects/rocr-runtime/libhsakmt/src/queues.c
+@@ -37,5 +37,11 @@
+ #include <assert.h>
+ 
++/* Process-lifetime containment: a submitted GFX8 AQL create with unknown
++ * disposition cannot be made safe by reinitializing a thunk context.
++ * This does not establish process-exit or device physical isolation.
++ */
++static bool gfx8_create_uncertain;
++
+ static uint32_t get_hwreg_size_per_cu(const HsaNodeProperties *node, uint32_t gfxv);
+ 
+ /* 1024 doorbells, 4 or 8 bytes each doorbell depending on ASIC generation */
+@@ -712,7 +718,9 @@
+ 	uint32_t cu_num, i;
+ 
+ 	CHECK_KFD_OPEN();
++	if (__atomic_load_n(&gfx8_create_uncertain, __ATOMIC_ACQUIRE))
++		return HSAKMT_STATUS_ERROR;
+ 
+ 	struct hsa_kfd_queue_context *queue_ctx = ctx->queue_context;
+ 	if (MetaDataQueueSizeInBytes) {
+ 		CHECK_KFD_MINOR_VERSION(19);
+@@ -804,15 +812,25 @@
+ 	args.metadata_ring_size = MetaDataQueueSizeInBytes;
+ 
+ 	err = hsakmt_ioctl(ctx->fd, AMDKFD_IOC_CREATE_QUEUE, &args);
+ 
+ 	if (err == -1) {
+ 		int saved_errno = errno;
++		if (Type == HSA_QUEUE_COMPUTE_AQL &&
++		    q->gfxv >= 0x80000 && q->gfxv < 0x90000) {
++			/* No reliable distinction between rejected and published
++			 * ioctl failure. Keep EOP/context/queue backing and close
++			 * admission. No fake QueueId is returned.
++			 */
++			__atomic_store_n(&gfx8_create_uncertain, true, __ATOMIC_RELEASE);
++			pr_err("GFX8 AQL create uncertain; retaining thunk backing\n");
++			return HSAKMT_STATUS_ERROR;
++		}
+ 		free_queue(ctx, q);
+       	
+ 		/* Return specific error code based on errno */
+       	if (saved_errno == ENOMEM)
+ 			return HSAKMT_STATUS_NO_MEMORY;
+       	else if (saved_errno == EINVAL)
+ 			return HSAKMT_STATUS_INVALID_PARAMETER;
+       	else
+ 			return HSAKMT_STATUS_ERROR;
+@@ -840,10 +858,22 @@
+ 	}
+ 
+ 	err = map_doorbell(ctx, NodeId, gpu_id, doorbell_mmap_offset);
+ 	if (err != HSAKMT_STATUS_SUCCESS) {
+-		hsaKmtDestroyQueueCtx(ctx, q->queue_id);
++		/* DestroyQueueCtx accepts the thunk object handle, not the
++		 * numeric kernel queue_id. On failure it retains q.
++		 */
++		HSAKMT_STATUS rollback = hsaKmtDestroyQueueCtx(ctx,
++							      PORT_VPTR_TO_UINT64(q));
++		if (rollback != HSAKMT_STATUS_SUCCESS) {
++			/* q remains live on error. No retry or fabricated handle. */
++			if (Type == HSA_QUEUE_COMPUTE_AQL &&
++			    q->gfxv >= 0x80000 && q->gfxv < 0x90000)
++				__atomic_store_n(&gfx8_create_uncertain, true,
++						 __ATOMIC_RELEASE);
++			pr_err("Doorbell rollback failed; retaining thunk backing\n");
++		}
+ 		return HSAKMT_STATUS_ERROR;
+ 	}
+ 
+ 	QueueResource->QueueId = PORT_VPTR_TO_UINT64(q);
+ 	QueueResource->Queue_DoorBell = VOID_PTR_ADD(queue_ctx->doorbells[NodeId].mapping,
