@@ -1,0 +1,223 @@
+Subject: [RFC] Guard direct static HSA extension table calls during runtime rundown
+
+Use the existing PublicApiRundown guard at every static status-returning extension table entry, preserving the original target and argument ABI. Dynamic AQLProfile symbol lifetime, raw API clients, stale handles across reinitialization and concurrent initialization are not qualified here. Source-only RFC.
+
+diff --git a/projects/rocr-runtime/runtime/hsa-runtime/core/runtime/hsa.cpp b/projects/rocr-runtime/runtime/hsa-runtime/core/runtime/hsa.cpp
+--- a/projects/rocr-runtime/runtime/hsa-runtime/core/runtime/hsa.cpp
++++ b/projects/rocr-runtime/runtime/hsa-runtime/core/runtime/hsa.cpp
+@@ -62,4 +62,5 @@
+-#include "inc/hsa_ven_amd_aqlprofile.h"
+-#include "core/inc/hsa_ext_amd_impl.h"
+-
+-namespace rocr {
++#include "inc/hsa_ven_amd_aqlprofile.h"
++#include "core/inc/hsa_ext_amd_impl.h"
++#include "core/inc/hsa_table_interface.h"
++
++namespace rocr {
+@@ -400,95 +401,110 @@
+-}
+-
+-hsa_status_t hsa_system_get_major_extension_table(uint16_t extension, uint16_t version_major,
+-                                                  size_t table_length, void* table) {
+-  TRY;
+-  IS_OPEN();
+-  IS_BAD_PTR(table);
+-
+-  if (table_length == 0) return HSA_STATUS_ERROR_INVALID_ARGUMENT;
+-
+-  if (extension == HSA_EXTENSION_IMAGES) {
+-    if (version_major !=
+-        core::Runtime::runtime_singleton_->extensions_.image_api.version.major_id) {
+-      return HSA_STATUS_ERROR;
+-    }
+-
+-    hsa_ext_images_1_pfn_t ext_table;
+-    ext_table.hsa_ext_image_clear = hsa_ext_image_clear;
+-    ext_table.hsa_ext_image_copy = hsa_ext_image_copy;
+-    ext_table.hsa_ext_image_create = hsa_ext_image_create;
+-    ext_table.hsa_ext_image_data_get_info = hsa_ext_image_data_get_info;
+-    ext_table.hsa_ext_image_destroy = hsa_ext_image_destroy;
+-    ext_table.hsa_ext_image_export = hsa_ext_image_export;
+-    ext_table.hsa_ext_image_get_capability = hsa_ext_image_get_capability;
+-    ext_table.hsa_ext_image_import = hsa_ext_image_import;
+-    ext_table.hsa_ext_sampler_create = hsa_ext_sampler_create;
+-    ext_table.hsa_ext_sampler_destroy = hsa_ext_sampler_destroy;
+-    ext_table.hsa_ext_image_get_capability_with_layout = hsa_ext_image_get_capability_with_layout;
+-    ext_table.hsa_ext_image_data_get_info_with_layout = hsa_ext_image_data_get_info_with_layout;
+-    ext_table.hsa_ext_image_create_with_layout = hsa_ext_image_create_with_layout;
+-    ext_table.hsa_ext_sampler_create_v2 = hsa_ext_sampler_create_v2;
+-
+-    memcpy(table, &ext_table, Min(sizeof(ext_table), table_length));
+-
+-    return HSA_STATUS_SUCCESS;
+-  }
+-
+-  if (extension == HSA_EXTENSION_AMD_PC_SAMPLING) {
+-    if (version_major != core::Runtime::runtime_singleton_->extensions_.pcs_api.version.major_id) {
+-      return HSA_STATUS_ERROR;
+-    }
+-    hsa_ven_amd_pc_sampling_1_00_pfn_t ext_table;
+-    ext_table.hsa_ven_amd_pcs_create = hsa_ven_amd_pcs_create;
+-    ext_table.hsa_ven_amd_pcs_create_from_id = hsa_ven_amd_pcs_create_from_id;
+-    ext_table.hsa_ven_amd_pcs_destroy = hsa_ven_amd_pcs_destroy;
+-    ext_table.hsa_ven_amd_pcs_start = hsa_ven_amd_pcs_start;
+-    ext_table.hsa_ven_amd_pcs_stop = hsa_ven_amd_pcs_stop;
+-    ext_table.hsa_ven_amd_pcs_flush = hsa_ven_amd_pcs_flush;
+-
+-    memcpy(table, &ext_table, Min(sizeof(ext_table), table_length));
+-  }
+-
+-  if (extension == HSA_EXTENSION_FINALIZER) {
+-    if (version_major !=
+-        core::Runtime::runtime_singleton_->extensions_.finalizer_api.version.major_id) {
+-      return HSA_STATUS_ERROR;
+-    }
+-
+-    hsa_ext_finalizer_1_00_pfn_t ext_table;
+-    ext_table.hsa_ext_program_add_module = hsa_ext_program_add_module;
+-    ext_table.hsa_ext_program_create = hsa_ext_program_create;
+-    ext_table.hsa_ext_program_destroy = hsa_ext_program_destroy;
+-    ext_table.hsa_ext_program_finalize = hsa_ext_program_finalize;
+-    ext_table.hsa_ext_program_get_info = hsa_ext_program_get_info;
+-    ext_table.hsa_ext_program_iterate_modules = hsa_ext_program_iterate_modules;
+-
+-    memcpy(table, &ext_table, Min(sizeof(ext_table), table_length));
+-
+-    return HSA_STATUS_SUCCESS;
+-  }
+-
+-  if (extension == HSA_EXTENSION_AMD_LOADER) {
+-    if (version_major != 1) return HSA_STATUS_ERROR;
+-    hsa_ven_amd_loader_1_03_pfn_t ext_table;
+-    ext_table.hsa_ven_amd_loader_query_host_address =
+-        hsa_ven_amd_loader_query_host_address;
+-    ext_table.hsa_ven_amd_loader_query_segment_descriptors =
+-        hsa_ven_amd_loader_query_segment_descriptors;
+-    ext_table.hsa_ven_amd_loader_query_executable =
+-        hsa_ven_amd_loader_query_executable;
+-    ext_table.hsa_ven_amd_loader_executable_iterate_loaded_code_objects =
+-        hsa_ven_amd_loader_executable_iterate_loaded_code_objects;
+-    ext_table.hsa_ven_amd_loader_loaded_code_object_get_info =
+-        hsa_ven_amd_loader_loaded_code_object_get_info;
+-    ext_table.hsa_ven_amd_loader_code_object_reader_create_from_file_with_offset_size =
+-        hsa_ven_amd_loader_code_object_reader_create_from_file_with_offset_size;
+-    ext_table.hsa_ven_amd_loader_iterate_executables =
+-        hsa_ven_amd_loader_iterate_executables;
+-
+-    memcpy(table, &ext_table, Min(sizeof(ext_table), table_length));
+-
+-    return HSA_STATUS_SUCCESS;
+-  }
+-
+-  if (extension == HSA_EXTENSION_AMD_AQLPROFILE) {
++}
++
++// Direct extension-table clients do not necessarily pass through the
++// exported status dispatch stubs. Retain the same rundown for the entire
++// invocation, including any callback. Dynamic AQLProfile symbols have a
++// separate library lifetime and are intentionally not wrapped here.
++template <auto Fn> struct GuardedExtension;
++template <typename... Args, hsa_status_t (*Fn)(Args...)>
++struct GuardedExtension<Fn> {
++  static hsa_status_t Call(Args... args) {
++    core::PublicApiRundown::Guard admission;
++    if (!admission || !core::Runtime::IsOpen())
++      return HSA_STATUS_ERROR_NOT_INITIALIZED;
++    return Fn(args...);
++  }
++};
++
++hsa_status_t hsa_system_get_major_extension_table(uint16_t extension, uint16_t version_major,
++                                                  size_t table_length, void* table) {
++  TRY;
++  IS_OPEN();
++  IS_BAD_PTR(table);
++
++  if (table_length == 0) return HSA_STATUS_ERROR_INVALID_ARGUMENT;
++
++  if (extension == HSA_EXTENSION_IMAGES) {
++    if (version_major !=
++        core::Runtime::runtime_singleton_->extensions_.image_api.version.major_id) {
++      return HSA_STATUS_ERROR;
++    }
++
++    hsa_ext_images_1_pfn_t ext_table;
++    ext_table.hsa_ext_image_clear = GuardedExtension<hsa_ext_image_clear>::Call;
++    ext_table.hsa_ext_image_copy = GuardedExtension<hsa_ext_image_copy>::Call;
++    ext_table.hsa_ext_image_create = GuardedExtension<hsa_ext_image_create>::Call;
++    ext_table.hsa_ext_image_data_get_info = GuardedExtension<hsa_ext_image_data_get_info>::Call;
++    ext_table.hsa_ext_image_destroy = GuardedExtension<hsa_ext_image_destroy>::Call;
++    ext_table.hsa_ext_image_export = GuardedExtension<hsa_ext_image_export>::Call;
++    ext_table.hsa_ext_image_get_capability = GuardedExtension<hsa_ext_image_get_capability>::Call;
++    ext_table.hsa_ext_image_import = GuardedExtension<hsa_ext_image_import>::Call;
++    ext_table.hsa_ext_sampler_create = GuardedExtension<hsa_ext_sampler_create>::Call;
++    ext_table.hsa_ext_sampler_destroy = GuardedExtension<hsa_ext_sampler_destroy>::Call;
++    ext_table.hsa_ext_image_get_capability_with_layout = GuardedExtension<hsa_ext_image_get_capability_with_layout>::Call;
++    ext_table.hsa_ext_image_data_get_info_with_layout = GuardedExtension<hsa_ext_image_data_get_info_with_layout>::Call;
++    ext_table.hsa_ext_image_create_with_layout = GuardedExtension<hsa_ext_image_create_with_layout>::Call;
++    ext_table.hsa_ext_sampler_create_v2 = GuardedExtension<hsa_ext_sampler_create_v2>::Call;
++
++    memcpy(table, &ext_table, Min(sizeof(ext_table), table_length));
++
++    return HSA_STATUS_SUCCESS;
++  }
++
++  if (extension == HSA_EXTENSION_AMD_PC_SAMPLING) {
++    if (version_major != core::Runtime::runtime_singleton_->extensions_.pcs_api.version.major_id) {
++      return HSA_STATUS_ERROR;
++    }
++    hsa_ven_amd_pc_sampling_1_00_pfn_t ext_table;
++    ext_table.hsa_ven_amd_pcs_create = GuardedExtension<hsa_ven_amd_pcs_create>::Call;
++    ext_table.hsa_ven_amd_pcs_create_from_id = GuardedExtension<hsa_ven_amd_pcs_create_from_id>::Call;
++    ext_table.hsa_ven_amd_pcs_destroy = GuardedExtension<hsa_ven_amd_pcs_destroy>::Call;
++    ext_table.hsa_ven_amd_pcs_start = GuardedExtension<hsa_ven_amd_pcs_start>::Call;
++    ext_table.hsa_ven_amd_pcs_stop = GuardedExtension<hsa_ven_amd_pcs_stop>::Call;
++    ext_table.hsa_ven_amd_pcs_flush = GuardedExtension<hsa_ven_amd_pcs_flush>::Call;
++
++    memcpy(table, &ext_table, Min(sizeof(ext_table), table_length));
++  }
++
++  if (extension == HSA_EXTENSION_FINALIZER) {
++    if (version_major !=
++        core::Runtime::runtime_singleton_->extensions_.finalizer_api.version.major_id) {
++      return HSA_STATUS_ERROR;
++    }
++
++    hsa_ext_finalizer_1_00_pfn_t ext_table;
++    ext_table.hsa_ext_program_add_module = GuardedExtension<hsa_ext_program_add_module>::Call;
++    ext_table.hsa_ext_program_create = GuardedExtension<hsa_ext_program_create>::Call;
++    ext_table.hsa_ext_program_destroy = GuardedExtension<hsa_ext_program_destroy>::Call;
++    ext_table.hsa_ext_program_finalize = GuardedExtension<hsa_ext_program_finalize>::Call;
++    ext_table.hsa_ext_program_get_info = GuardedExtension<hsa_ext_program_get_info>::Call;
++    ext_table.hsa_ext_program_iterate_modules = GuardedExtension<hsa_ext_program_iterate_modules>::Call;
++
++    memcpy(table, &ext_table, Min(sizeof(ext_table), table_length));
++
++    return HSA_STATUS_SUCCESS;
++  }
++
++  if (extension == HSA_EXTENSION_AMD_LOADER) {
++    if (version_major != 1) return HSA_STATUS_ERROR;
++    hsa_ven_amd_loader_1_03_pfn_t ext_table;
++    ext_table.hsa_ven_amd_loader_query_host_address =
++        GuardedExtension<hsa_ven_amd_loader_query_host_address>::Call;
++    ext_table.hsa_ven_amd_loader_query_segment_descriptors =
++        GuardedExtension<hsa_ven_amd_loader_query_segment_descriptors>::Call;
++    ext_table.hsa_ven_amd_loader_query_executable =
++        GuardedExtension<hsa_ven_amd_loader_query_executable>::Call;
++    ext_table.hsa_ven_amd_loader_executable_iterate_loaded_code_objects =
++        GuardedExtension<hsa_ven_amd_loader_executable_iterate_loaded_code_objects>::Call;
++    ext_table.hsa_ven_amd_loader_loaded_code_object_get_info =
++        GuardedExtension<hsa_ven_amd_loader_loaded_code_object_get_info>::Call;
++    ext_table.hsa_ven_amd_loader_code_object_reader_create_from_file_with_offset_size =
++        GuardedExtension<hsa_ven_amd_loader_code_object_reader_create_from_file_with_offset_size>::Call;
++    ext_table.hsa_ven_amd_loader_iterate_executables =
++        GuardedExtension<hsa_ven_amd_loader_iterate_executables>::Call;
++
++    memcpy(table, &ext_table, Min(sizeof(ext_table), table_length));
++
++    return HSA_STATUS_SUCCESS;
++  }
++
++  if (extension == HSA_EXTENSION_AMD_AQLPROFILE) {
