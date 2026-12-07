@@ -788,35 +788,15 @@ diff --git a/drivers/gpu/drm/amd/amdkfd/kfd_chardev.c b/drivers/gpu/drm/amd/amdk
 diff --git a/drivers/gpu/drm/amd/amdkfd/kfd_process_queue_manager.c b/drivers/gpu/drm/amd/amdkfd/kfd_process_queue_manager.c
 --- a/drivers/gpu/drm/amd/amdkfd/kfd_process_queue_manager.c
 +++ b/drivers/gpu/drm/amd/amdkfd/kfd_process_queue_manager.c
-@@ -83,14 +83,20 @@
--void kfd_process_dequeue_from_device(struct kfd_process_device *pdd)
--{
--	struct kfd_node *dev = pdd->dev;
--
--	if (pdd->already_dequeued)
--		return;
--	/* The MES context flush needs to filter out the case which the
--	 * KFD process is created without setting up the MES context and
--	 * queue for creating a compute queue.
--	 */
--	dev->dqm->ops.process_termination(dev->dqm, &pdd->qpd);
-+void kfd_process_dequeue_from_device(struct kfd_process_device *pdd)
-+{
-+	struct kfd_node *dev = pdd->dev;
-+	int ret;
-+
-+	if (pdd->already_dequeued)
-+		return;
-+	/* The MES context flush needs to filter out the case which the
-+	 * KFD process is created without setting up the MES context and
-+	 * queue for creating a compute queue.
-+	 */
-+	ret = dev->dqm->ops.process_termination(dev->dqm, &pdd->qpd);
+@@ -94,6 +94,11 @@
+ 	termination_rc = dev->dqm->ops.process_termination(dev->dqm, &pdd->qpd);
+ 	if (termination_rc)
+ 		dev_err(dev->adev->dev, "KFD retirement: pasid=%u process termination failed: rc=%d; logical dequeue only, cleanup follows\n",
+ 			pdd->pasid, termination_rc);
 +	if (KFD_GC_VERSION(dev) >= IP_VERSION(8, 0, 0) &&
 +	    KFD_GC_VERSION(dev) < IP_VERSION(9, 0, 0) &&
-+	    (ret || (dev->dqm->sched_policy != KFD_SCHED_POLICY_NO_HWS &&
-+		     !kfd_hws_pdd_retired(pdd))))
-+		kfd_gtt_sa_retirement_uncertain(dev, ret ? ret : -EIO);
++	    (termination_rc || (dev->dqm->sched_policy != KFD_SCHED_POLICY_NO_HWS &&
++				!kfd_hws_pdd_retired(pdd))))
++		kfd_gtt_sa_retirement_uncertain(dev, termination_rc ? termination_rc : -EIO);
  	if (dev->kfd->shared_resources.enable_mes && !!pdd->proc_ctx_gpu_addr &&
  	    down_read_trylock(&dev->adev->reset_domain->sem)) {
- 		amdgpu_mes_flush_shader_debugger(dev->adev,
