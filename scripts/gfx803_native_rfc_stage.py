@@ -22,9 +22,14 @@ def digest(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def stage(target, source, destination, *, full_tree=False):
+def stage(target, source, destination, *, full_tree=False, qualification=False):
     series = json.loads(MANIFEST.read_text())[target]
-    patches = [ROOT / "patches" / target / name for name in series["patches"]]
+    names = list(series["patches"])
+    if qualification:
+        names += series["qualification_patches"]
+    if len(names) != len(set(names)):
+        raise ValueError("duplicate ordered patch")
+    patches = [ROOT / "patches" / target / name for name in names]
     touched = set()
     for patch in patches:
         for line in patch.read_text().splitlines():
@@ -74,6 +79,8 @@ def stage(target, source, destination, *, full_tree=False):
         receipt = {"schema": 1, "target": target, "reference": series["reference"],
                    "input_source": str(source), "patches": applied,
                    "full_tree": full_tree, "manifest_sha256": digest(MANIFEST),
+                   "profile": "qualification-only" if qualification else "active-rfc",
+                   "deployment_authorized": False,
                    "deployed_source_equivalence": False,
                    "input_sha256": inputs, "output_sha256": outputs,
                    "source_context_pass": True, "build_pass": False,
@@ -94,8 +101,11 @@ def main():
     parser.add_argument("--out", required=True, type=Path)
     parser.add_argument("--full-tree", action="store_true",
                         help="copy the complete source tree for an offline build")
+    parser.add_argument("--qualification-only", action="store_true",
+                        help="include unqualified candidates; build only, never deploy")
     args = parser.parse_args()
-    result = stage(args.target, args.source, args.out, full_tree=args.full_tree)
+    result = stage(args.target, args.source, args.out, full_tree=args.full_tree,
+                   qualification=args.qualification_only)
     print(json.dumps({"staged": len(result["patches"]), "out": str(args.out),
                       "gpu_executed": False, "build_pass": False}))
 
