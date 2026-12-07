@@ -80,3 +80,18 @@ diff --git a/projects/rocr-runtime/runtime/hsa-runtime/core/runtime/amd_loader_c
  }
  
  }  // namespace anonymous
+
+diff --git a/projects/rocr-runtime/runtime/hsa-runtime/core/runtime/amd_gpu_agent.cpp b/projects/rocr-runtime/runtime/hsa-runtime/core/runtime/amd_gpu_agent.cpp
+--- a/projects/rocr-runtime/runtime/hsa-runtime/core/runtime/amd_gpu_agent.cpp
++++ b/projects/rocr-runtime/runtime/hsa-runtime/core/runtime/amd_gpu_agent.cpp
+@@ -3221,6 +3221,10 @@
+ }
+ 
+ void GpuAgent::InvalidateCodeCaches(void *ptr, size_t size) {
++  if (supported_isas()[0]->GetMajorVersion() == 8 &&
++      (aql_retirement_failed_.load(std::memory_order_acquire) ||
++       aql_admission_closed_.load(std::memory_order_acquire)))
++    throw AMD::hsa_exception(HSA_STATUS_ERROR, "GFX8 utility admission closed");
+   // Check for microcode cache invalidation support.
+   // This is deprecated in later microcode builds.
+   if (supported_isas()[0]->GetMajorVersion() == 7) {
