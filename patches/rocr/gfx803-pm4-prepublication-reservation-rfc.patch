@@ -1,0 +1,82 @@
+Subject: [RFC] GFX8 utility PM4 reserve before publication; retain loader on cache failure
+
+The existing blit reservation algorithm is applied to the native GFX8 utility PM4 producer. Validate IB extent before CAS. On capacity refusal no write index is published; latch the existing agent retirement failure. After successful reservation retain the original synchronous protocol. This does not bound mutex contention or postpublication completion, or certify physical retirement. Loader conservatively retains both allocations if cache invalidation throws. No fallback or retry.
+
+diff --git a/projects/rocr-runtime/runtime/hsa-runtime/core/runtime/amd_aql_queue.cpp b/projects/rocr-runtime/runtime/hsa-runtime/core/runtime/amd_aql_queue.cpp
+--- a/projects/rocr-runtime/runtime/hsa-runtime/core/runtime/amd_aql_queue.cpp
++++ b/projects/rocr-runtime/runtime/hsa-runtime/core/runtime/amd_aql_queue.cpp
+@@ -1577,12 +1577,41 @@
+   // Obtain reference to any container queue.
+   core::Queue* queue = core::Queue::Convert(public_handle());
+ 
+-  // Obtain a queue slot for a single AQL packet.
+-  uint64_t write_idx = queue->AddWriteIndexAcqRel(1);
+-
+-  while ((write_idx - queue->LoadReadIndexRelaxed()) >= queue->amd_queue_.hsa_queue.size) {
+-    os::YieldThread();
+-  }
++  // GFX8 utility PM4 uses the same prepublication capacity discipline as
++  // BlitKernel::TryAcquireWriteIndex. Never leave a hole in the AQL ring.
++  uint64_t write_idx;
++  if (agent_->supported_isas()[0]->GetMajorVersion() == 8) {
++    if (!cmd_data || !cmd_size_b || cmd_size_b >= pm4_ib_size_b_ ||
++        cmd_size_b % sizeof(uint32_t))
++      throw AMD::hsa_exception(HSA_STATUS_ERROR_INVALID_ARGUMENT, "Invalid PM4 extent");
++    const uint64_t capacity = queue->public_handle()->size;
++    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(2);
++    bool reserved = false;
++    do {
++      if (!active_.load(std::memory_order_acquire) || !capacity) break;
++      const uint64_t w = queue->LoadWriteIndexAcquire();
++      const uint64_t r = queue->LoadReadIndexAcquire();
++      if (w == UINT64_MAX) break;
++      if (r <= w && w - r < capacity &&
++          queue->CasWriteIndexAcqRel(w, w + 1) == w) {
++        write_idx = w;
++        reserved = true;
++        break;
++      }
++      os::YieldThread();
++    } while (std::chrono::steady_clock::now() < deadline);
++    if (!reserved) {
++      agent_->MarkAqlRetirementFailed();
++      throw AMD::hsa_exception(HSA_STATUS_ERROR_OUT_OF_RESOURCES,
++                               "GFX8 PM4 capacity uncertain; no reservation published");
++    }
++  } else {
++    write_idx = queue->AddWriteIndexAcqRel(1);
++    while ((write_idx - queue->LoadReadIndexRelaxed()) >= queue->amd_queue_.hsa_queue.size)
++      os::YieldThread();
++  }
++  // After successful reservation the original publication and synchronous
++  // completion protocol is mandatory. A deadline cannot cancel this slot.
+ 
+   uint32_t slot_idx = uint32_t(write_idx % queue->amd_queue_.hsa_queue.size);
+   constexpr uint32_t slot_size_b = 0x40;
+diff --git a/projects/rocr-runtime/runtime/hsa-runtime/core/runtime/amd_loader_context.cpp b/projects/rocr-runtime/runtime/hsa-runtime/core/runtime/amd_loader_context.cpp
+--- a/projects/rocr-runtime/runtime/hsa-runtime/core/runtime/amd_loader_context.cpp
++++ b/projects/rocr-runtime/runtime/hsa-runtime/core/runtime/amd_loader_context.cpp
+@@ -364,11 +364,18 @@
+         reinterpret_cast<AMD::GpuAgent*>(agent)->PcieWcFlush(ptr_, size_);
+   }
+ 
+-  // Invalidate agent caches if needed
+-  if (is_code_ && isGpuDevice)
+-      reinterpret_cast<AMD::GpuAgent*>(agent)->InvalidateCodeCaches(ptr_, size_);
+-
+-  return true;
++  // Invalidate agent caches before publishing the executable. A failed
++  // utility-queue operation must not let the loader recycle either backing.
++  if (is_code_ && isGpuDevice) {
++    try {
++      reinterpret_cast<AMD::GpuAgent*>(agent)->InvalidateCodeCaches(ptr_, size_);
++    } catch (...) {
++      retirement_uncertain_ = true;
++      return false;
++    }
++  }
++
++  return true;
+ }
+ 
+ }  // namespace anonymous
