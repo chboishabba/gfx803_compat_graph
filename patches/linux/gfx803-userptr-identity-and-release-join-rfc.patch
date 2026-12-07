@@ -1,0 +1,102 @@
+Subject: [RFC] KFD: keep USERPTR identity after task MM detaches and join quiesce failure to GPUVM release
+
+All boolean USERPTR classification in KFD GPUVM uses the persistent TTM userptr address, not the originating task's transient mm. Ordinary BO pin exclusion uses the same identity. Quiesce and resume failures also latch the existing GPUVM disposition consumed by unmap/free. Neither change constitutes physical backing retirement.
+
+diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.c b/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.c
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.c
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.c
+@@ -420,7 +420,7 @@
+ 	struct ttm_operation_ctx ctx = { false, false };
+ 	int ret;
+ 
+-	if (WARN(amdgpu_ttm_tt_get_usermm(bo->tbo.ttm),
++	if (WARN(amdgpu_ttm_tt_is_userptr(bo->tbo.ttm),
+ 		 "Called with userptr BO"))
+ 		return -EINVAL;
+ 
+@@ -923,7 +923,7 @@
+ 			 va + bo_size, vm);
+ 
+ 		if ((adev == bo_adev && !(mem->alloc_flags & KFD_IOC_ALLOC_MEM_FLAGS_MMIO_REMAP)) ||
+-		    (amdgpu_ttm_tt_get_usermm(mem->bo->tbo.ttm) && reuse_dmamap(adev, bo_adev)) ||
++		    (amdgpu_ttm_tt_is_userptr(mem->bo->tbo.ttm) && reuse_dmamap(adev, bo_adev)) ||
+ 		    (mem->domain == AMDGPU_GEM_DOMAIN_GTT && reuse_dmamap(adev, bo_adev)) ||
+ 		    same_hive) {
+ 			/* Mappings on the local GPU, or VRAM mappings in the
+@@ -938,7 +938,7 @@
+ 			attachment[i]->type = KFD_MEM_ATT_SHARED;
+ 			bo[i] = bo[0];
+ 			drm_gem_object_get(&bo[i]->tbo.base);
+-		} else if (amdgpu_ttm_tt_get_usermm(mem->bo->tbo.ttm)) {
++		} else if (amdgpu_ttm_tt_is_userptr(mem->bo->tbo.ttm)) {
+ 			/* Create an SG BO to DMA-map userptrs on other GPUs */
+ 			attachment[i]->type = KFD_MEM_ATT_USERPTR;
+ 			ret = create_dmamap_sg_bo(adev, mem, &bo[i]);
+@@ -2017,7 +2017,7 @@
+ 	}
+ 
+ 	/* Cleanup user pages and MMU notifiers */
+-	if (amdgpu_ttm_tt_get_usermm(mem->bo->tbo.ttm)) {
++	if (amdgpu_ttm_tt_is_userptr(mem->bo->tbo.ttm)) {
+ 		amdgpu_hmm_unregister(mem->bo);
+ 		amdgpu_hmm_range_free(mem->range);
+ 		mem->range = NULL;
+@@ -2116,7 +2116,7 @@
+ 	 * sure that the MMU notifier is no longer running
+ 	 * concurrently and the queues are actually stopped
+ 	 */
+-	if (amdgpu_ttm_tt_get_usermm(bo->tbo.ttm)) {
++	if (amdgpu_ttm_tt_is_userptr(bo->tbo.ttm)) {
+ 		mutex_lock(&mem->process_info->notifier_lock);
+ 		ret = mem->process_info->userptr_quiesce_error;
+ 		is_invalid_userptr = !!mem->invalid;
+@@ -2152,7 +2152,7 @@
+ 	 * the queues are still stopped and we can leave mapping for
+ 	 * the next restore worker
+ 	 */
+-	if (amdgpu_ttm_tt_get_usermm(bo->tbo.ttm) &&
++	if (amdgpu_ttm_tt_is_userptr(bo->tbo.ttm) &&
+ 	    bo->tbo.resource->mem_type == TTM_PL_SYSTEM)
+ 		is_invalid_userptr = true;
+ 
+@@ -2386,7 +2386,7 @@
+ 	int ret;
+ 	struct amdgpu_bo *bo = mem->bo;
+ 
+-	if (amdgpu_ttm_tt_get_usermm(bo->tbo.ttm)) {
++	if (amdgpu_ttm_tt_is_userptr(bo->tbo.ttm)) {
+ 		pr_err("userptr can't be mapped to kernel\n");
+ 		return -EINVAL;
+ 	}
+@@ -2627,7 +2627,8 @@
+ 
+ 		if (r) {
+ 			/* ESRCH is not a physical isolation receipt either. */
+-			WRITE_ONCE(process_info->userptr_quiesce_error, r);
++			WRITE_ONCE(process_info->userptr_quiesce_error, r);
++			cmpxchg(&process_info->gpuvm_retirement_error, 0, r);
+ 			pr_err("KFD retirement: userptr quiesce failed: %d; restore refused\n", r);
+ 			goto out_notifier;
+ 		}
+@@ -3016,7 +3017,8 @@
+ 
+ 	ret = kgd2kfd_resume_mm(mm);
+ 	if (ret) {
+-		WRITE_ONCE(process_info->userptr_quiesce_error, ret);
++		WRITE_ONCE(process_info->userptr_quiesce_error, ret);
++		cmpxchg(&process_info->gpuvm_retirement_error, 0, ret);
+ 		pr_err("%s: Failed to resume KFD\n", __func__);
+ 		/* No recovery from this failure. Probably the CP is
+ 		 * hanging. No point trying again.
+diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_object.c b/drivers/gpu/drm/amd/amdgpu/amdgpu_object.c
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu_object.c
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_object.c
+@@ -937,7 +937,7 @@
+ 	struct ttm_operation_ctx ctx = { false, false };
+ 	int r, i;
+ 
+-	if (amdgpu_ttm_tt_get_usermm(bo->tbo.ttm))
++	if (amdgpu_ttm_tt_is_userptr(bo->tbo.ttm))
+ 		return -EPERM;
+ 
+ 	/* Check domain to be pinned to against preferred domains */
