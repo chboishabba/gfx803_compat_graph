@@ -109,7 +109,8 @@ def main():
                   a.phase_timeout)
         effective = (kb / ".config").read_text().splitlines()
         required = ("CONFIG_HSA_AMD=y", "CONFIG_HMM_MIRROR=y",
-                    "CONFIG_DRM_AMDGPU_USERPTR=y")
+                    "CONFIG_DRM_AMDGPU_USERPTR=y", "CONFIG_PCI=y",
+                    "CONFIG_IOMMU_API=y", "CONFIG_INTEL_IOMMU=y")
         missing = [k for k in required if k not in effective]
         if not any(k in effective for k in
                    ("CONFIG_DRM_AMDGPU=y", "CONFIG_DRM_AMDGPU=m")):
@@ -133,7 +134,12 @@ def main():
                    "--target", "hsakmt", "hsa-runtime64"], a.phase_timeout)
         gpu_module = kb / "drivers/gpu/drm/amd/amdgpu/amdgpu.ko"
         kernel_binary = gpu_module if "CONFIG_DRM_AMDGPU=m" in effective else kb / "vmlinux"
-        artifacts = [kernel_binary, *rb.glob("libhsakmt/archive/libhsakmt.a"),
+        iommu_objects = [kb / "drivers/iommu/iommu.o",
+                         kb / "drivers/iommu/intel/iommu.o"]
+        if not all(v.is_file() for v in iommu_objects):
+            raise RuntimeError("terminal isolation producer objects not built")
+        artifacts = [kernel_binary, *iommu_objects,
+                     *rb.glob("libhsakmt/archive/libhsakmt.a"),
                      *rb.glob("rocr/lib/libhsa-runtime64.so.*")]
         if not kernel_binary.is_file() or not any(
                 v.name == "libhsakmt.a" for v in artifacts) or not any(
