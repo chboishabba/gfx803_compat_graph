@@ -423,7 +423,10 @@ diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd.h b/drivers/gpu/drm/amd/am
 diff --git a/drivers/gpu/drm/amd/amdkfd/kfd_device_queue_manager.c b/drivers/gpu/drm/amd/amdkfd/kfd_device_queue_manager.c
 --- a/drivers/gpu/drm/amd/amdkfd/kfd_device_queue_manager.c
 +++ b/drivers/gpu/drm/amd/amdkfd/kfd_device_queue_manager.c
-@@ -1500,1 +1500,29 @@
+@@ -1806,7 +1806,35 @@
+  * read side until the allocation-specific release transaction consumes it.
+  * Caller serializes KFD map/free/queue creation via process->mutex.
+  */
 -int kfd_hws_free_userptr(struct kfd_process_device *pdd, struct kgd_mem *mem,
 +/* Before any process-owned allocation or PT is released. */
 +int kfd_hws_close_process_vm(struct kfd_process_device *pdd)
@@ -454,17 +457,29 @@ diff --git a/drivers/gpu/drm/amd/amdkfd/kfd_device_queue_manager.c b/drivers/gpu
 +}
 +
 +int kfd_hws_free_userptr(struct kfd_process_device *pdd, struct kgd_mem *mem,
+ 			 u64 *size)
+ {
+ 	struct device_queue_manager *dqm = pdd->dev->dqm;
 diff --git a/drivers/gpu/drm/amd/amdkfd/kfd_priv.h b/drivers/gpu/drm/amd/amdkfd/kfd_priv.h
 --- a/drivers/gpu/drm/amd/amdkfd/kfd_priv.h
 +++ b/drivers/gpu/drm/amd/amdkfd/kfd_priv.h
-@@ -1400,1 +1400,2 @@
+@@ -1170,7 +1170,8 @@
+ int kfd_process_restore_queues(struct kfd_process *p);
+ int kfd_hws_free_userptr(struct kfd_process_device *pdd, struct kgd_mem *mem,
+ 			 u64 *size);
 -bool kfd_hws_pdd_retired(struct kfd_process_device *pdd);
 +bool kfd_hws_pdd_retired(struct kfd_process_device *pdd);
 +int kfd_hws_close_process_vm(struct kfd_process_device *pdd);
+ void kfd_suspend_all_processes(void);
+ int kfd_resume_all_processes(void);
+ 
 diff --git a/drivers/gpu/drm/amd/amdkfd/kfd_process.c b/drivers/gpu/drm/amd/amdkfd/kfd_process.c
 --- a/drivers/gpu/drm/amd/amdkfd/kfd_process.c
 +++ b/drivers/gpu/drm/amd/amdkfd/kfd_process.c
-@@ -1100,6 +1100,25 @@
+@@ -1370,12 +1370,31 @@
+ 	 */
+ 	kfd_debugfs_remove_process(p);
+ 	kfd_process_remove_sysfs(p);
 -	if (kfd_process_release_uncertain(p)) {
 -		ret = -EIO;
 -		goto retain;
@@ -496,3 +511,6 @@ diff --git a/drivers/gpu/drm/amd/amdkfd/kfd_process.c b/drivers/gpu/drm/amd/amdk
 +	}
 +
 +	/* Signal the eviction fence after user mode queues are
+ 	 * destroyed. This allows any BOs to be freed without
+ 	 * triggering pointless evictions or waiting for fences.
+ 	 */
