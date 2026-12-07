@@ -58,7 +58,7 @@ diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_ttm.c b/drivers/gpu/drm/amd/amdgp
 +	if (!gtt->physical_pin || !gtt->physical_owner ||
 +	    !gtt->physical_published || !gtt->userptr_dma_mapped ||
 +	    gtt->bound || gtt->offset != AMDGPU_BO_INVALID_OFFSET ||
-+	    bo->tbo.pin_count != 1)
++	    !bo->tbo.resource || bo->tbo.pin_count != 1)
 +		return -EOPNOTSUPP;
 +
 +	/* TTM's TT -> SYSTEM move consumes the original SG DMA mapping.
@@ -67,7 +67,7 @@ diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_ttm.c b/drivers/gpu/drm/amd/amdgp
 +	amdgpu_bo_placement_from_domain(bo, AMDGPU_GEM_DOMAIN_CPU);
 +	ret = ttm_bo_validate(&bo->tbo, &bo->placement, &ctx);
 +	if (ret || gtt->userptr_dma_mapped || gtt->bound ||
-+	    bo->tbo.resource->mem_type != TTM_PL_SYSTEM) {
++	    !bo->tbo.resource || bo->tbo.resource->mem_type != TTM_PL_SYSTEM) {
 +		ttm_bo_pin(&bo->tbo);
 +		return ret ? ret : -EIO;
 +	}
@@ -112,7 +112,7 @@ diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_ttm.c b/drivers/gpu/drm/amd/amdgp
 -		return 0;
 -
 -	addr = amdgpu_gmc_agp_addr(bo);
-+	if (gtt->physical_pin)
++	if (bo->ttm && gtt->physical_pin)
 +		return -EOPNOTSUPP;
 +	if (bo->resource->start != AMDGPU_BO_INVALID_OFFSET)
 +		return 0;
@@ -191,12 +191,12 @@ diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.c b/drivers/gpu/drm/
 +	struct drm_exec exec;
 +	int i, ret;
 +
-+	if (!va) {
-+		pr_err("Invalid VA when adding BO to VM\n");
 +	/* A local HWS scope cannot retire another device or process VM. */
 +	if (amdgpu_ttm_kfd_pin_live(mem->bo) &&
 +	    (adev != bo_adev || vm->process_info != mem->process_info))
 +		return -EOPNOTSUPP;
++	if (!va) {
++		pr_err("Invalid VA when adding BO to VM\n");
  		return -EINVAL;
  	}
  
