@@ -856,3 +856,14 @@ See [fence audit](GFX803_COORDINATED_DEVICE_STATE_RCA_20261201.md). 86 post-seco
 ## GTT backing lifetime
 
 See [backing audit](GFX803_GTT_BACKING_RECOVERY_20261201.md). stop_cpsch frees fence suballocation despite failed unmap; pool overlap witness added to existing Owner. Actual stale write unobserved, tests unexecuted, exact deployed source and complete retirement correction open.
+
+
+## 7 December — native reference acceptance and remaining physical ownership
+
+Source corrections: b01d0f21 / 63d5e6d3 prevent VI reset-domain skip and speculative cached invalidation success; fc011e59 retains ambiguous GFX8 AQL construction and callback-publication owners, corrects the thunk doorbell-map rollback to pass the pointer-encoded handle rather than a kernel queue ID, and closes thunk create admission on uncertain submitted creation. 99e5c355 disambiguates MallocedMemory and MappedMemory copy patch contexts. 0236aff7 includes the AQL correction in the ordered ROCr RFC series.
+
+Reference-source replay actually executed: 140/140 active Linux hunks, 14/14 separately replayed Linux candidate hunks, 282/282 active ROCr/thunk hunks on the pinned upstream reference. See [receipt](receipts/gfx803_native_reference_context_20261207.json). This is exact old-line context replacement, not native git apply, donor-overlay equivalence, compile, installed binary identity, fault injection, hardware recovery or performance. The stage tool remains offline and stages touched files only.
+
+The three Linux candidates remain separate. Native blockers are concrete: amdgpu_ttm_backend_unbind unmaps USERPTR SG/DMA before amdgpu_gart_unbind; void GART unbind/invalidate can skip on unplug/reset, and GFX8 PASID invalidation is a void register operation without a qualified completion receipt. A failed VM TLB flush can still enter amdgpu_vm_pt_free_list. Do not infer physical retirement from return propagation, a successful reset or the response register read. The HMM pin batch has preparation/accounting/identity/dirty release primitives but no qualified publication/release caller; its owner must survive every attachment and process/device teardown. Process release candidate retains remaining logical resources but cannot qualify device/module/MMU lifetime. Restore cannot charge an unrelated kworker as the originating owner. Already admitted ROCr/thunk creators, raw/direct clients and initialization/exit remain unqualified. Conservative create retention may intentionally refuse even some prepublication resource failures because native status does not distinguish their disposition.
+
+Build admission remains pending exact local donor/deployed source staging and compile, and physical run admission remains blocked. No GPU commands, CI, fault-lease relaxation, reset or production throughput qualification performed. Do not promote candidate patches into the active series until their actual owner and release consumers are complete.
