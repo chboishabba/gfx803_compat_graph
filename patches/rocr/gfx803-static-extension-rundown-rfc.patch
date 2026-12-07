@@ -6,18 +6,14 @@ diff --git a/projects/rocr-runtime/runtime/hsa-runtime/core/runtime/hsa.cpp b/pr
 --- a/projects/rocr-runtime/runtime/hsa-runtime/core/runtime/hsa.cpp
 +++ b/projects/rocr-runtime/runtime/hsa-runtime/core/runtime/hsa.cpp
 @@ -62,4 +62,5 @@
--#include "inc/hsa_ven_amd_aqlprofile.h"
--#include "core/inc/hsa_ext_amd_impl.h"
--
--namespace rocr {
-+#include "inc/hsa_ven_amd_aqlprofile.h"
-+#include "core/inc/hsa_ext_amd_impl.h"
+ #include "inc/hsa_ven_amd_aqlprofile.h"
+ #include "core/inc/hsa_ext_amd_impl.h"
 +#include "core/inc/hsa_table_interface.h"
-+
-+namespace rocr {
+ 
+ namespace rocr {
 @@ -400,95 +401,110 @@
--}
--
+ }
+ 
 -hsa_status_t hsa_system_get_major_extension_table(uint16_t extension, uint16_t version_major,
 -                                                  size_t table_length, void* table) {
 -  TRY;
@@ -104,15 +100,6 @@ diff --git a/projects/rocr-runtime/runtime/hsa-runtime/core/runtime/hsa.cpp b/pr
 -        hsa_ven_amd_loader_code_object_reader_create_from_file_with_offset_size;
 -    ext_table.hsa_ven_amd_loader_iterate_executables =
 -        hsa_ven_amd_loader_iterate_executables;
--
--    memcpy(table, &ext_table, Min(sizeof(ext_table), table_length));
--
--    return HSA_STATUS_SUCCESS;
--  }
--
--  if (extension == HSA_EXTENSION_AMD_AQLPROFILE) {
-+}
-+
 +// Direct extension-table clients do not necessarily pass through the
 +// exported status dispatch stubs. Retain the same rundown for the entire
 +// invocation, including any callback. Dynamic AQLProfile symbols have a
@@ -214,10 +201,10 @@ diff --git a/projects/rocr-runtime/runtime/hsa-runtime/core/runtime/hsa.cpp b/pr
 +        GuardedExtension<hsa_ven_amd_loader_code_object_reader_create_from_file_with_offset_size>::Call;
 +    ext_table.hsa_ven_amd_loader_iterate_executables =
 +        GuardedExtension<hsa_ven_amd_loader_iterate_executables>::Call;
-+
-+    memcpy(table, &ext_table, Min(sizeof(ext_table), table_length));
-+
-+    return HSA_STATUS_SUCCESS;
-+  }
-+
-+  if (extension == HSA_EXTENSION_AMD_AQLPROFILE) {
+ 
+     memcpy(table, &ext_table, Min(sizeof(ext_table), table_length));
+ 
+     return HSA_STATUS_SUCCESS;
+   }
+ 
+   if (extension == HSA_EXTENSION_AMD_AQLPROFILE) {
