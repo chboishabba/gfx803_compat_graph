@@ -203,7 +203,7 @@ diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_vm.c b/drivers/gpu/drm/amd/amdgpu
  	}
  
 
-@@ -1717,29 +1721,32 @@
+@@ -1717,31 +1721,36 @@
 -int amdgpu_vm_flush_compute_tlb(struct amdgpu_device *adev,
 -				struct amdgpu_vm *vm,
 -				uint32_t flush_type,
@@ -233,6 +233,8 @@ diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_vm.c b/drivers/gpu/drm/amd/amdgpu
 -		if (r)
 -			break;
 -	}
+-	return r;
+-}
 +int amdgpu_vm_flush_compute_tlb(struct amdgpu_device *adev,
 +				struct amdgpu_vm *vm,
 +				uint32_t flush_type,
@@ -265,6 +267,10 @@ diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_vm.c b/drivers/gpu/drm/amd/amdgpu
 +		if (r)
 +			break;
 +	}
++	if (!r && !legacy_vi)
++		atomic64_cmpxchg(&vm->kfd_last_flushed_seq, observed_seq, tlb_seq);
++	return r;
++}
 
 diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_gmc.c b/drivers/gpu/drm/amd/amdgpu/amdgpu_gmc.c
 --- a/drivers/gpu/drm/amd/amdgpu/amdgpu_gmc.c
