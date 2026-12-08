@@ -152,5 +152,47 @@ class DRMSeriesPatchGeometryTest(unittest.TestCase):
                     self.assertEqual((root / rel).read_text(), post, rel)
 
 
+
+    def test_ttm_device_header_exact_eof(self):
+        """Independent donor tail: #endif newline, no extra blank line."""
+        candidate = stage.ROOT / "patches/linux/gfx803-ttm-retained-copy-discharge-candidate.patch"
+        rel = "include/drm/ttm/ttm_device.h"
+        section = candidate.read_text().split("diff --git a/" + rel + " b/" + rel + "\n", 1)[1]
+        section = section.split("\ndiff --git ", 1)[0]
+        hunk = "@@ " + section.split("@@ ")[-1]
+        # The hunk header is relative to earlier hunks in the full patch.
+        # Isolate it without changing its old-side context.
+        hunk = hunk.replace("+302,9", "+300,9", 1)
+        tail = (
+            "\t\t    struct drm_vma_offset_manager *vma_manager,\n"
+            "\t\t    unsigned int alloc_flags);\n"
+            "void ttm_device_fini(struct ttm_device *bdev);\n"
+            "void ttm_device_clear_dma_mappings(struct ttm_device *bdev);\n"
+            "\n#endif\n"
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            header = root / rel
+            header.parent.mkdir(parents=True)
+            prefix = "/* fixture */\n" * 299
+            header.write_text(prefix + tail)
+            isolated = root / "eof.patch"
+            isolated.write_text(
+                f"diff --git a/{rel} b/{rel}\n--- a/{rel}\n+++ b/{rel}\n"
+                + hunk + "\n"
+            )
+            for flags in (["--check"], []):
+                subprocess.run(["git", "apply", *flags, str(isolated)],
+                               cwd=root, check=True, timeout=90)
+            expected = tail.replace(
+                "\n\n#endif\n",
+                "\nbool ttm_device_owned_resv_pending(struct ttm_device *bdev);\n"
+                "/* Live native parent, with terminal teardown excluded. */\n"
+                "unsigned int ttm_device_retry_owned_resv(struct ttm_device *bdev);\n"
+                "\n#endif\n",
+            )
+            self.assertEqual(header.read_text(), prefix + expected)
+
+
 if __name__ == '__main__':
     unittest.main()
