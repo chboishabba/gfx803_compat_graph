@@ -672,3 +672,8 @@ P0 initiating producer: use retained raw artifacts to bind segment 77 to exact r
 
 ### 7 December — changed-topology independent capture
 Reuse existing watch-amdgpu-devcoredump.sh intent, now bounded single-device capture in scripts/gfx803_bounded_devcoredump.py. Explicit operator-started companion, local durable receipt before journald, bounded read and size cap, no sysfs write/reset. Requires separate process, existing local output directory, permissions and ready.json before admitted child. No GPU run; no claim of devcoredump availability. CPU fixture tests in tests/test_gfx803_bounded_devcoredump.py. Core diagnostic commit 32656cb5519c2e017fd28e9bf5e06a8ca159690e; LILA 61efbda1ec236dda25a6bea09152cdc385d9814a. Original checkpoint unchanged; source/spec transition, actual host capture, route/sign parity and >=900 tok/s all remain open. Do not retry original dedicated queue.
+
+
+### 8 December — DRM/RADV close lifetime boundary
+
+See [native crash and PASID lifetime](GFX803_DRM_NATIVE_CRASH_P0_20261208.md). Exact v7.3 source ordering candidate separates lookup detachment from identifier recycle after VM finalization; fixes open PD lock unwind. Separate unqualified RFC only. PID6415 historical physical retirement not certified. Native DRM publication/retirement evidence and actual parent closure remain P0. No device clearance or GPU launch.

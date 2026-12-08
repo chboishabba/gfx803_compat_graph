@@ -1,0 +1,72 @@
+Subject: [RFC CANDIDATE, NOT FOR DEPLOYMENT] drm/amdgpu: separate PASID lookup detach from recycle across VM fini
+
+Exact Linux v7.3 donor. Preserve existing delayed-release fence semantics; this is a lifetime-ordering correction, not physical retirement or a fix for the observed RADV crash. Also unwind drm_exec on failed open-side PD lock. No new waits or reset.
+
+diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_ids.c b/drivers/gpu/drm/amd/amdgpu/amdgpu_ids.c
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu_ids.c
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_ids.c
+@@ -119,1 +119,1 @@
+-static void amdgpu_pasid_clear_owner(u32 pasid)
++void amdgpu_pasid_clear_owner(u32 pasid)
+diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_ids.h b/drivers/gpu/drm/amd/amdgpu/amdgpu_ids.h
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu_ids.h
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_ids.h
+@@ -78,1 +78,2 @@
+-void amdgpu_pasid_free(u32 pasid);
++void amdgpu_pasid_free(u32 pasid);
++void amdgpu_pasid_clear_owner(u32 pasid);
+diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_kms.c b/drivers/gpu/drm/amd/amdgpu/amdgpu_kms.c
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu_kms.c
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_kms.c
+@@ -1511,4 +1511,6 @@
+-		r = amdgpu_vm_lock_pd(&fpriv->vm, &exec, 0);
+-		drm_exec_retry_on_contention(&exec);
+-		if (unlikely(r))
+-			goto error_vm;
++		r = amdgpu_vm_lock_pd(&fpriv->vm, &exec, 0);
++		drm_exec_retry_on_contention(&exec);
++		if (unlikely(r)) {
++			drm_exec_fini(&exec);
++			goto error_vm;
++		}
+@@ -1551,7 +1553,13 @@
+-error_vm:
+-	if (pasid) {
+-		amdgpu_pasid_free(pasid);
+-		pasid = 0;
+-	}
+-
+-	amdgpu_vm_fini(adev, &fpriv->vm);
++error_vm:
++	/* Unpublish the owner before teardown, but retain its numeric PASID
++	 * and reservation through the original VM finalization. */
++	{
++		struct amdgpu_bo *error_pd = amdgpu_bo_ref(fpriv->vm.root.bo);
++
++		if (pasid)
++			amdgpu_pasid_clear_owner(pasid);
++		amdgpu_vm_fini(adev, &fpriv->vm);
++		if (pasid)
++			amdgpu_pasid_free_delayed(error_pd->tbo.base.resv, pasid);
++		amdgpu_bo_unref(&error_pd);
++	}
+@@ -1614,7 +1622,12 @@
+-	amdgpu_ctx_mgr_fini(&fpriv->ctx_mgr);
+-
+-	if (pasid)
+-		amdgpu_pasid_free_delayed(pd->tbo.base.resv, pasid);
+-
+-	amdgpu_vm_fini(adev, &fpriv->vm);
+-	amdgpu_bo_unref(&pd);
++	amdgpu_ctx_mgr_fini(&fpriv->ctx_mgr);
++
++	/* Detach lookup authority now. Do not let a completed fence (or an
++	 * empty reservation) recycle the numeric identifier while vm_fini
++	 * can still consume its VM-local update or TLB state. */
++	if (pasid)
++		amdgpu_pasid_clear_owner(pasid);
++
++	amdgpu_vm_fini(adev, &fpriv->vm);
++	if (pasid)
++		amdgpu_pasid_free_delayed(pd->tbo.base.resv, pasid);
++	amdgpu_bo_unref(&pd);

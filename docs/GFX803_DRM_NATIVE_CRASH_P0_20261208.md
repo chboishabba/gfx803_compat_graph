@@ -1,0 +1,30 @@
+# GFX803 P0: DRM native crash, PASID lifetime and retirement (8 December 2026)
+
+## Actual incident, separate from KFD hang
+
+LeechTransformer evidence PR6 86f01e593e1afa917e3d3254f5e8011f86704fe5 documents Paper9 PID6415, boot c788885e-448f-49f0-83bc-a2349c3a6581, core 8ab698030d30c6bef55c63131500c2c4a668d809, RADV build a25872a9e22dc4cd4a2ebb9a49170caa56dcd54c, offset 0x192966, SIGSEGV at null+0x40 during compute pipeline creation. Passive audit reported PID absent, no KFD processes, no fault lines in 1041 boot rows and 41 gap rows, devcoredump disabled. Not a physical retirement proof. Application source reconstruction: first dense FP64 projection n=1024, original compile_audio_projection adds audio_magnitude and audio_project to mixed radix n=512. ResidentFourier builds sorted unique shader kinds before recording metadata transfers. Source-level application submission absence before crash is consistent with that stack, but exact historical native ioctl and shader invocation are not recorded. The first candidate is audio_magnitude, not necessarily the failing pipeline. Do not infer zero internal driver work.
+
+## Exact Linux v7.3 audit
+
+Retrieved actual donor files from torvalds/linux v7.3. Blob identities:
+- drivers/gpu/drm/amd/amdgpu/amdgpu_ids.c: 8a2d64f0ebc3fc7efb5ad3bfe74206b703fb5551
+- drivers/gpu/drm/amd/amdgpu/amdgpu_ids.h: 4b55d0d9703a3385eaf2d24dbfad7d9a2bc114eb
+- drivers/gpu/drm/amd/amdgpu/amdgpu_kms.c: 7c081b338fe2e50db9c96406796d7e05842152f7
+
+amdgpu_cs_parser_bos reserves root PD with drm_exec; amdgpu_cs_submit publishes all gang finished fences to every locked object before scheduler enqueue. amdgpu_vm_pt allocation shares root reservation, so normal TTM retirement has a real existing owner. amdgpu_vm_pt_free_root walks all child PT objects, not just the root. A root BO reference alone is NOT physical ownership of all backing. amdgpu_vm_wait_idle flushes scheduler entities; not hardware completion. TTM delayed delete waits for reservation fence signalling, not necessarily successful execution. Error signalling can also represent never-executed cancellation, so indiscriminate treating all error fences as physical failure is not a repair.
+
+Concrete ordering defect in actual v7.3: amdgpu_driver_postclose_kms calls amdgpu_pasid_free_delayed before amdgpu_vm_fini; the delayed free function can recycle immediately on no fence, or asynchronously as its existing snapshot completes. VM finalization has separate last_unlocked and last_tlb_flush waits and callback synchronization. Thus current order admits identifier reuse before finalization returns unless additional invariants exclude it. This is a source-level ordering counterexample, not a reproduced physical defect. Open error path directly frees PASID before VM fini and a failed PD-lock path skips drm_exec_fini. Existing clear-owner helper stores NULL in allocating XArray while keeping number reserved. Reuse it; do not invent a second PASID allocator.
+
+New separate candidate gfx803-drm-pasid-close-order-candidate.patch exports that helper to AMDGPU internal header, detaches old lookup before VM fini while retaining PASID allocation, retains root BO reference through finalization, only then invokes existing delayed-release path on the actual reservation. Same ordering on open-error path; unwind drm_exec before VM finalization if PD lock fails. No new waits, reset, or arbitrary close-time hardware idle under context mutex. This eliminates the early PASID-release call ordering but does not prove all hardware work is retired: existing delayed-free status semantics, parent failure, complete backing closure and native observation still need qualification. Not applied or compiled against deployed CachyOS. Do not add to active series or qualification build until stacked hunk and source review.
+
+Upstream donor/attribution: May 2026 Vitaly Prosyak close-race report, https://mail-archive.com/amd-gfx@lists.freedesktop.org/msg143286.html ; Christian König's fencing/TTM objection https://www.mail-archive.com/amd-gfx@lists.freedesktop.org/msg143320.html . Do not adopt unconditional context wait under mutex.
+
+## Whole closure, not another reboot policy
+
+1. Bind exact current and historical DRM file identity (not PID alone), device, PASID, VM generation, scheduler jobs, reservation fences and child PT/backing ownership before publication. Existing KFD HWS candidate is not a DRM/RADV retirement producer.
+2. Consume native successful hardware execution or independently proved never-published cancellation, not simply signaled errors. Preserve reset/observer-loss ambiguity. Capture VM last-unlocked/update/TLB and all relevant root reservation fence dependencies before teardown destroys history. Avoid tail-fence-only inference across gang/VM/internal jobs. Reuse existing root reservation/eviction locking and checked fence helper where actually applicable.
+3. Prevent future publication after owner seal; drain bounded and retain exact backing until retirement. Final DRM release and PCI remove are not veto-capable simply by returning an errno; native parent/TTM containment must own the resources that survive these callbacks. No unconditional leak as terminal solution.
+4. Export generation-scoped positive completion from actual native consumers, independently join process group and observer evidence, distinguish known never-published, retired, uncertain and faulted. No retroactive fabrication from a clean journal. Current PID6415 lacks publication/retirement history; passive checks cannot close it. Do not deploy candidate, clear latch, reset, retry or reboot merely for diagnosis.
+5. Compiler cause remains a parallel P0: reconstruct candidate FP64 SPIR-V from old build cache and exact source, resolve matching ELF build-id debug symbols, inspect actual native instruction/caller. Do not change precision or suppress compiler optimization blindly.
+
+No CI or GPU commands. The original LILA and Fourier host acceptances remain valid. Native source implementation/qualification belongs here, not another generic LILA guard.
