@@ -105,7 +105,7 @@ diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_vm.c b/drivers/gpu/drm/amd/amdgpu
  				false, &root, xcp_id);
  	if (r)
  		goto error_free_delayed;
-@@ -2773,10 +2774,11 @@
+@@ -2773,16 +2774,26 @@
  	struct amdgpu_bo_va_mapping *mapping, *tmp;
  	bool prt_fini_needed = !!adev->gmc.gmc_funcs->set_prt;
  	struct amdgpu_bo *root;
@@ -118,11 +118,6 @@ diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_vm.c b/drivers/gpu/drm/amd/amdgpu
 +
 +	trace_amdgpu_vm_retirement_observe(adev, vm, "vm_fini_begin", NULL, 0, 0);
 +	amdgpu_amdkfd_gpuvm_destroy_cb(adev, vm);
- 
- 	root = amdgpu_bo_ref(vm->root.bo);
- 	amdgpu_bo_reserve(root, true);
-@@ -2779,10 +2781,19 @@
- 	amdgpu_amdkfd_gpuvm_destroy_cb(adev, vm);
  
  	root = amdgpu_bo_ref(vm->root.bo);
 -	amdgpu_bo_reserve(root, true);
@@ -207,18 +202,13 @@ diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_kms.c b/drivers/gpu/drm/amd/amdgp
  	drm_exec_until_all_locked(&exec) {
  		r = amdgpu_vm_lock_pd(&fpriv->vm, &exec, 0);
  		drm_exec_retry_on_contention(&exec);
-@@ -1547,8 +1549,9 @@
- 	amdgpu_evf_mgr_init(&fpriv->evf_mgr);
- 	amdgpu_ctx_mgr_init(&fpriv->ctx_mgr, adev);
+@@ -1549,5 +1551,6 @@
  
--	file_priv->driver_priv = fpriv;
--	goto out_suspend;
-+	file_priv->driver_priv = fpriv;
+ 	file_priv->driver_priv = fpriv;
 +	trace_amdgpu_vm_retirement_observe(adev, &fpriv->vm, "file_open_return", NULL, 0, 0);
-+	goto out_suspend;
+ 	goto out_suspend;
  
  error_vm:
- 	/* Unpublish the owner before teardown, but retain its numeric PASID
 @@ -1612,8 +1615,9 @@
  
  	amdgpu_seq64_unmap(adev, fpriv);
