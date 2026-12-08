@@ -1,0 +1,63 @@
+{
+  "schema": "gfx803.drm.operator-linkage-report.v1",
+  "candidate_pin": "54e1c0d35008ab63bb07b454df5019fffe62a495",
+  "harness_pin": "3c1df12247464a922da9fde2a391f11775618cd5",
+  "operator_report_section": 97,
+  "evidence_class": "operator-reported local execution and artifact hashes; raw files and logs not independently retrieved",
+  "build_dir": "/mnt/truenas/comet-net/gfx803_drm_qual_build_54e1c0d3/linux-build",
+  "kernel_linked": true,
+  "modules_linked": true,
+  "modpost_pass": true,
+  "btf_pass": true,
+  "modules_make_exit": 0,
+  "original_harness_complete_pass": false,
+  "relocation": {
+    "from": "/var/tmp",
+    "to": "/mnt/truenas/comet-net",
+    "object_hash_mismatch": "dma-fence-array.o",
+    "operator_attributed_cause": "Kbuild rebuilt after path change",
+    "original_hash_chain_intact": false
+  },
+  "tasks": {
+    "vmlinux_and_timed_out_modules": "task-9554",
+    "direct_modules_completion": "task-9569"
+  },
+  "artifacts": [
+    {
+      "path": "vmlinux",
+      "reported_size": "511M",
+      "reported_sha256": "754ddaf18894f246f044ef488b80d1374d26425685d5b32a1b978d9b86e0a5d3",
+      "independently_verified": false
+    },
+    {
+      "path": "Module.symvers",
+      "reported_size": "2.2M",
+      "reported_sha256": "9f8a948542c16854b07539ef0d730aa7e1231708b321ac4e6f29790b49864b7d",
+      "independently_verified": false
+    },
+    {
+      "path": "drivers/gpu/drm/amd/amdgpu/amdgpu.ko",
+      "reported_size": "809M",
+      "reported_sha256": "3633b365b1ede16f1acef12fd2d0da002ad32333bd25ff0c489378e3fc5f3881",
+      "independently_verified": false
+    },
+    {
+      "path": "drivers/gpu/drm/ttm/ttm.ko",
+      "reported_size": "4.2M",
+      "reported_sha256": "bb92ecb2d5c61fd31f184a3f64172ab08643b35d969748ffe5c29d01b2eb0f74",
+      "independently_verified": false
+    },
+    {
+      "path": "drivers/gpu/drm/scheduler/gpu-sched.ko",
+      "reported_size": "1.9M",
+      "reported_sha256": "39dcbd6c3afee33231b0f32d3b7a8a10bd9ca4d3ae984855bae5938a171007e6",
+      "independently_verified": false
+    }
+  ],
+  "kunit_executed": false,
+  "deployment_authorized": false,
+  "gpu_executed": false,
+  "physical_retirement_certified": false,
+  "same_boot_admitted": false,
+  "lease_modified": false
+}
