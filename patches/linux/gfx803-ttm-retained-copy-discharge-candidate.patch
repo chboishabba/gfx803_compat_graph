@@ -273,7 +273,7 @@ diff --git a/include/drm/ttm/ttm_device.h b/include/drm/ttm/ttm_device.h
  
  	/**
  	 * @dev_mapping: A pointer to the struct address_space for invalidating
-@@ -300,7 +302,10 @@
+@@ -300,6 +302,9 @@
  		    struct drm_vma_offset_manager *vma_manager,
  		    unsigned int alloc_flags);
  void ttm_device_fini(struct ttm_device *bdev);
@@ -283,7 +283,6 @@ diff --git a/include/drm/ttm/ttm_device.h b/include/drm/ttm/ttm_device.h
 +unsigned int ttm_device_retry_owned_resv(struct ttm_device *bdev);
  
  #endif
- 
 diff --git a/drivers/gpu/drm/ttm/ttm_device.c b/drivers/gpu/drm/ttm/ttm_device.c
 --- a/drivers/gpu/drm/ttm/ttm_device.c
 +++ b/drivers/gpu/drm/ttm/ttm_device.c
