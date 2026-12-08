@@ -1,0 +1,1298 @@
+Subject: [RFC CANDIDATE, NOT FOR DEPLOYMENT] drm/amdgpu/vi: seal covered VM-associated publication before DRM close
+
+Reuse the actual VM lifetime and native entrypoints. A per-VM rwsem excludes covered VMID assignment, IB emission, and PDE/PTE update entrypoints across the close seal. No release decision uses this seal. Does not cover KFD/AQL, firmware, other VMs, independent internal jobs, callbacks or already committed work. Writer acquisition unbounded; lock-order and kernel build unqualified.
+
+diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_vm.h b/drivers/gpu/drm/amd/amdgpu/amdgpu_vm.h
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu_vm.h
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_vm.h
+@@ -26,7 +26,8 @@
+ 
+ #include <linux/idr.h>
+ #include <linux/kfifo.h>
+-#include <linux/rbtree.h>
++#include <linux/rbtree.h>
++#include <linux/rwsem.h>
+ #include <drm/gpu_scheduler.h>
+ #include <drm/drm_file.h>
+ #include <drm/ttm/ttm_bo.h>
+@@ -396,7 +397,10 @@
+ 	 * Pending PTs remain tree-owned; no later live publication on error.
+ 	 */
+ 	struct list_head	tlb_retained_pt;
+-	int			tlb_retirement_error;
++	int			tlb_retirement_error;
++	/* VI VM-associated publication only; not a hardware drain. */
++	struct rw_semaphore	retirement_publish_sem;
++	bool			retirement_publish_closed;
+ 
+ 	/* contains the page directory */
+ 	struct amdgpu_vm_bo_base     root;
+@@ -505,7 +509,10 @@
+ long amdgpu_vm_wait_idle(struct amdgpu_vm *vm, long timeout);
+ int amdgpu_vm_init(struct amdgpu_device *adev, struct amdgpu_vm *vm, int32_t xcp_id);
+ int amdgpu_vm_make_compute(struct amdgpu_device *adev, struct amdgpu_vm *vm);
+-void amdgpu_vm_fini(struct amdgpu_device *adev, struct amdgpu_vm *vm);
++void amdgpu_vm_fini(struct amdgpu_device *adev, struct amdgpu_vm *vm);
++int amdgpu_vm_retirement_enter(struct amdgpu_device *adev, struct amdgpu_vm *vm);
++void amdgpu_vm_retirement_exit(struct amdgpu_device *adev, struct amdgpu_vm *vm);
++void amdgpu_vm_retirement_seal(struct amdgpu_device *adev, struct amdgpu_vm *vm);
+ int amdgpu_vm_lock_pd(struct amdgpu_vm *vm, struct drm_exec *exec,
+ 		      unsigned int num_fences);
+ int amdgpu_vm_lock_individual(struct amdgpu_vm *vm, struct drm_exec *exec,
+diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_vm.c b/drivers/gpu/drm/amd/amdgpu/amdgpu_vm.c
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu_vm.c
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_vm.c
+@@ -592,10 +592,12 @@
+ 	int r;
+ 
+ 	dma_resv_assert_held(vm->root.bo->tbo.base.resv);
+-	r = READ_ONCE(vm->tlb_retirement_error);
+-	if (r)
+-		return r;
+-	if (vm->generation != new_vm_generation) {
++	r = READ_ONCE(vm->tlb_retirement_error);
++	if (r)
++		return r;
++	if (READ_ONCE(vm->retirement_publish_closed))
++		return -ESHUTDOWN;
++	if (vm->generation != new_vm_generation) {
+ 		vm->generation = new_vm_generation;
+ 		amdgpu_vm_bo_reset_state_machine(vm);
+ 		amdgpu_vm_fini_entities(vm);
+@@ -681,7 +683,8 @@
+ 	amdgpu_vm_assert_locked(vm);
+ 
+ 	amdgpu_vm_eviction_lock(vm);
+-	ret = !vm->evicting && !READ_ONCE(vm->tlb_retirement_error);
++	ret = !vm->evicting && !READ_ONCE(vm->tlb_retirement_error) &&
++	      !READ_ONCE(vm->retirement_publish_closed);
+ 	amdgpu_vm_eviction_unlock(vm);
+ 
+ 	ret &= list_empty(&vm->kernel.evicted);
+@@ -995,60 +998,105 @@
+  * Returns:
+  * 0 for success, error for failure.
+  */
+-int amdgpu_vm_update_pdes(struct amdgpu_device *adev,
++/* Keep this gate distinct from reservation and hardware fences.
++ * It excludes CPU publication through the covered VM-associated paths
++ * after seal returns. Trylock avoids waiting for close under a BO lock.
++ * Already committed GPU work still needs independent retirement.
++ */
++int amdgpu_vm_retirement_enter(struct amdgpu_device *adev, struct amdgpu_vm *vm)
++{
++	int r;
++
++	if (adev->family != AMDGPU_FAMILY_VI)
++		return 0;
++	if (!down_read_trylock(&vm->retirement_publish_sem))
++		return -EBUSY;
++	r = READ_ONCE(vm->tlb_retirement_error);
++	if (!r && READ_ONCE(vm->retirement_publish_closed))
++		r = -ESHUTDOWN;
++	if (r)
++		up_read(&vm->retirement_publish_sem);
++	return r;
++}
++
++void amdgpu_vm_retirement_exit(struct amdgpu_device *adev, struct amdgpu_vm *vm)
++{
++	if (adev->family == AMDGPU_FAMILY_VI)
++		up_read(&vm->retirement_publish_sem);
++}
++
++void amdgpu_vm_retirement_seal(struct amdgpu_device *adev, struct amdgpu_vm *vm)
++{
++	if (adev->family != AMDGPU_FAMILY_VI)
++		return;
++	/* Called by DRM file close outside BO and VM eviction locks.
++	 * This writer lock has no deadline; not a bounded HW wait. */
++	down_write(&vm->retirement_publish_sem);
++	WRITE_ONCE(vm->retirement_publish_closed, true);
++	up_write(&vm->retirement_publish_sem);
++}
++
++int amdgpu_vm_update_pdes(struct amdgpu_device *adev,
+-			  struct amdgpu_vm *vm, bool immediate)
+-{
+-	struct amdgpu_vm_update_params params;
+-	struct amdgpu_vm_bo_base *entry, *tmp;
+-	bool flush_tlb_needed = false;
+-	int r, idx;
+-
+-	amdgpu_vm_assert_locked(vm);
+-
+-	r = READ_ONCE(vm->tlb_retirement_error);
+-	if (r)
+-		return r;
+-	if (list_empty(&vm->kernel.needs_update))
+-		return 0;
+-
+-	if (!drm_dev_enter(adev_to_drm(adev), &idx))
+-		return -ENODEV;
+-
+-	memset(&params, 0, sizeof(params));
+-	params.adev = adev;
+-	params.vm = vm;
+-	params.immediate = immediate;
+-
+-	r = vm->update_funcs->prepare(&params, NULL,
+-				      AMDGPU_KERNEL_JOB_ID_VM_UPDATE_PDES);
+-	if (r)
+-		goto error;
+-
+-	list_for_each_entry(entry, &vm->kernel.needs_update, vm_status) {
+-		/* vm_flush_needed after updating moved PDEs */
+-		flush_tlb_needed |= entry->moved;
+-
+-		r = amdgpu_vm_pde_update(&params, entry);
+-		if (r)
+-			goto error;
+-	}
+-
+-	r = vm->update_funcs->commit(&params, &vm->last_update);
+-	if (r)
+-		goto error;
+-
+-	if (flush_tlb_needed)
+-		atomic64_inc(&vm->tlb_seq);
+-
+-	list_for_each_entry_safe(entry, tmp, &vm->kernel.needs_update,
+-				 vm_status)
+-		amdgpu_vm_bo_idle(entry);
+-
+-error:
+-	drm_dev_exit(idx);
+-	return r;
+-}
+-
++			  struct amdgpu_vm *vm, bool immediate)
++{
++	struct amdgpu_vm_update_params params;
++	struct amdgpu_vm_bo_base *entry, *tmp;
++	bool flush_tlb_needed = false;
++	int r, idx;
++
++	amdgpu_vm_assert_locked(vm);
++
++	r = READ_ONCE(vm->tlb_retirement_error);
++	if (r)
++		return r;
++	if (list_empty(&vm->kernel.needs_update))
++		return 0;
++
++	if (!drm_dev_enter(adev_to_drm(adev), &idx))
++		return -ENODEV;
++
++	r = amdgpu_vm_retirement_enter(adev, vm);
++	if (r) {
++		drm_dev_exit(idx);
++		return r;
++	}
++
++	memset(&params, 0, sizeof(params));
++	params.adev = adev;
++	params.vm = vm;
++	params.immediate = immediate;
++
++	r = vm->update_funcs->prepare(&params, NULL,
++				      AMDGPU_KERNEL_JOB_ID_VM_UPDATE_PDES);
++	if (r)
++		goto error;
++
++	list_for_each_entry(entry, &vm->kernel.needs_update, vm_status) {
++		/* vm_flush_needed after updating moved PDEs */
++		flush_tlb_needed |= entry->moved;
++
++		r = amdgpu_vm_pde_update(&params, entry);
++		if (r)
++			goto error;
++	}
++
++	r = vm->update_funcs->commit(&params, &vm->last_update);
++	if (r)
++		goto error;
++
++	if (flush_tlb_needed)
++		atomic64_inc(&vm->tlb_seq);
++
++	list_for_each_entry_safe(entry, tmp, &vm->kernel.needs_update,
++				 vm_status)
++		amdgpu_vm_bo_idle(entry);
++
++error:
++	amdgpu_vm_retirement_exit(adev, vm);
++	drm_dev_exit(idx);
++	return r;
++}
++
+ /**
+  * amdgpu_vm_tlb_seq_cb - make sure to increment tlb sequence
+  * @fence: unused
+@@ -1133,160 +1181,167 @@
+  * Returns:
+  * 0 for success, negative erro code for failure.
+  */
+-int amdgpu_vm_update_range(struct amdgpu_device *adev, struct amdgpu_vm *vm,
+-			   bool immediate, bool unlocked, bool flush_tlb,
+-			   bool allow_override, struct amdgpu_sync *sync,
+-			   uint64_t start, uint64_t last, uint64_t flags,
+-			   uint64_t offset, uint64_t vram_base,
+-			   struct ttm_resource *res, dma_addr_t *pages_addr,
+-			   struct dma_fence **fence)
+-{
+-	struct amdgpu_vm_tlb_seq_struct *tlb_cb;
+-	struct amdgpu_vm_update_params params;
+-	struct amdgpu_res_cursor cursor;
+-	int r, idx;
+-
+-	if (!drm_dev_enter(adev_to_drm(adev), &idx))
+-		return -ENODEV;
+-
+-	tlb_cb = kmalloc_obj(*tlb_cb);
+-	if (!tlb_cb) {
+-		drm_dev_exit(idx);
+-		return -ENOMEM;
+-	}
+-
+-	/* Vega20+XGMI where PTEs get inadvertently cached in L2 texture cache,
+-	 * heavy-weight flush TLB unconditionally.
+-	 */
+-	flush_tlb |= adev->gmc.xgmi.num_physical_nodes &&
+-		     amdgpu_ip_version(adev, GC_HWIP, 0) == IP_VERSION(9, 4, 0);
+-
+-	/*
+-	 * On GFX8 and older any 8 PTE block with a valid bit set enters the TLB
+-	 */
+-	flush_tlb |= amdgpu_ip_version(adev, GC_HWIP, 0) < IP_VERSION(9, 0, 0);
+-
+-	memset(&params, 0, sizeof(params));
+-	params.adev = adev;
+-	params.vm = vm;
+-	params.immediate = immediate;
+-	params.pages_addr = pages_addr;
+-	params.unlocked = unlocked;
+-	params.needs_flush = flush_tlb;
+-	params.override_pte = allow_override && adev->gmc.override_pte;
+-	INIT_LIST_HEAD(&params.tlb_flush_waitlist);
+-
+-	amdgpu_vm_eviction_lock(vm);
+-	r = READ_ONCE(vm->tlb_retirement_error);
+-	if (r)
+-		goto error_free;
+-	if (vm->evicting) {
+-		r = -EBUSY;
+-		goto error_free;
+-	}
+-
+-	if (!unlocked && !dma_fence_is_signaled(vm->last_unlocked)) {
+-		struct dma_fence *tmp = dma_fence_get_stub();
+-
+-		amdgpu_bo_fence(vm->root.bo, vm->last_unlocked, true);
+-		swap(vm->last_unlocked, tmp);
+-		dma_fence_put(tmp);
+-	}
+-
+-	r = vm->update_funcs->prepare(&params, sync,
+-				      AMDGPU_KERNEL_JOB_ID_VM_UPDATE_RANGE);
+-	if (r)
+-		goto error_free;
+-
+-	amdgpu_res_first(pages_addr ? NULL : res, offset,
+-			 (last - start + 1) * AMDGPU_GPU_PAGE_SIZE, &cursor);
+-	while (cursor.remaining) {
+-		uint64_t tmp, num_entries, addr;
+-
+-		num_entries = cursor.size >> AMDGPU_GPU_PAGE_SHIFT;
+-		if (pages_addr) {
+-			bool contiguous = true;
+-
+-			if (num_entries > AMDGPU_GPU_PAGES_IN_CPU_PAGE) {
+-				uint64_t pfn = cursor.start >> PAGE_SHIFT;
+-				uint64_t count;
+-
+-				contiguous = pages_addr[pfn + 1] ==
+-					pages_addr[pfn] + PAGE_SIZE;
+-
+-				tmp = num_entries /
+-					AMDGPU_GPU_PAGES_IN_CPU_PAGE;
+-				for (count = 2; count < tmp; ++count) {
+-					uint64_t idx = pfn + count;
+-
+-					if (contiguous != (pages_addr[idx] ==
+-					    pages_addr[idx - 1] + PAGE_SIZE))
+-						break;
+-				}
+-				if (!contiguous)
+-					count--;
+-				num_entries = count *
+-					AMDGPU_GPU_PAGES_IN_CPU_PAGE;
+-			}
+-
+-			if (!contiguous) {
+-				addr = cursor.start;
+-				params.pages_addr = pages_addr;
+-			} else {
+-				addr = pages_addr[cursor.start >> PAGE_SHIFT];
+-				params.pages_addr = NULL;
+-			}
+-
+-		} else if (flags & (AMDGPU_PTE_VALID | AMDGPU_PTE_PRT_FLAG(adev))) {
+-			addr = vram_base + cursor.start;
+-		} else {
+-			addr = 0;
+-		}
+-
+-		tmp = start + num_entries;
+-		r = amdgpu_vm_ptes_update(&params, start, tmp, addr, flags);
+-		if (r)
+-			goto error_free;
+-
+-		amdgpu_res_next(&cursor, num_entries * AMDGPU_GPU_PAGE_SIZE);
+-		start = tmp;
+-	}
+-
+-	r = vm->update_funcs->commit(&params, fence);
+-	if (r)
+-		goto error_free;
+-
+-	if (params.needs_flush) {
+-		amdgpu_vm_tlb_flush(&params, fence, tlb_cb);
+-		tlb_cb = NULL;
+-	}
+-
+-	/* VI has no qualified checked translation retirement producer.
+-	 * Do not detach/release collapsed child PTs on a void request.
+-	 * This qualification-only branch deliberately refuses the update
+-	 * after retaining native ownership; not a production release path. */
+-	if (adev->family == AMDGPU_FAMILY_VI &&
+-	    !list_empty(&params.tlb_flush_waitlist)) {
+-		r = -EOPNOTSUPP;
+-		goto error_free;
+-	}
+-	amdgpu_vm_pt_free_list(adev, &params);
+-
+-error_free:
+-	/* Never leave intrusive links in a returned stack-local list. The
+-	 * original tree still owns the PT BOs and parent references. */
+-	if (r && !list_empty(&params.tlb_flush_waitlist)) {
+-		list_splice_tail_init(&params.tlb_flush_waitlist,
+-				      &vm->tlb_retained_pt);
+-		if (!vm->tlb_retirement_error)
+-			WRITE_ONCE(vm->tlb_retirement_error, r);
+-	}
+-	kfree(tlb_cb);
+-	amdgpu_vm_eviction_unlock(vm);
+-	drm_dev_exit(idx);
+-	return r;
+-}
+-
++int amdgpu_vm_update_range(struct amdgpu_device *adev, struct amdgpu_vm *vm,
++			   bool immediate, bool unlocked, bool flush_tlb,
++			   bool allow_override, struct amdgpu_sync *sync,
++			   uint64_t start, uint64_t last, uint64_t flags,
++			   uint64_t offset, uint64_t vram_base,
++			   struct ttm_resource *res, dma_addr_t *pages_addr,
++			   struct dma_fence **fence)
++{
++	struct amdgpu_vm_tlb_seq_struct *tlb_cb;
++	struct amdgpu_vm_update_params params;
++	struct amdgpu_res_cursor cursor;
++	int r, idx;
++
++	if (!drm_dev_enter(adev_to_drm(adev), &idx))
++		return -ENODEV;
++
++	r = amdgpu_vm_retirement_enter(adev, vm);
++	if (r) {
++		drm_dev_exit(idx);
++		return r;
++	}
++	tlb_cb = kmalloc_obj(*tlb_cb);
++	if (!tlb_cb) {
++		amdgpu_vm_retirement_exit(adev, vm);
++		drm_dev_exit(idx);
++		return -ENOMEM;
++	}
++
++	/* Vega20+XGMI where PTEs get inadvertently cached in L2 texture cache,
++	 * heavy-weight flush TLB unconditionally.
++	 */
++	flush_tlb |= adev->gmc.xgmi.num_physical_nodes &&
++		     amdgpu_ip_version(adev, GC_HWIP, 0) == IP_VERSION(9, 4, 0);
++
++	/*
++	 * On GFX8 and older any 8 PTE block with a valid bit set enters the TLB
++	 */
++	flush_tlb |= amdgpu_ip_version(adev, GC_HWIP, 0) < IP_VERSION(9, 0, 0);
++
++	memset(&params, 0, sizeof(params));
++	params.adev = adev;
++	params.vm = vm;
++	params.immediate = immediate;
++	params.pages_addr = pages_addr;
++	params.unlocked = unlocked;
++	params.needs_flush = flush_tlb;
++	params.override_pte = allow_override && adev->gmc.override_pte;
++	INIT_LIST_HEAD(&params.tlb_flush_waitlist);
++
++	amdgpu_vm_eviction_lock(vm);
++	r = READ_ONCE(vm->tlb_retirement_error);
++	if (r)
++		goto error_free;
++	if (vm->evicting) {
++		r = -EBUSY;
++		goto error_free;
++	}
++
++	if (!unlocked && !dma_fence_is_signaled(vm->last_unlocked)) {
++		struct dma_fence *tmp = dma_fence_get_stub();
++
++		amdgpu_bo_fence(vm->root.bo, vm->last_unlocked, true);
++		swap(vm->last_unlocked, tmp);
++		dma_fence_put(tmp);
++	}
++
++	r = vm->update_funcs->prepare(&params, sync,
++				      AMDGPU_KERNEL_JOB_ID_VM_UPDATE_RANGE);
++	if (r)
++		goto error_free;
++
++	amdgpu_res_first(pages_addr ? NULL : res, offset,
++			 (last - start + 1) * AMDGPU_GPU_PAGE_SIZE, &cursor);
++	while (cursor.remaining) {
++		uint64_t tmp, num_entries, addr;
++
++		num_entries = cursor.size >> AMDGPU_GPU_PAGE_SHIFT;
++		if (pages_addr) {
++			bool contiguous = true;
++
++			if (num_entries > AMDGPU_GPU_PAGES_IN_CPU_PAGE) {
++				uint64_t pfn = cursor.start >> PAGE_SHIFT;
++				uint64_t count;
++
++				contiguous = pages_addr[pfn + 1] ==
++					pages_addr[pfn] + PAGE_SIZE;
++
++				tmp = num_entries /
++					AMDGPU_GPU_PAGES_IN_CPU_PAGE;
++				for (count = 2; count < tmp; ++count) {
++					uint64_t idx = pfn + count;
++
++					if (contiguous != (pages_addr[idx] ==
++					    pages_addr[idx - 1] + PAGE_SIZE))
++						break;
++				}
++				if (!contiguous)
++					count--;
++				num_entries = count *
++					AMDGPU_GPU_PAGES_IN_CPU_PAGE;
++			}
++
++			if (!contiguous) {
++				addr = cursor.start;
++				params.pages_addr = pages_addr;
++			} else {
++				addr = pages_addr[cursor.start >> PAGE_SHIFT];
++				params.pages_addr = NULL;
++			}
++
++		} else if (flags & (AMDGPU_PTE_VALID | AMDGPU_PTE_PRT_FLAG(adev))) {
++			addr = vram_base + cursor.start;
++		} else {
++			addr = 0;
++		}
++
++		tmp = start + num_entries;
++		r = amdgpu_vm_ptes_update(&params, start, tmp, addr, flags);
++		if (r)
++			goto error_free;
++
++		amdgpu_res_next(&cursor, num_entries * AMDGPU_GPU_PAGE_SIZE);
++		start = tmp;
++	}
++
++	r = vm->update_funcs->commit(&params, fence);
++	if (r)
++		goto error_free;
++
++	if (params.needs_flush) {
++		amdgpu_vm_tlb_flush(&params, fence, tlb_cb);
++		tlb_cb = NULL;
++	}
++
++	/* VI has no qualified checked translation retirement producer.
++	 * Do not detach/release collapsed child PTs on a void request.
++	 * This qualification-only branch deliberately refuses the update
++	 * after retaining native ownership; not a production release path. */
++	if (adev->family == AMDGPU_FAMILY_VI &&
++	    !list_empty(&params.tlb_flush_waitlist)) {
++		r = -EOPNOTSUPP;
++		goto error_free;
++	}
++	amdgpu_vm_pt_free_list(adev, &params);
++
++error_free:
++	/* Never leave intrusive links in a returned stack-local list. The
++	 * original tree still owns the PT BOs and parent references. */
++	if (r && !list_empty(&params.tlb_flush_waitlist)) {
++		list_splice_tail_init(&params.tlb_flush_waitlist,
++				      &vm->tlb_retained_pt);
++		if (!vm->tlb_retirement_error)
++			WRITE_ONCE(vm->tlb_retirement_error, r);
++	}
++	kfree(tlb_cb);
++	amdgpu_vm_eviction_unlock(vm);
++	amdgpu_vm_retirement_exit(adev, vm);
++	drm_dev_exit(idx);
++	return r;
++}
++
+ void amdgpu_vm_get_memory(struct amdgpu_vm *vm,
+ 			  struct amdgpu_mem_stats stats[__AMDGPU_PL_NUM])
+ {
+@@ -2293,33 +2348,40 @@
+  *
+  * Check if it is possible to evict a VM.
+  */
+-bool amdgpu_vm_evictable(struct amdgpu_bo *bo)
+-{
+-	struct amdgpu_vm_bo_base *bo_base = bo->vm_bo;
+-
+-	/* Page tables of a destroyed VM can go away immediately */
+-	if (!bo_base || !bo_base->vm)
+-		return true;
+-
+-	/* Don't evict VM page tables while they are busy */
+-	if (!dma_resv_test_signaled(bo->tbo.base.resv, DMA_RESV_USAGE_BOOKKEEP))
+-		return false;
+-
+-	/* Try to block ongoing updates */
+-	if (!amdgpu_vm_eviction_trylock(bo_base->vm))
+-		return false;
+-
+-	/* Don't evict VM page tables while they are updated */
+-	if (!dma_fence_is_signaled(bo_base->vm->last_unlocked)) {
+-		amdgpu_vm_eviction_unlock(bo_base->vm);
+-		return false;
+-	}
+-
+-	bo_base->vm->evicting = true;
+-	amdgpu_vm_eviction_unlock(bo_base->vm);
+-	return true;
+-}
+-
++bool amdgpu_vm_evictable(struct amdgpu_bo *bo)
++{
++	struct amdgpu_vm_bo_base *bo_base = bo->vm_bo;
++
++	/* Page tables of a destroyed VM can go away immediately */
++	if (!bo_base || !bo_base->vm)
++		return true;
++
++	/* Failed translation/update is not an evictable live page table. */
++	if (READ_ONCE(bo_base->vm->tlb_retirement_error) ||
++	    READ_ONCE(bo_base->vm->retirement_publish_closed))
++		return false;
++
++	/* Don't evict VM page tables while they are busy */
++	if (!dma_resv_test_signaled(bo->tbo.base.resv, DMA_RESV_USAGE_BOOKKEEP))
++		return false;
++
++	/* Try to block ongoing updates */
++	if (!amdgpu_vm_eviction_trylock(bo_base->vm))
++		return false;
++
++	/* Don't evict VM page tables while they are updated */
++	if (READ_ONCE(bo_base->vm->tlb_retirement_error) ||
++	    READ_ONCE(bo_base->vm->retirement_publish_closed) ||
++	    !dma_fence_is_signaled(bo_base->vm->last_unlocked)) {
++		amdgpu_vm_eviction_unlock(bo_base->vm);
++		return false;
++	}
++
++	bo_base->vm->evicting = true;
++	amdgpu_vm_eviction_unlock(bo_base->vm);
++	return true;
++}
++
+ /**
+  * amdgpu_vm_bo_invalidate - mark the bo as invalid
+  *
+@@ -2634,7 +2696,9 @@
+ 	amdgpu_vm_bo_status_init(&vm->individual);
+ 	INIT_LIST_HEAD(&vm->freed);
+ 	INIT_LIST_HEAD(&vm->tlb_retained_pt);
+-	vm->tlb_retirement_error = 0;
++	vm->tlb_retirement_error = 0;
++	init_rwsem(&vm->retirement_publish_sem);
++	vm->retirement_publish_closed = false;
+ 	INIT_KFIFO(vm->faults);
+ 	spin_lock_init(&vm->stats_lock);
+ 
+diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_ids.c b/drivers/gpu/drm/amd/amdgpu/amdgpu_ids.c
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu_ids.c
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_ids.c
+@@ -449,72 +449,76 @@
+  *
+  * Allocate an id for the vm, adding fences to the sync obj as necessary.
+  */
+-int amdgpu_vmid_grab(struct amdgpu_vm *vm, struct amdgpu_ring *ring,
+-		     struct amdgpu_job *job, struct dma_fence **fence)
+-{
+-	struct amdgpu_device *adev = ring->adev;
+-	unsigned vmhub = ring->vm_hub;
+-	struct amdgpu_vmid_mgr *id_mgr = &adev->vm_manager.id_mgr[vmhub];
+-	struct amdgpu_vmid *idle = NULL;
+-	struct amdgpu_vmid *id = NULL;
+-	int r = 0;
+-
+-	mutex_lock(&id_mgr->lock);
+-	r = amdgpu_vmid_grab_idle(ring, &idle, fence);
+-	if (r || !idle)
+-		goto error;
+-
+-	if (amdgpu_vmid_uses_reserved(vm, vmhub)) {
+-		r = amdgpu_vmid_grab_reserved(vm, ring, job, &id, fence);
+-		if (r || !id)
+-			goto error;
+-	} else {
+-		r = amdgpu_vmid_grab_used(vm, ring, job, &id);
+-		if (r)
+-			goto error;
+-
+-		if (!id) {
+-			/* Still no ID to use? Then use the idle one found earlier */
+-			id = idle;
+-
+-			/* Remember this submission as user of the VMID */
+-			r = amdgpu_sync_fence(&id->active,
+-					      &job->base.s_fence->finished,
+-					      GFP_ATOMIC);
+-			if (r)
+-				goto error;
+-
+-			job->vm_needs_flush = true;
+-		}
+-
+-		list_move_tail(&id->list, &id_mgr->ids_lru);
+-	}
+-
+-	job->gds_switch_needed = amdgpu_vmid_gds_switch_needed(id, job);
+-	if (job->vm_needs_flush) {
+-		id->flushed_updates = amdgpu_vm_tlb_seq(vm);
+-		dma_fence_put(id->last_flush);
+-		id->last_flush = NULL;
+-	}
+-	job->vmid = id - id_mgr->ids;
+-	job->pasid = vm->pasid;
+-
+-	id->gds_base = job->gds_base;
+-	id->gds_size = job->gds_size;
+-	id->gws_base = job->gws_base;
+-	id->gws_size = job->gws_size;
+-	id->oa_base = job->oa_base;
+-	id->oa_size = job->oa_size;
+-	id->pd_gpu_addr = job->vm_pd_addr;
+-	id->owner = vm->immediate.fence_context;
+-
+-	trace_amdgpu_vm_grab_id(vm, ring, job);
+-
+-error:
+-	mutex_unlock(&id_mgr->lock);
+-	return r;
+-}
+-
++int amdgpu_vmid_grab(struct amdgpu_vm *vm, struct amdgpu_ring *ring,
++		     struct amdgpu_job *job, struct dma_fence **fence)
++{
++	struct amdgpu_device *adev = ring->adev;
++	unsigned vmhub = ring->vm_hub;
++	struct amdgpu_vmid_mgr *id_mgr = &adev->vm_manager.id_mgr[vmhub];
++	struct amdgpu_vmid *idle = NULL;
++	struct amdgpu_vmid *id = NULL;
++	int r = 0;
++
++	r = amdgpu_vm_retirement_enter(adev, vm);
++	if (r)
++		return r;
++	mutex_lock(&id_mgr->lock);
++	r = amdgpu_vmid_grab_idle(ring, &idle, fence);
++	if (r || !idle)
++		goto error;
++
++	if (amdgpu_vmid_uses_reserved(vm, vmhub)) {
++		r = amdgpu_vmid_grab_reserved(vm, ring, job, &id, fence);
++		if (r || !id)
++			goto error;
++	} else {
++		r = amdgpu_vmid_grab_used(vm, ring, job, &id);
++		if (r)
++			goto error;
++
++		if (!id) {
++			/* Still no ID to use? Then use the idle one found earlier */
++			id = idle;
++
++			/* Remember this submission as user of the VMID */
++			r = amdgpu_sync_fence(&id->active,
++					      &job->base.s_fence->finished,
++					      GFP_ATOMIC);
++			if (r)
++				goto error;
++
++			job->vm_needs_flush = true;
++		}
++
++		list_move_tail(&id->list, &id_mgr->ids_lru);
++	}
++
++	job->gds_switch_needed = amdgpu_vmid_gds_switch_needed(id, job);
++	if (job->vm_needs_flush) {
++		id->flushed_updates = amdgpu_vm_tlb_seq(vm);
++		dma_fence_put(id->last_flush);
++		id->last_flush = NULL;
++	}
++	job->vmid = id - id_mgr->ids;
++	job->pasid = vm->pasid;
++
++	id->gds_base = job->gds_base;
++	id->gds_size = job->gds_size;
++	id->gws_base = job->gws_base;
++	id->gws_size = job->gws_size;
++	id->oa_base = job->oa_base;
++	id->oa_size = job->oa_size;
++	id->pd_gpu_addr = job->vm_pd_addr;
++	id->owner = vm->immediate.fence_context;
++
++	trace_amdgpu_vm_grab_id(vm, ring, job);
++
++error:
++	mutex_unlock(&id_mgr->lock);
++	amdgpu_vm_retirement_exit(adev, vm);
++	return r;
++}
++
+ /*
+  * amdgpu_vmid_uses_reserved - check if a VM will use a reserved VMID
+  * @vm: the VM to check
+diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_ib.c b/drivers/gpu/drm/amd/amdgpu/amdgpu_ib.c
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu_ib.c
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_ib.c
+@@ -121,247 +121,259 @@
+  * a CONST_IB), it will be put on the ring prior to the DE IB.  Prior
+  * to SI there was just a DE IB.
+  */
+-int amdgpu_ib_schedule(struct amdgpu_ring *ring, unsigned int num_ibs,
+-		       struct amdgpu_ib *ibs, struct amdgpu_job *job,
+-		       struct dma_fence **f)
+-{
+-	struct amdgpu_device *adev = ring->adev;
+-	struct amdgpu_ib *ib = &ibs[0];
+-	struct dma_fence *tmp = NULL;
+-	struct amdgpu_fence *af;
+-	struct amdgpu_fence *vm_af;
+-	bool need_ctx_switch;
+-	bool emit_spm_needed = false;
+-	bool emit_gds_needed = false;
+-	struct amdgpu_vm *vm;
+-	uint64_t fence_ctx;
+-	uint32_t status = 0, alloc_size;
+-	unsigned int fence_flags = 0;
+-	bool secure, init_shadow;
+-	u64 shadow_va, csa_va, gds_va;
+-	int vmid = AMDGPU_JOB_GET_VMID(job);
+-	bool need_pipe_sync = false;
+-	unsigned int cond_exec;
+-	unsigned int i;
+-	int r = 0;
+-
+-	if (num_ibs == 0)
+-		return -EINVAL;
+-
+-	/* ring tests don't use a job */
+-	if (job) {
+-		vm = job->vm;
+-		fence_ctx = job->base.s_fence ?
+-			job->base.s_fence->finished.context : 0;
+-		shadow_va = job->shadow_va;
+-		csa_va = job->csa_va;
+-		gds_va = job->gds_va;
+-		init_shadow = job->init_shadow;
+-		af = job->hw_fence;
+-		/* Save the context of the job for reset handling.
+-		 * The driver needs this so it can skip the ring
+-		 * contents for guilty contexts.
+-		 */
+-		af->context = fence_ctx;
+-		/* the vm fence is also part of the job's context */
+-		job->hw_vm_fence->context = fence_ctx;
+-	} else {
+-		vm = NULL;
+-		fence_ctx = 0;
+-		shadow_va = 0;
+-		csa_va = 0;
+-		gds_va = 0;
+-		init_shadow = false;
+-		af = kzalloc_obj(*af, GFP_ATOMIC);
+-		if (!af)
+-			return -ENOMEM;
+-	}
+-
+-	if (!ring->sched.ready) {
+-		dev_err(adev->dev, "couldn't schedule ib on ring <%s>\n", ring->name);
+-		r = -EINVAL;
+-		goto free_fence;
+-	}
+-
+-	if (vm && !job->vmid) {
+-		dev_err(adev->dev, "VM IB without ID\n");
+-		r = -EINVAL;
+-		goto free_fence;
+-	}
+-
+-	if ((ib->flags & AMDGPU_IB_FLAGS_SECURE) &&
+-	    (!ring->funcs->secure_submission_supported)) {
+-		dev_err(adev->dev, "secure submissions not supported on ring <%s>\n", ring->name);
+-		r = -EINVAL;
+-		goto free_fence;
+-	}
+-
+-	alloc_size = ring->funcs->emit_frame_size + num_ibs *
+-		ring->funcs->emit_ib_size;
+-
+-	r = amdgpu_ring_alloc(ring, alloc_size);
+-	if (r) {
+-		dev_err(adev->dev, "scheduling IB failed (%d).\n", r);
+-		goto free_fence;
+-	}
+-
+-	need_ctx_switch = ring->current_ctx != fence_ctx;
+-	if (ring->funcs->emit_pipeline_sync && job &&
+-	    ((tmp = amdgpu_sync_get_fence(&job->explicit_sync)) ||
+-	     need_ctx_switch || amdgpu_vm_need_pipeline_sync(ring, job))) {
+-
+-		need_pipe_sync = true;
+-
+-		if (tmp)
+-			trace_amdgpu_ib_pipe_sync(job, tmp);
+-
+-		dma_fence_put(tmp);
+-	}
+-
+-	if (job) {
+-		vm_af = job->hw_vm_fence;
+-		/* VM sequence */
+-		vm_af->ib_wptr = ring->wptr;
+-		amdgpu_vm_flush(ring, job, &need_pipe_sync, &emit_spm_needed,
+-				&emit_gds_needed);
+-		vm_af->ib_dw_size =
+-			amdgpu_ring_get_dw_distance(ring, vm_af->ib_wptr, ring->wptr);
+-	}
+-
+-	/* IB sequence */
+-	af->ib_wptr = ring->wptr;
+-	amdgpu_ring_ib_begin(ring);
+-
+-	if (ring->funcs->insert_start)
+-		ring->funcs->insert_start(ring);
+-
+-	/* this may have been handled by amdgpu_vm_flush */
+-	if (need_pipe_sync)
+-		amdgpu_ring_emit_pipeline_sync(ring);
+-
+-	if (emit_spm_needed)
+-		adev->gfx.rlc.funcs->update_spm_vmid(adev, ring->xcc_id, ring, job->vmid);
+-
+-	if (emit_gds_needed)
+-		amdgpu_ring_emit_gds_switch(ring, job->vmid, job->gds_base,
+-					    job->gds_size, job->gws_base,
+-					    job->gws_size, job->oa_base,
+-					    job->oa_size);
+-
+-	if ((ib->flags & AMDGPU_IB_FLAG_EMIT_MEM_SYNC) && ring->funcs->emit_mem_sync)
+-		ring->funcs->emit_mem_sync(ring);
+-
+-	if (ring->funcs->emit_wave_limit &&
+-	    ring->hw_prio == AMDGPU_GFX_PIPE_PRIO_HIGH)
+-		ring->funcs->emit_wave_limit(ring, true);
+-
+-	if (ring->funcs->emit_gfx_shadow && adev->gfx.cp_gfx_shadow)
+-		amdgpu_ring_emit_gfx_shadow(ring, shadow_va, csa_va, gds_va,
+-					    init_shadow, vmid);
+-
+-	if (ring->funcs->init_cond_exec)
+-		cond_exec = amdgpu_ring_init_cond_exec(ring,
+-						       ring->cond_exe_gpu_addr);
+-
+-	/* Skip the IB for guilty contexts */
+-	af->skip_ib_dw_start_offset =
+-		amdgpu_ring_get_dw_distance(ring, af->ib_wptr, ring->wptr);
+-	amdgpu_device_flush_hdp(adev, ring);
+-
+-	if (need_ctx_switch)
+-		status |= AMDGPU_HAVE_CTX_SWITCH;
+-
+-	if (job && ring->funcs->emit_cntxcntl) {
+-		status |= job->preamble_status;
+-		status |= job->preemption_status;
+-		amdgpu_ring_emit_cntxcntl(ring, status);
+-	}
+-
+-	/* Setup initial TMZiness and send it off.
+-	 */
+-	secure = false;
+-	if (job && ring->funcs->emit_frame_cntl) {
+-		secure = ib->flags & AMDGPU_IB_FLAGS_SECURE;
+-		amdgpu_ring_emit_frame_cntl(ring, true, secure);
+-	}
+-
+-	for (i = 0; i < num_ibs; ++i) {
+-		ib = &ibs[i];
+-
+-		if (job && ring->funcs->emit_frame_cntl) {
+-			if (secure != !!(ib->flags & AMDGPU_IB_FLAGS_SECURE)) {
+-				amdgpu_ring_emit_frame_cntl(ring, false, secure);
+-				secure = !secure;
+-				amdgpu_ring_emit_frame_cntl(ring, true, secure);
+-			}
+-		}
+-
+-		amdgpu_ring_emit_ib(ring, job, ib, status);
+-		status &= ~AMDGPU_HAVE_CTX_SWITCH;
+-	}
+-
+-	if (job && ring->funcs->emit_frame_cntl)
+-		amdgpu_ring_emit_frame_cntl(ring, false, secure);
+-
+-	amdgpu_device_invalidate_hdp(adev, ring);
+-	/* Skip the IB for guilty contexts */
+-	af->skip_ib_dw_end_offset =
+-		amdgpu_ring_get_dw_distance(ring, af->ib_wptr, ring->wptr);
+-
+-	if (ib->flags & AMDGPU_IB_FLAG_TC_WB_NOT_INVALIDATE)
+-		fence_flags |= AMDGPU_FENCE_FLAG_TC_WB_ONLY;
+-
+-	/* wrap the last IB with fence */
+-	if (job && job->uf_addr) {
+-		amdgpu_ring_emit_fence(ring, job->uf_addr, job->uf_sequence,
+-				       fence_flags | AMDGPU_FENCE_FLAG_64BIT);
+-	}
+-
+-	if (ring->funcs->emit_gfx_shadow && ring->funcs->init_cond_exec &&
+-	    adev->gfx.cp_gfx_shadow) {
+-		amdgpu_ring_emit_gfx_shadow(ring, 0, 0, 0, false, 0);
+-		amdgpu_ring_init_cond_exec(ring, ring->cond_exe_gpu_addr);
+-	}
+-
+-	amdgpu_fence_emit(ring, af, fence_flags);
+-	*f = &af->base;
+-	/* get a ref for the job */
+-	if (job)
+-		dma_fence_get(*f);
+-
+-	if (ring->funcs->insert_end)
+-		ring->funcs->insert_end(ring);
+-
+-	amdgpu_ring_patch_cond_exec(ring, cond_exec);
+-
+-	ring->current_ctx = fence_ctx;
+-	if (job && ring->funcs->emit_switch_buffer)
+-		amdgpu_ring_emit_switch_buffer(ring);
+-
+-	if (ring->funcs->emit_wave_limit &&
+-	    ring->hw_prio == AMDGPU_GFX_PIPE_PRIO_HIGH)
+-		ring->funcs->emit_wave_limit(ring, false);
+-
+-	amdgpu_ring_ib_end(ring);
+-
+-	af->ib_dw_size = amdgpu_ring_get_dw_distance(ring, af->ib_wptr, ring->wptr);
+-
+-	/* Before the doorbell: the returned hardware fence may complete
+-	 * immediately after commit. Do not dereference a job after enqueue. */
+-	trace_amdgpu_retirement_ring_observe(ring, "commit_enter",
+-					     job && job->base.s_fence ?
+-					     &job->base.s_fence->finished : NULL,
+-					     *f, (u32)(*f)->seqno, 0);
+-	amdgpu_ring_commit(ring);
+-
+-	return 0;
+-
+-free_fence:
+-	if (!job)
+-		kfree(af);
+-	return r;
+-}
+-
++int amdgpu_ib_schedule(struct amdgpu_ring *ring, unsigned int num_ibs,
++		       struct amdgpu_ib *ibs, struct amdgpu_job *job,
++		       struct dma_fence **f)
++{
++	struct amdgpu_device *adev = ring->adev;
++	struct amdgpu_ib *ib = &ibs[0];
++	struct dma_fence *tmp = NULL;
++	struct amdgpu_fence *af;
++	struct amdgpu_fence *vm_af;
++	bool need_ctx_switch;
++	bool emit_spm_needed = false;
++	bool emit_gds_needed = false;
++	struct amdgpu_vm *vm;
++	uint64_t fence_ctx;
++	uint32_t status = 0, alloc_size;
++	unsigned int fence_flags = 0;
++	bool secure, init_shadow;
++	u64 shadow_va, csa_va, gds_va;
++	int vmid = AMDGPU_JOB_GET_VMID(job);
++	bool need_pipe_sync = false;
++	unsigned int cond_exec;
++	unsigned int i;
++	int r = 0;
++
++	if (num_ibs == 0)
++		return -EINVAL;
++
++	/* No command preparation, VMID writes or fence emission after a
++	 * sealed VM. Hold until commit or the original failure unwind. */
++	if (job && job->vm) {
++		r = amdgpu_vm_retirement_enter(adev, job->vm);
++		if (r)
++			return r;
++	}
++
++	/* ring tests don't use a job */
++	if (job) {
++		vm = job->vm;
++		fence_ctx = job->base.s_fence ?
++			job->base.s_fence->finished.context : 0;
++		shadow_va = job->shadow_va;
++		csa_va = job->csa_va;
++		gds_va = job->gds_va;
++		init_shadow = job->init_shadow;
++		af = job->hw_fence;
++		/* Save the context of the job for reset handling.
++		 * The driver needs this so it can skip the ring
++		 * contents for guilty contexts.
++		 */
++		af->context = fence_ctx;
++		/* the vm fence is also part of the job's context */
++		job->hw_vm_fence->context = fence_ctx;
++	} else {
++		vm = NULL;
++		fence_ctx = 0;
++		shadow_va = 0;
++		csa_va = 0;
++		gds_va = 0;
++		init_shadow = false;
++		af = kzalloc_obj(*af, GFP_ATOMIC);
++		if (!af)
++			return -ENOMEM;
++	}
++
++	if (!ring->sched.ready) {
++		dev_err(adev->dev, "couldn't schedule ib on ring <%s>\n", ring->name);
++		r = -EINVAL;
++		goto free_fence;
++	}
++
++	if (vm && !job->vmid) {
++		dev_err(adev->dev, "VM IB without ID\n");
++		r = -EINVAL;
++		goto free_fence;
++	}
++
++	if ((ib->flags & AMDGPU_IB_FLAGS_SECURE) &&
++	    (!ring->funcs->secure_submission_supported)) {
++		dev_err(adev->dev, "secure submissions not supported on ring <%s>\n", ring->name);
++		r = -EINVAL;
++		goto free_fence;
++	}
++
++	alloc_size = ring->funcs->emit_frame_size + num_ibs *
++		ring->funcs->emit_ib_size;
++
++	r = amdgpu_ring_alloc(ring, alloc_size);
++	if (r) {
++		dev_err(adev->dev, "scheduling IB failed (%d).\n", r);
++		goto free_fence;
++	}
++
++	need_ctx_switch = ring->current_ctx != fence_ctx;
++	if (ring->funcs->emit_pipeline_sync && job &&
++	    ((tmp = amdgpu_sync_get_fence(&job->explicit_sync)) ||
++	     need_ctx_switch || amdgpu_vm_need_pipeline_sync(ring, job))) {
++
++		need_pipe_sync = true;
++
++		if (tmp)
++			trace_amdgpu_ib_pipe_sync(job, tmp);
++
++		dma_fence_put(tmp);
++	}
++
++	if (job) {
++		vm_af = job->hw_vm_fence;
++		/* VM sequence */
++		vm_af->ib_wptr = ring->wptr;
++		amdgpu_vm_flush(ring, job, &need_pipe_sync, &emit_spm_needed,
++				&emit_gds_needed);
++		vm_af->ib_dw_size =
++			amdgpu_ring_get_dw_distance(ring, vm_af->ib_wptr, ring->wptr);
++	}
++
++	/* IB sequence */
++	af->ib_wptr = ring->wptr;
++	amdgpu_ring_ib_begin(ring);
++
++	if (ring->funcs->insert_start)
++		ring->funcs->insert_start(ring);
++
++	/* this may have been handled by amdgpu_vm_flush */
++	if (need_pipe_sync)
++		amdgpu_ring_emit_pipeline_sync(ring);
++
++	if (emit_spm_needed)
++		adev->gfx.rlc.funcs->update_spm_vmid(adev, ring->xcc_id, ring, job->vmid);
++
++	if (emit_gds_needed)
++		amdgpu_ring_emit_gds_switch(ring, job->vmid, job->gds_base,
++					    job->gds_size, job->gws_base,
++					    job->gws_size, job->oa_base,
++					    job->oa_size);
++
++	if ((ib->flags & AMDGPU_IB_FLAG_EMIT_MEM_SYNC) && ring->funcs->emit_mem_sync)
++		ring->funcs->emit_mem_sync(ring);
++
++	if (ring->funcs->emit_wave_limit &&
++	    ring->hw_prio == AMDGPU_GFX_PIPE_PRIO_HIGH)
++		ring->funcs->emit_wave_limit(ring, true);
++
++	if (ring->funcs->emit_gfx_shadow && adev->gfx.cp_gfx_shadow)
++		amdgpu_ring_emit_gfx_shadow(ring, shadow_va, csa_va, gds_va,
++					    init_shadow, vmid);
++
++	if (ring->funcs->init_cond_exec)
++		cond_exec = amdgpu_ring_init_cond_exec(ring,
++						       ring->cond_exe_gpu_addr);
++
++	/* Skip the IB for guilty contexts */
++	af->skip_ib_dw_start_offset =
++		amdgpu_ring_get_dw_distance(ring, af->ib_wptr, ring->wptr);
++	amdgpu_device_flush_hdp(adev, ring);
++
++	if (need_ctx_switch)
++		status |= AMDGPU_HAVE_CTX_SWITCH;
++
++	if (job && ring->funcs->emit_cntxcntl) {
++		status |= job->preamble_status;
++		status |= job->preemption_status;
++		amdgpu_ring_emit_cntxcntl(ring, status);
++	}
++
++	/* Setup initial TMZiness and send it off.
++	 */
++	secure = false;
++	if (job && ring->funcs->emit_frame_cntl) {
++		secure = ib->flags & AMDGPU_IB_FLAGS_SECURE;
++		amdgpu_ring_emit_frame_cntl(ring, true, secure);
++	}
++
++	for (i = 0; i < num_ibs; ++i) {
++		ib = &ibs[i];
++
++		if (job && ring->funcs->emit_frame_cntl) {
++			if (secure != !!(ib->flags & AMDGPU_IB_FLAGS_SECURE)) {
++				amdgpu_ring_emit_frame_cntl(ring, false, secure);
++				secure = !secure;
++				amdgpu_ring_emit_frame_cntl(ring, true, secure);
++			}
++		}
++
++		amdgpu_ring_emit_ib(ring, job, ib, status);
++		status &= ~AMDGPU_HAVE_CTX_SWITCH;
++	}
++
++	if (job && ring->funcs->emit_frame_cntl)
++		amdgpu_ring_emit_frame_cntl(ring, false, secure);
++
++	amdgpu_device_invalidate_hdp(adev, ring);
++	/* Skip the IB for guilty contexts */
++	af->skip_ib_dw_end_offset =
++		amdgpu_ring_get_dw_distance(ring, af->ib_wptr, ring->wptr);
++
++	if (ib->flags & AMDGPU_IB_FLAG_TC_WB_NOT_INVALIDATE)
++		fence_flags |= AMDGPU_FENCE_FLAG_TC_WB_ONLY;
++
++	/* wrap the last IB with fence */
++	if (job && job->uf_addr) {
++		amdgpu_ring_emit_fence(ring, job->uf_addr, job->uf_sequence,
++				       fence_flags | AMDGPU_FENCE_FLAG_64BIT);
++	}
++
++	if (ring->funcs->emit_gfx_shadow && ring->funcs->init_cond_exec &&
++	    adev->gfx.cp_gfx_shadow) {
++		amdgpu_ring_emit_gfx_shadow(ring, 0, 0, 0, false, 0);
++		amdgpu_ring_init_cond_exec(ring, ring->cond_exe_gpu_addr);
++	}
++
++	amdgpu_fence_emit(ring, af, fence_flags);
++	*f = &af->base;
++	/* get a ref for the job */
++	if (job)
++		dma_fence_get(*f);
++
++	if (ring->funcs->insert_end)
++		ring->funcs->insert_end(ring);
++
++	amdgpu_ring_patch_cond_exec(ring, cond_exec);
++
++	ring->current_ctx = fence_ctx;
++	if (job && ring->funcs->emit_switch_buffer)
++		amdgpu_ring_emit_switch_buffer(ring);
++
++	if (ring->funcs->emit_wave_limit &&
++	    ring->hw_prio == AMDGPU_GFX_PIPE_PRIO_HIGH)
++		ring->funcs->emit_wave_limit(ring, false);
++
++	amdgpu_ring_ib_end(ring);
++
++	af->ib_dw_size = amdgpu_ring_get_dw_distance(ring, af->ib_wptr, ring->wptr);
++
++	/* Before the doorbell: the returned hardware fence may complete
++	 * immediately after commit. Do not dereference a job after enqueue. */
++	trace_amdgpu_retirement_ring_observe(ring, "commit_enter",
++					     job && job->base.s_fence ?
++					     &job->base.s_fence->finished : NULL,
++					     *f, (u32)(*f)->seqno, 0);
++	amdgpu_ring_commit(ring);
++	if (vm)
++		amdgpu_vm_retirement_exit(adev, vm);
++
++	return 0;
++
++free_fence:
++	if (!job)
++		kfree(af);
++	if (vm)
++		amdgpu_vm_retirement_exit(adev, vm);
++	return r;
++}
++
+ /**
+  * amdgpu_ib_pool_init - Init the IB (Indirect Buffer) pool
+  *
+diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_kms.c b/drivers/gpu/drm/amd/amdgpu/amdgpu_kms.c
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu_kms.c
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_kms.c
+@@ -1623,7 +1623,11 @@
+ 		amdgpu_bo_unreserve(pd);
+ 	}
+ 
+-	amdgpu_ctx_mgr_fini(&fpriv->ctx_mgr);
++	/* Final file close is outside the PD reservation above. Stop
++	 * covered VM-associated CPU publication before destroying contexts.
++	 * This does not retire already-published native work. */
++	amdgpu_vm_retirement_seal(adev, &fpriv->vm);
++	amdgpu_ctx_mgr_fini(&fpriv->ctx_mgr);
+ 
+ 	/* Detach lookup authority now. Do not let a completed fence (or an
+ 	 * empty reservation) recycle the numeric identifier while vm_fini

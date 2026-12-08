@@ -54,7 +54,8 @@
       "gfx803-ttm-owned-reservation-copy-containment-candidate.patch",
       "gfx803-ttm-retained-copy-discharge-candidate.patch",
       "gfx803-amdgpu-retained-copy-pm-refusal-candidate.patch",
-      "gfx803-vi-cpu-invalidate-order-candidate.patch"
+      "gfx803-vi-cpu-invalidate-order-candidate.patch",
+      "gfx803-vi-vm-publication-seal-candidate.patch"
     ],
     "qualification_patches": [
       "gfx803-tlb-fence-failure-consumer-rfc.patch",
@@ -77,7 +78,8 @@
       "gfx803-ttm-owned-reservation-copy-containment-candidate.patch",
       "gfx803-ttm-retained-copy-discharge-candidate.patch",
       "gfx803-amdgpu-retained-copy-pm-refusal-candidate.patch",
-      "gfx803-vi-cpu-invalidate-order-candidate.patch"
+      "gfx803-vi-cpu-invalidate-order-candidate.patch",
+      "gfx803-vi-vm-publication-seal-candidate.patch"
     ]
   },
   "rocr": {
