@@ -677,3 +677,8 @@ Reuse existing watch-amdgpu-devcoredump.sh intent, now bounded single-device cap
 ### 8 December — DRM/RADV close lifetime boundary
 
 See [native crash and PASID lifetime](GFX803_DRM_NATIVE_CRASH_P0_20261208.md). Exact v7.3 source ordering candidate separates lookup detachment from identifier recycle after VM finalization; fixes open PD lock unwind. Separate unqualified RFC only. PID6415 historical physical retirement not certified. Native DRM publication/retirement evidence and actual parent closure remain P0. No device clearance or GPU launch.
+
+
+### DRM native follow-through — 8 December 2026
+
+Six separate source candidates now cover PASID close ordering, fence-array polling error, VM lifetime, ring publication/forced completion/reemit, stable BO/PT/TTM identities, and full-width first-signal plus scheduler cancellation status. 51 exact contextual hunks across 21 donor files replayed in isolation. New DRM-only targeted build profile retains existing native/KFD/ROCr profiles. Backing and translation trace edges are not closure: no release authority, no native compilation/KUnit or device test. Existing HWS terminal and VT-d candidates do not authorize live desktop-preserving retirement. Actual complete acquisition, containment and native hardware completion remain P0; no retrospective clearance for PID6415. See [DRM P0](GFX803_DRM_NATIVE_CRASH_P0_20261208.md).
