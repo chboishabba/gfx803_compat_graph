@@ -108,3 +108,16 @@ gfx803-vi-vm-publication-seal-candidate.patch introduces an actual per-VM public
 ## Ordered native translation fence recovered and cache error correction
 
 Actual v7.3 amdgpu_vm_flush emits job->hw_vm_fence after the original GPU VM flush/readback packet and optional mapping operations, then stores it in id->last_flush (not the job's final IB fence). This is the existing ordered hardware constructor, not a new marker or response-mask protocol. gfx803-vi-native-flush-fence-cache-candidate.patch records its actual hardware fence identity at emission and distinguishes it from the existing scheduler fence. Already committed native ring provenance records CPU fence-word writes, force completion and replay; a signalled fence alone remains insufficient. The reserved/used VMID cache now treats negative last_flush status as requiring ordinary reflush; PASID mapping cache accepts only positive status. These corrections do not certify the old backing or erase retirement errors. Ported existing gfx803-tlb-fence-failure-consumer-rfc GMC reset-domain skip, missing callback and KIQ early-exit status fixes into isolated DRM stack without repeating KFD-specific code. Source replay and six postimage controls only. No hardware protocol modification, new packet or deployment. Remaining: bind emitted VM fence to exact physical writer execution and successful completion, qualify concurrent writer exclusion, prevent terminal parent release on uncertainty. CPU-side readback and all-writer exclusion remain distinct. No retrospective PID6415 admission.
+
+### Native compilation frontier
+
+The 14-candidate separate source profile includes the changed amdgpu_gmc.o and dependent gfx_v8_0.o, sdma_v3_0.o and amdgpu_vm_tlb_fence.o. Source controls only (12/12 new seal/cache postimage checks); no complete v7.3 source/config in this container, only 6.12 headers; no compile or execution claim. Local build-only command (fresh output, existing full source and KUnit-enabled config):
+
+```sh
+python scripts/gfx803_drm_qualification_build.py \\
+  --linux-source "$LINUX_SOURCE" \\
+  --kernel-config "$KERNEL_CONFIG" \\
+  --out "$NEW_BUILD_OUTPUT" --jobs 2 --phase-timeout 90
+```
+
+Do not install/load any artifact. A failure must retain phase log and partial receipt; a success is targeted object compilation only. No same-boot admission. Native build and source repair now precede further physical protocol changes. The seal covers CPU publication on a live target VM, not queued GPU operations or other native writers. The existing ordered fence is an actual hardware constructor, not evidence of completion for a historical crash. Mandatory removal still requires independently retained backing or verified isolation covering all relevant physical resources; no completed implementation has been established.
