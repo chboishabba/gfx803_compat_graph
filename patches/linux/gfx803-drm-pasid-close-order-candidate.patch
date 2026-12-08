@@ -5,20 +5,35 @@ Exact Linux v7.3 donor. Preserve existing delayed-release fence semantics; this 
 diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_ids.c b/drivers/gpu/drm/amd/amdgpu/amdgpu_ids.c
 --- a/drivers/gpu/drm/amd/amdgpu/amdgpu_ids.c
 +++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_ids.c
-@@ -119,1 +119,1 @@
+@@ -116,7 +116,7 @@
+  * lookups cannot resolve a stale DRM file-private object while the PASID
+  * is still waiting for outstanding fences before being released.
+  */
 -static void amdgpu_pasid_clear_owner(u32 pasid)
 +void amdgpu_pasid_clear_owner(u32 pasid)
+ {
+ 	unsigned long flags;
+ 
 diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_ids.h b/drivers/gpu/drm/amd/amdgpu/amdgpu_ids.h
 --- a/drivers/gpu/drm/amd/amdgpu/amdgpu_ids.h
 +++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_ids.h
-@@ -78,1 +78,2 @@
+@@ -75,7 +75,8 @@
+ void amdgpu_pasid_lock(unsigned long *flags);
+ void amdgpu_pasid_unlock(unsigned long flags);
+ struct amdgpu_fpriv *amdgpu_pasid_get_fpriv_locked(u32 pasid);
 -void amdgpu_pasid_free(u32 pasid);
 +void amdgpu_pasid_free(u32 pasid);
 +void amdgpu_pasid_clear_owner(u32 pasid);
+ void amdgpu_pasid_free_delayed(struct dma_resv *resv,
+ 			       u32 pasid);
+ void amdgpu_pasid_mgr_cleanup(void);
 diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_kms.c b/drivers/gpu/drm/amd/amdgpu/amdgpu_kms.c
 --- a/drivers/gpu/drm/amd/amdgpu/amdgpu_kms.c
 +++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_kms.c
-@@ -1511,4 +1511,6 @@
+@@ -1508,10 +1508,12 @@
+ 
+ 	drm_exec_init(&exec, DRM_EXEC_IGNORE_DUPLICATES, 0);
+ 	drm_exec_until_all_locked(&exec) {
 -		r = amdgpu_vm_lock_pd(&fpriv->vm, &exec, 0);
 -		drm_exec_retry_on_contention(&exec);
 -		if (unlikely(r))
@@ -29,7 +44,13 @@ diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_kms.c b/drivers/gpu/drm/amd/amdgp
 +			drm_exec_fini(&exec);
 +			goto error_vm;
 +		}
-@@ -1551,7 +1553,13 @@
+ 	}
+ 
+ 	fpriv->prt_va = amdgpu_vm_bo_add(adev, &fpriv->vm, NULL);
+@@ -1548,13 +1550,19 @@
+ 	file_priv->driver_priv = fpriv;
+ 	goto out_suspend;
+ 
 -error_vm:
 -	if (pasid) {
 -		amdgpu_pasid_free(pasid);
@@ -50,7 +71,13 @@ diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_kms.c b/drivers/gpu/drm/amd/amdgp
 +			amdgpu_pasid_free_delayed(error_pd->tbo.base.resv, pasid);
 +		amdgpu_bo_unref(&error_pd);
 +	}
-@@ -1614,7 +1622,12 @@
+ 
+ error_pasid:
+ 	kfree(fpriv);
+@@ -1611,13 +1619,18 @@
+ 		amdgpu_bo_unreserve(pd);
+ 	}
+ 
 -	amdgpu_ctx_mgr_fini(&fpriv->ctx_mgr);
 -
 -	if (pasid)
@@ -70,3 +97,6 @@ diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_kms.c b/drivers/gpu/drm/amd/amdgp
 +	if (pasid)
 +		amdgpu_pasid_free_delayed(pd->tbo.base.resv, pasid);
 +	amdgpu_bo_unref(&pd);
+ 
+ 	xa_for_each(&fpriv->bo_list_handles, handle, list)
+ 		amdgpu_bo_list_put(list);
