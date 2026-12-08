@@ -1,0 +1,316 @@
+Subject: [RFC CANDIDATE, NOT FOR DEPLOYMENT] TTM: retry retained snapshot debt at final reference transfer
+
+Apply after gfx803-ttm-owned-reservation-copy-containment-candidate.patch. No live reservation pointer switch, no work reinitialization, account retained objects on native device list. This is snapshot repair only, not terminal physical containment or translation retirement.
+
+diff --git a/include/drm/ttm/ttm_bo.h b/include/drm/ttm/ttm_bo.h
+--- a/include/drm/ttm/ttm_bo.h
++++ b/include/drm/ttm/ttm_bo.h
+@@ -119,13 +119,14 @@
+ 	 */
+ 	struct ttm_resource *resource;
+ 	struct ttm_tt *ttm;
+ 	bool deleted;
+ 	/* Opt-in: real shared reservation owner retained through destroy. */
+ 	bool retirement_parent_owned;
+ 	bool retirement_copy_pending;
+ 	int retirement_copy_error;
+ 	struct work_struct retirement_copy_work;
++	struct list_head retirement_copy_link;
+ 	struct ttm_lru_bulk_move *bulk_move;
+ 	unsigned priority;
+ 	unsigned pin_count;
+ 
+diff --git a/drivers/gpu/drm/ttm/ttm_bo.c b/drivers/gpu/drm/ttm/ttm_bo.c
+--- a/drivers/gpu/drm/ttm/ttm_bo.c
++++ b/drivers/gpu/drm/ttm/ttm_bo.c
+@@ -216,69 +216,103 @@
+ 	return r;
+ }
+ 
+-/* OOM snapshot repair, not a physical retirement proof. The opted-in
+- * driver owns the shared reservation until the final BO destructor.
+- */
+-static void ttm_bo_retirement_copy_work(struct work_struct *work)
+-{
+-	struct ttm_buffer_object *bo =
+-		container_of(work, struct ttm_buffer_object, retirement_copy_work);
+-	struct dma_resv *original = bo->base.resv;
+-	long waited;
+-	int ret;
+-
+-	/* The last-put caller may hold original. Acquire it in the worker.
+-	 * Lock acquisition is ordinary ww-mutex semantics, not timed.
+-	 */
+-	ret = dma_resv_lock(original, NULL);
+-	if (ret)
+-		goto retain;
+-	waited = dma_resv_wait_timeout(original, DMA_RESV_USAGE_BOOKKEEP,
+-				       false, 30 * HZ);
+-	if (waited <= 0) {
+-		ret = waited < 0 ? (int)waited : -ETIMEDOUT;
+-		goto unlock;
+-	}
+-	/* An idle locked source has no pending fences for the original
+-	 * unlocked copy iterator to allocate. Preserve native transfer.
+-	 */
+-	ret = ttm_bo_individualize_resv(bo);
+-unlock:
+-	dma_resv_unlock(original);
+-	if (ret)
+-		goto retain;
+-
+-	/* Leave pending set until final kref reaches zero again. No LRU
+-	 * exposure before ordinary release takes ownership of the BO. */
+-	ttm_bo_put(bo);
+-	return;
+-
+-retain:
+-	/* Keep the worker reference and backing. Exceptional discharge and
+-	 * terminal device containment remain unqualified. */
+-	WRITE_ONCE(bo->retirement_copy_error, ret);
+-	pr_err("retained BO after shared reservation copy failure: %d\n", ret);
+-}
+-
+-static void ttm_bo_defer_retirement_copy(struct ttm_buffer_object *bo)
+-{
+-	struct ttm_device *bdev = bo->bdev;
+-
+-	spin_lock(&bdev->lru_lock);
+-	if (bo->resource)
+-		ttm_resource_del_bulk_move(bo->resource, bo);
+-	WRITE_ONCE(bo->retirement_copy_pending, true);
+-	WRITE_ONCE(bo->retirement_copy_error, 0);
+-	if (bo->resource)
+-		ttm_resource_move_to_lru_tail(bo->resource);
+-	kref_init(&bo->kref);
+-	spin_unlock(&bdev->lru_lock);
+-
+-	INIT_WORK(&bo->retirement_copy_work, ttm_bo_retirement_copy_work);
+-	queue_work_node(bdev->pool.nid, bdev->wq, &bo->retirement_copy_work);
+-}
++/* Snapshot repair only: final kref zero is the transfer boundary.
++ * The worker must never change base.resv while references are live.
++ */
++static void ttm_bo_retirement_copy_work(struct work_struct *work)
++{
++	struct ttm_buffer_object *bo =
++		container_of(work, struct ttm_buffer_object, retirement_copy_work);
++	struct dma_resv *original = bo->base.resv;
++	long waited;
++	int ret;
++
++	/* The child owns the borrowed reservation's parent. Do not hold its
++	 * lock across the wait. Final release takes a fresh fence snapshot. */
++	waited = dma_resv_wait_timeout(original, DMA_RESV_USAGE_BOOKKEEP,
++				       false, 30 * HZ);
++	if (waited > 0) {
++		ttm_bo_put(bo);
++		return;
++	}
++
++	ret = waited < 0 ? (int)waited : -ETIMEDOUT;
++	spin_lock(&bo->bdev->lru_lock);
++	bo->retirement_copy_error = ret;
++	spin_unlock(&bo->bdev->lru_lock);
++	pr_err("retained BO after shared reservation wait: %d\n", ret);
++}
++
++static void ttm_bo_defer_retirement_copy(struct ttm_buffer_object *bo,
++					  int error)
++{
++	struct ttm_device *bdev = bo->bdev;
++	bool first;
++
++	spin_lock(&bdev->lru_lock);
++	first = !bo->retirement_copy_pending;
++	if (first) {
++		if (bo->resource)
++			ttm_resource_del_bulk_move(bo->resource, bo);
++		WRITE_ONCE(bo->retirement_copy_pending, true);
++		list_add_tail(&bo->retirement_copy_link,
++			      &bdev->retirement_copy_pending);
++		if (bo->resource)
++			ttm_resource_move_to_lru_tail(bo->resource);
++	}
++	/* Retained record owns a real ref. A second failure stays retained.
++	 * Work is initialized once, not on every last put. */
++	kref_init(&bo->kref);
++	bo->retirement_copy_error = error;
++	if (first) {
++		bo->retirement_copy_error = 0;
++		if (!queue_work_node(bdev->pool.nid, bdev->wq,
++				     &bo->retirement_copy_work))
++			bo->retirement_copy_error = error;
++	}
++	spin_unlock(&bdev->lru_lock);
++}
++
++bool ttm_device_owned_resv_pending(struct ttm_device *bdev)
++{
++	bool pending;
++
++	spin_lock(&bdev->lru_lock);
++	pending = !list_empty(&bdev->retirement_copy_pending);
++	spin_unlock(&bdev->lru_lock);
++	return pending;
++}
++EXPORT_SYMBOL_GPL(ttm_device_owned_resv_pending);
++
++/* Caller must hold a live parent and exclude terminal teardown.
++ * Retry only retained failed records, never a waiting/running record.
++ * No physical retirement or GPU recovery authority is conveyed.
++ */
++unsigned int ttm_device_retry_owned_resv(struct ttm_device *bdev)
++{
++	struct ttm_buffer_object *bo;
++	unsigned int queued = 0;
++
++	spin_lock(&bdev->lru_lock);
++	list_for_each_entry(bo, &bdev->retirement_copy_pending,
++			    retirement_copy_link) {
++		int error = bo->retirement_copy_error;
++
++		if (!error)
++			continue;
++		bo->retirement_copy_error = 0;
++		if (queue_work_node(bdev->pool.nid, bdev->wq,
++				    &bo->retirement_copy_work))
++			queued++;
++		else
++			bo->retirement_copy_error = error;
++	}
++	spin_unlock(&bdev->lru_lock);
++	return queued;
++}
++EXPORT_SYMBOL_GPL(ttm_device_retry_owned_resv);
+ 
+ static void ttm_bo_flush_all_fences(struct ttm_buffer_object *bo)
+ {
+ 	struct dma_resv *resv = &bo->base._resv;
+ 	struct dma_resv_iter cursor;
+@@ -316,25 +350,25 @@
+ 	int ret;
+ 
+ 	WARN_ON_ONCE(bo->pin_count);
+ 	WARN_ON_ONCE(bo->bulk_move);
+ 
+-	if (READ_ONCE(bo->retirement_copy_pending)) {
+-		/* Successful repair reaches final release with private resv.
+-		 * Failure keeps its worker reference and cannot enter here. */
+-		spin_lock(&bdev->lru_lock);
+-		WRITE_ONCE(bo->retirement_copy_pending, false);
+-		if (bo->resource)
+-			ttm_resource_move_to_lru_tail(bo->resource);
+-		spin_unlock(&bdev->lru_lock);
+-	}
+-
+-	if (!bo->deleted) {
+-		ret = ttm_bo_individualize_resv(bo);
+-		if (ret && bo->retirement_parent_owned) {
+-			ttm_bo_defer_retirement_copy(bo);
+-			return;
++	if (!bo->deleted) {
++		ret = ttm_bo_individualize_resv(bo);
++		if (ret && bo->retirement_parent_owned) {
++			ttm_bo_defer_retirement_copy(bo, ret);
++			return;
++		}
++		/* Clear only after native copy succeeded at final kref zero. */
++		if (!ret && READ_ONCE(bo->retirement_copy_pending)) {
++			spin_lock(&bdev->lru_lock);
++			list_del_init(&bo->retirement_copy_link);
++			WRITE_ONCE(bo->retirement_copy_pending, false);
++			bo->retirement_copy_error = 0;
++			if (bo->resource)
++				ttm_resource_move_to_lru_tail(bo->resource);
++			spin_unlock(&bdev->lru_lock);
+ 		}
+ 		if (ret) {
+ 			/* Last resort, if we fail to allocate memory for the
+ 			 * fences block for the BO to become idle
+ 			 */
+@@ -1282,11 +1316,13 @@
+ 	bo->type = type;
+ 	bo->page_alignment = alignment;
+ 	bo->destroy = destroy;
+ 	bo->pin_count = 0;
+ 	bo->retirement_parent_owned = parent_owned;
+ 	bo->retirement_copy_pending = false;
+ 	bo->retirement_copy_error = 0;
++	INIT_LIST_HEAD(&bo->retirement_copy_link);
++	INIT_WORK(&bo->retirement_copy_work, ttm_bo_retirement_copy_work);
+ 	bo->sg = sg;
+ 	bo->bulk_move = NULL;
+ 	if (resv)
+ 		bo->base.resv = resv;
+diff --git a/drivers/gpu/drm/ttm/ttm_bo_util.c b/drivers/gpu/drm/ttm/ttm_bo_util.c
+--- a/drivers/gpu/drm/ttm/ttm_bo_util.c
++++ b/drivers/gpu/drm/ttm/ttm_bo_util.c
+@@ -249,12 +249,13 @@
+ 
+ 	kref_init(&fbo->base.kref);
+ 	fbo->base.destroy = &ttm_transfered_destroy;
+ 	fbo->base.pin_count = 0;
+ 	/* A placement-transfer object is not the original opted-in PT. */
+ 	fbo->base.retirement_parent_owned = false;
+ 	fbo->base.retirement_copy_pending = false;
+ 	fbo->base.retirement_copy_error = 0;
++	INIT_LIST_HEAD(&fbo->base.retirement_copy_link);
+ 	if (bo->type != ttm_bo_type_sg)
+ 		fbo->base.base.resv = &fbo->base.base._resv;
+ 
+ 	dma_resv_init(&fbo->base.base._resv);
+diff --git a/include/drm/ttm/ttm_device.h b/include/drm/ttm/ttm_device.h
+--- a/include/drm/ttm/ttm_device.h
++++ b/include/drm/ttm/ttm_device.h
+@@ -261,7 +261,9 @@
+ 	 * @unevictable: Buffer objects which are pinned or swapped and as such
+ 	 * not on an LRU list.
+ 	 */
+ 	struct list_head unevictable;
++	/* Includes resource-less retained BOs; protected by lru_lock. */
++	struct list_head retirement_copy_pending;
+ 
+ 	/**
+ 	 * @dev_mapping: A pointer to the struct address_space for invalidating
+@@ -300,7 +302,10 @@
+ 		    struct drm_vma_offset_manager *vma_manager,
+ 		    unsigned int alloc_flags);
+ void ttm_device_fini(struct ttm_device *bdev);
+ void ttm_device_clear_dma_mappings(struct ttm_device *bdev);
++bool ttm_device_owned_resv_pending(struct ttm_device *bdev);
++/* Live native parent, with terminal teardown excluded. */
++unsigned int ttm_device_retry_owned_resv(struct ttm_device *bdev);
+ 
+ #endif
+ 
+diff --git a/drivers/gpu/drm/ttm/ttm_device.c b/drivers/gpu/drm/ttm/ttm_device.c
+--- a/drivers/gpu/drm/ttm/ttm_device.c
++++ b/drivers/gpu/drm/ttm/ttm_device.c
+@@ -138,10 +138,14 @@
+ 	struct ttm_operation_ctx ctx = { };
+ 	int ret;
+ 
+-	do {
+-		ret = ttm_device_swapout(bdev, &ctx, GFP_KERNEL);
+-	} while (ret > 0);
++	if (ttm_device_owned_resv_pending(bdev))
++		return -EBUSY;
++	do {
++		ret = ttm_device_swapout(bdev, &ctx, GFP_KERNEL);
++	} while (ret > 0);
++	if (!ret && ttm_device_owned_resv_pending(bdev))
++		return -EBUSY;
+ 	return ret;
+ }
+ EXPORT_SYMBOL(ttm_device_prepare_hibernation);
+ 
+@@ -238,7 +242,8 @@
+ 
+ 	bdev->vma_manager = vma_manager;
+ 	spin_lock_init(&bdev->lru_lock);
+ 	INIT_LIST_HEAD(&bdev->unevictable);
++	INIT_LIST_HEAD(&bdev->retirement_copy_pending);
+ 	bdev->dev_mapping = mapping;
+ 	mutex_lock(&ttm_global_mutex);
+ 	list_add_tail(&bdev->device_list, &glob->device_list);
