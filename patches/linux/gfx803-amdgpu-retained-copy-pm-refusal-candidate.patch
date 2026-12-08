@@ -1,0 +1,68 @@
+Subject: [RFC CANDIDATE, NOT FOR DEPLOYMENT] drm/amdgpu: refuse known retained snapshot debt at fallible PM boundaries
+
+Consume the native TTM debt list from gfx803-ttm-retained-copy-discharge-candidate.patch. Not a concurrent publication seal or terminal remove veto.
+
+diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_device.c b/drivers/gpu/drm/amd/amdgpu/amdgpu_device.c
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu_device.c
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_device.c
+@@ -4477,10 +4477,18 @@
+ 	if (dev->switch_power_state == DRM_SWITCH_POWER_OFF)
+ 		return 0;
+ 
+-	/* Evict the majority of BOs before starting suspend sequence */
+-	r = amdgpu_device_evict_resources(adev);
+-	if (r)
+-		return r;
++	/* Known retained snapshot debt can refuse a fallible PM transition.
++	 * This does not seal all publishers or veto mandatory PCI removal. */
++	if (adev->mman.initialized &&
++	    ttm_device_owned_resv_pending(&adev->mman.bdev))
++		return -EBUSY;
++	/* Evict the majority of BOs before starting suspend sequence */
++	r = amdgpu_device_evict_resources(adev);
++	if (r)
++		return r;
++	if (adev->mman.initialized &&
++	    ttm_device_owned_resv_pending(&adev->mman.bdev))
++		return -EBUSY;
+ 
+ 	flush_delayed_work(&adev->gfx.gfx_off_delay_work);
+ 
+@@ -4537,9 +4545,12 @@
+ 	if (dev->switch_power_state == DRM_SWITCH_POWER_OFF)
+ 		return 0;
+ 
+-	adev->in_suspend = true;
+-
+-	if (amdgpu_sriov_vf(adev)) {
++	if (adev->mman.initialized &&
++	    ttm_device_owned_resv_pending(&adev->mman.bdev))
++		return -EBUSY;
++	adev->in_suspend = true;
++
++	if (amdgpu_sriov_vf(adev)) {
+ 		if (!adev->in_runpm)
+ 			amdgpu_amdkfd_suspend_process(adev);
+ 		amdgpu_virt_fini_data_exchange(adev);
+@@ -4568,11 +4579,16 @@
+ 	if (r)
+ 		goto unwind_ip_phase1;
+ 
+-	r = amdgpu_device_evict_resources(adev);
+-	if (r)
+-		goto unwind_userq;
+-
+-	amdgpu_ttm_disable_buffer_funcs(adev);
++	r = amdgpu_device_evict_resources(adev);
++	if (r)
++		goto unwind_userq;
++	if (adev->mman.initialized &&
++	    ttm_device_owned_resv_pending(&adev->mman.bdev)) {
++		r = -EBUSY;
++		goto unwind_userq;
++	}
++
++	amdgpu_ttm_disable_buffer_funcs(adev);
+ 
+ 	amdgpu_fence_driver_hw_fini(adev);
+ 

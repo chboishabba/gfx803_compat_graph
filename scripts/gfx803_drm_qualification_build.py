@@ -17,11 +17,12 @@ OBJECTS = tuple(AMD + n + ".o" for n in (
     "amdgpu_ids", "amdgpu_kms", "amdgpu_cs", "amdgpu_vm",
     "amdgpu_vm_sdma", "amdgpu_fence", "amdgpu_ib", "amdgpu_job",
     "amdgpu_object", "amdgpu_vm_pt", "amdgpu_ttm", "amdgpu_trace_points",
-    "gmc_v8_0")) + (
+    "gmc_v8_0", "amdgpu_device")) + (
     "drivers/dma-buf/dma-fence.o",
     "drivers/dma-buf/dma-fence-array.o",
     "drivers/dma-buf/st-dma-fence.o",
     "drivers/gpu/drm/scheduler/sched_entity.o",
+    "drivers/gpu/drm/ttm/ttm_device.o",
     "drivers/gpu/drm/ttm/ttm_bo.o",
     "drivers/gpu/drm/ttm/ttm_bo_util.o",
     "drivers/gpu/drm/ttm/ttm_resource.o",
