@@ -146,3 +146,22 @@ Further audit: fetched original torvalds/linux:v7.3 for all 13 files touched by 
 Supersedes the prior compile-outstanding entries for the isolated 14-candidate DRM profile only. At 54e1c0d35008ab63bb07b454df5019fffe62a495, actual CachyOS 7.3.0-2 regression 8/8 (0.227 s), ordered staging 14/14, kernel-config + prepare + 26/26 targeted objects (28/28 phases) passed. The first prepare attempt lacked bc; bc 1.08.2 on PATH resolved this host dependency. The raw native-build-receipt.json remains on the operator host and was not independently read here; the structured [operator report](receipts/gfx803_drm_operator_native_build_20261208.json) retains the stated scope without inventing hashes. All 26 object compilation obligations are paid at that pin, not the full kernel, KFD/ROCr combined profile, runtime tests or physical acceptance.
 
 Next native gate: f7c7200c adds offline linked-artifact continuation reusing the previously qualified disposable source/build directories. It checks the original receipt, ordered patch/manifest hashes, touched source postimages, effective config and prior targeted object hashes, and uses fresh checkpoint/log output per attempt. This is not a full tree/environment attestation. Do not run other make processes on the same output while continuing. The 90-second bounded make phases may require repeated invocations with distinct attempt directories; completed native build work remains in the original disposable build tree. If any original object/config/source hash changes, refuse continuation rather than silently reattest. No new source patch or runtime semantics. The new continuation script is source-written, not executed here. Native KUnit execution remains a separate CPU-only isolated guest gate; no device passthrough, no host module loading, no hardware authority. Mandatory parent containment, independent GPU/firmware writer exclusion, physical translation completion and same-boot recovery remain open.
+
+
+### Full linked native build PASSED — operator section 97 (9 Dec 2026)
+
+The 54e1c0d3 staged DRM source has operator-reported successful vmlinux and full module build (MODPOST, LD, BTF; direct make modules task-9569 exit 0). See [operator linkage report with supplied SHA256s](receipts/gfx803_drm_operator_linkage_20261209.json). No raw files/logs independently read. The build was relocated from /var/tmp to /mnt/truenas/comet-net; task-9554 linked vmlinux but timed out during modules. Strict continuation then correctly refused the changed dma-fence-array.o hash (operator attributes rebuild to path change). Direct make completed module linkage, not the original strict receipt chain. Preserve both evidence classes. Do not rewrite the earlier receipt or infer bitwise equivalence. Full linked build now paid at operator-report scope for this isolated profile, not combined KFD/ROCr or deployed source.
+
+Next executable gate: actual native DMA-BUF KUnit case test_array_poll_status in suite dma-buf-fence (original v7.3 st-dma-fence.c plus patch 2). The new qualification/gfx803-dmabuf-kunit.config enables KUnit and DMA-BUF tests built in, DRM disabled. Use the retained staged source and upstream KUnit runner in a separate fresh build output, x86_64 QEMU guest with no passthrough, disks or NIC. Upstream v7.3 x86_64 runner requires qboot.rom and defaults to nodefaults, serial console, no reboot; no host module install. Set bc PATH as before. From repo root:
+
+```sh
+repo="$PWD"
+prior=/mnt/truenas/comet-net/gfx803_drm_qual_build_54e1c0d3
+cd "$prior/linux-source"
+python tools/testing/kunit/kunit.py run --arch=x86_64 \
+  --kunitconfig="$repo/qualification/gfx803-dmabuf-kunit.config" \
+  --build_dir=/mnt/truenas/comet-net/gfx803_dmabuf_kunit_54e1c0d3 \
+  --jobs=6 --timeout=90 'dma-buf-fence.test_array_poll_status'
+```
+
+Retain the raw test.log and effective .config, exact source postimage hashes and runner output; require the named case actually executed and passed, not zero tests or skipped. Then run the entire dma-buf-fence suite with the same guest build config. This is a separate minimal guest build, not execution of the full linked production-config artifacts. Native concurrency/lock-order, mandatory parent/backing ownership, all-writer exclusion and physical translation completion remain open. No GPU command, installation, reboot of host, lease change or same-boot admission. KUnit config source-written, not run here.
