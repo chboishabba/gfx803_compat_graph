@@ -48,7 +48,8 @@
       "gfx803-drm-vm-observation-candidate.patch",
       "gfx803-native-ring-translation-observation-candidate.patch",
       "gfx803-native-backing-observation-candidate.patch",
-      "gfx803-native-fence-status-observation-candidate.patch"
+      "gfx803-native-fence-status-observation-candidate.patch",
+      "gfx803-drm-live-pt-containment-candidate.patch"
     ],
     "qualification_patches": [
       "gfx803-tlb-fence-failure-consumer-rfc.patch",
@@ -65,7 +66,8 @@
       "gfx803-drm-vm-observation-candidate.patch",
       "gfx803-native-ring-translation-observation-candidate.patch",
       "gfx803-native-backing-observation-candidate.patch",
-      "gfx803-native-fence-status-observation-candidate.patch"
+      "gfx803-native-fence-status-observation-candidate.patch",
+      "gfx803-drm-live-pt-containment-candidate.patch"
     ]
   },
   "rocr": {
