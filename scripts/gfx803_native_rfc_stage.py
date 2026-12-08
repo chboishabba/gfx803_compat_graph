@@ -22,11 +22,18 @@ def digest(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def stage(target, source, destination, *, full_tree=False, qualification=False):
+def stage(target, source, destination, *, full_tree=False, qualification=False, drm_retirement=False):
     series = json.loads(MANIFEST.read_text())[target]
-    names = list(series["patches"])
-    if qualification:
-        names += series["qualification_patches"]
+    if drm_retirement:
+        if target != "linux" or qualification:
+            raise ValueError("separate Linux DRM qualification profile only")
+        names = list(series["drm_qualification_patches"])
+        if not names:
+            raise ValueError("empty DRM qualification profile")
+    else:
+        names = list(series["patches"])
+        if qualification:
+            names += series["qualification_patches"]
     if len(names) != len(set(names)):
         raise ValueError("duplicate ordered patch")
     patches = [ROOT / "patches" / target / name for name in names]
@@ -79,7 +86,8 @@ def stage(target, source, destination, *, full_tree=False, qualification=False):
         receipt = {"schema": 1, "target": target, "reference": series["reference"],
                    "input_source": str(source), "patches": applied,
                    "full_tree": full_tree, "manifest_sha256": digest(MANIFEST),
-                   "profile": "qualification-only" if qualification else "active-rfc",
+                   "profile": ("drm-retirement-only" if drm_retirement else
+                               "qualification-only" if qualification else "active-rfc"),
                    "deployment_authorized": False,
                    "deployed_source_equivalence": False,
                    "input_sha256": inputs, "output_sha256": outputs,
@@ -103,9 +111,12 @@ def main():
                         help="copy the complete source tree for an offline build")
     parser.add_argument("--qualification-only", action="store_true",
                         help="include unqualified candidates; build only, never deploy")
+    parser.add_argument("--drm-retirement-only", action="store_true",
+                        help="stage only the separate DRM source candidates, never deploy")
     args = parser.parse_args()
     result = stage(args.target, args.source, args.out, full_tree=args.full_tree,
-                   qualification=args.qualification_only)
+                   qualification=args.qualification_only,
+                   drm_retirement=args.drm_retirement_only)
     print(json.dumps({"staged": len(result["patches"]), "out": str(args.out),
                       "gpu_executed": False, "build_pass": False}))
 

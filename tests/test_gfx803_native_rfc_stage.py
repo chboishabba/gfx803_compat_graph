@@ -42,6 +42,20 @@ class StageTest(unittest.TestCase):
         self.assertFalse(r['physical_retirement_certified'])
         self.assertFalse(r['build_pass'])
 
+    def test_drm_only_is_separate_and_nonadmitting(self):
+        m = json.loads(self.manifest.read_text())
+        m["linux"]["patches"] = ["not-present.patch"]
+        m["linux"]["drm_qualification_patches"] = ["one.patch", "two.patch"]
+        self.manifest.write_text(json.dumps(m))
+        with self.assertRaises(ValueError):
+            stage.stage("linux", self.source, self.out,
+                        qualification=True, drm_retirement=True)
+        r = stage.stage("linux", self.source, self.out, drm_retirement=True)
+        self.assertEqual(r["profile"], "drm-retirement-only")
+        self.assertEqual((self.out / "a.c").read_text(), "before\nnew\nafter\n")
+        self.assertFalse(r["deployment_authorized"])
+        self.assertFalse(r["physical_retirement_certified"])
+
     def test_touched_only_remains_available(self):
         r = stage.stage('linux', self.source, self.out)
         self.assertFalse((self.out / 'Makefile').exists())

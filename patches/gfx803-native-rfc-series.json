@@ -47,7 +47,8 @@
       "gfx803-fence-array-poll-error-candidate.patch",
       "gfx803-drm-vm-observation-candidate.patch",
       "gfx803-native-ring-translation-observation-candidate.patch",
-      "gfx803-native-backing-observation-candidate.patch"
+      "gfx803-native-backing-observation-candidate.patch",
+      "gfx803-native-fence-status-observation-candidate.patch"
     ],
     "qualification_patches": [
       "gfx803-tlb-fence-failure-consumer-rfc.patch",
@@ -57,6 +58,14 @@
       "gfx803-hws-physical-retirement-scope-candidate.patch",
       "gfx803-terminal-vtd-dma-isolation-candidate.patch",
       "gfx803-terminal-hws-vm-close-candidate.patch"
+    ],
+    "drm_qualification_patches": [
+      "gfx803-drm-pasid-close-order-candidate.patch",
+      "gfx803-fence-array-poll-error-candidate.patch",
+      "gfx803-drm-vm-observation-candidate.patch",
+      "gfx803-native-ring-translation-observation-candidate.patch",
+      "gfx803-native-backing-observation-candidate.patch",
+      "gfx803-native-fence-status-observation-candidate.patch"
     ]
   },
   "rocr": {
