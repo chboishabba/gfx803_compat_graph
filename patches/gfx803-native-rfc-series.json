@@ -50,7 +50,8 @@
       "gfx803-native-backing-observation-candidate.patch",
       "gfx803-native-fence-status-observation-candidate.patch",
       "gfx803-drm-live-pt-containment-candidate.patch",
-      "gfx803-drm-root-init-owner-candidate.patch"
+      "gfx803-drm-root-init-owner-candidate.patch",
+      "gfx803-ttm-owned-reservation-copy-containment-candidate.patch"
     ],
     "qualification_patches": [
       "gfx803-tlb-fence-failure-consumer-rfc.patch",
@@ -69,7 +70,8 @@
       "gfx803-native-backing-observation-candidate.patch",
       "gfx803-native-fence-status-observation-candidate.patch",
       "gfx803-drm-live-pt-containment-candidate.patch",
-      "gfx803-drm-root-init-owner-candidate.patch"
+      "gfx803-drm-root-init-owner-candidate.patch",
+      "gfx803-ttm-owned-reservation-copy-containment-candidate.patch"
     ]
   },
   "rocr": {

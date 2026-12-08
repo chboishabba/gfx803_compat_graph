@@ -22,6 +22,9 @@ OBJECTS = tuple(AMD + n + ".o" for n in (
     "drivers/dma-buf/dma-fence-array.o",
     "drivers/dma-buf/st-dma-fence.o",
     "drivers/gpu/drm/scheduler/sched_entity.o",
+    "drivers/gpu/drm/ttm/ttm_bo.o",
+    "drivers/gpu/drm/ttm/ttm_bo_util.o",
+    "drivers/gpu/drm/ttm/ttm_resource.o",
 )
 
 def main():

@@ -1,0 +1,17 @@
+{
+  "schema": "gfx803.ttm-owned-reservation-source.v1",
+  "parent": "71bce627b5908b43eba8a9159f89f29b819e3475",
+  "reference": "torvalds/linux:v7.3",
+  "donor_blobs": {
+    "include/drm/ttm/ttm_bo.h": "32791c4db2a90cdf18d7776b840cbc1b66fd32b8",
+    "drivers/gpu/drm/ttm/ttm_bo.c": "9b85b5f388d41e69eed204c422ce0cb155540c27",
+    "drivers/gpu/drm/ttm/ttm_resource.c": "4e6d3d658d85898b0059f71e9c306725e0c8d50c",
+    "drivers/gpu/drm/ttm/ttm_bo_util.c": "bd0b23ac2cc4b51cabce1b8a5564eb004e8ce6cd",
+    "drivers/gpu/drm/amd/amdgpu/amdgpu_object.c": "1b6c32a177fb6a7c4a40f61062c52402bf3072bf"
+  },
+  "new_hunks": 16,
+  "scope": "exact contextual generation/replay on eight-candidate isolated stack",
+  "compiled": false,
+  "physical_retirement_certified": false,
+  "terminal_containment": false
+}
