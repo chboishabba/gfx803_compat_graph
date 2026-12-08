@@ -84,5 +84,73 @@ class StageTest(unittest.TestCase):
         self.assertEqual((self.root / 'external.c').read_text(), 'before\nold\nafter\n')
 
 
+
+class DRMSeriesPatchGeometryTest(unittest.TestCase):
+    def test_drm_series_disjoint_hunks_and_real_git_apply(self):
+        """Synthetic preimages: catch invalid patch geometry, not donor drift."""
+        import re
+
+        manifest = json.loads(stage.MANIFEST.read_text())
+        names = manifest["linux"]["drm_qualification_patches"]
+        for name in names:
+            with self.subTest(patch=name), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                candidate = stage.ROOT / "patches/linux" / name
+                files = {}
+                rel = None
+                hunks = None
+                for line in candidate.read_text().splitlines():
+                    if line.startswith("--- a/"):
+                        rel = line[6:]
+                        if rel in files:
+                            self.fail("duplicate file section: " + rel)
+                        files[rel] = []
+                        hunks = None
+                    elif line.startswith("@@ "):
+                        m = re.match(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@", line)
+                        self.assertIsNotNone(m, line)
+                        old, oc, new, nc = (int(m[1]), int(m[2] or 1),
+                                            int(m[3]), int(m[4] or 1))
+                        hunks = (old, oc, new, nc, [], [])
+                        files[rel].append(hunks)
+                    elif hunks is not None and line[:1] in (" ", "-", "+"):
+                        if line[0] != "+":
+                            hunks[4].append(line[1:])
+                        if line[0] != "-":
+                            hunks[5].append(line[1:])
+                    elif line.startswith("diff --git "):
+                        hunks = None
+
+                self.assertTrue(files)
+                expected = {}
+                for rel, hunks in files.items():
+                    pre = []
+                    post = []
+                    old_end = new_end = 0
+                    delta = 0
+                    for old, oc, new, nc, before, after in hunks:
+                        self.assertEqual((len(before), len(after)), (oc, nc))
+                        self.assertGreaterEqual(old - 1, old_end, rel)
+                        self.assertGreaterEqual(new - 1, new_end, rel)
+                        self.assertEqual(new - old, delta, rel)
+                        gap = old - 1 - old_end
+                        filler = [f"/* fixture {i} */" for i in range(old_end, old_end + gap)]
+                        pre.extend(filler + before)
+                        post.extend(filler + after)
+                        old_end = old - 1 + oc
+                        new_end = new - 1 + nc
+                        delta += nc - oc
+                    suffix = ["/* fixture tail */"]
+                    file = root / rel
+                    file.parent.mkdir(parents=True, exist_ok=True)
+                    file.write_text("\n".join(pre + suffix) + "\n")
+                    expected[rel] = "\n".join(post + suffix) + "\n"
+                for flags in (["--check"], []):
+                    subprocess.run(["git", "apply", *flags, str(candidate.resolve())],
+                                   cwd=root, check=True, timeout=90)
+                for rel, post in expected.items():
+                    self.assertEqual((root / rel).read_text(), post, rel)
+
+
 if __name__ == '__main__':
     unittest.main()
