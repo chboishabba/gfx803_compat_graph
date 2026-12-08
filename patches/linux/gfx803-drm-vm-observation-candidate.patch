@@ -1,0 +1,233 @@
+Subject: [RFC, not for deployment] drm/amdgpu: observe VM lifetime and CS/SDMA fence provenance
+
+Use existing per-VM TLB fence context as lifetime identity. Record actual source publication and existing finalization wait/status observations. No new wait or authority; partial trace only. Not a comprehensive inventory of all driver work or backing.
+
+diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_trace.h b/drivers/gpu/drm/amd/amdgpu/amdgpu_trace.h
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu_trace.h
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_trace.h
+@@ -165,7 +165,45 @@
+ 		      __entry->fences)
+ );
+ 
+-TRACE_EVENT(amdgpu_cs_ioctl,
++/* Observation only: no release authority or new wait. The TLB fence
++ * context is allocated once per VM lifetime, independently of PASID reuse.
++ * A reset or lost trace interval invalidates a prospective joined receipt.
++ */
++TRACE_EVENT(amdgpu_vm_retirement_observe,
++	TP_PROTO(struct amdgpu_device *adev, struct amdgpu_vm *vm,
++		 const char *phase, struct dma_fence *fence, int rc, int status),
++	TP_ARGS(adev, vm, phase, fence, rc, status),
++	TP_STRUCT__entry(
++		__string(device, pci_name(adev->pdev))
++		__string(phase, phase)
++		__field(u64, owner)
++		__field(u64, generation)
++		__field(u32, pasid)
++		__field(int, reset)
++		__field(u64, context)
++		__field(u64, seqno)
++		__field(int, rc)
++		__field(int, status)
++	),
++	TP_fast_assign(
++		__assign_str(device);
++		__assign_str(phase);
++		__entry->owner = vm->tlb_fence_context;
++		__entry->generation = READ_ONCE(vm->generation);
++		__entry->pasid = READ_ONCE(vm->pasid);
++		__entry->reset = atomic_read(&adev->gpu_reset_counter);
++		__entry->context = fence ? fence->context : 0;
++		__entry->seqno = fence ? fence->seqno : 0;
++		__entry->rc = rc;
++		__entry->status = status;
++	),
++	TP_printk("device=%s phase=%s owner=%llu generation=%llu pasid=%u reset=%d fence=%llu:%llu rc=%d status=%d",
++		__get_str(device), __get_str(phase), __entry->owner,
++		__entry->generation, __entry->pasid, __entry->reset,
++		__entry->context, __entry->seqno, __entry->rc, __entry->status)
++);
++
++TRACE_EVENT(amdgpu_cs_ioctl,
+ 	    TP_PROTO(struct amdgpu_job *job),
+ 	    TP_ARGS(job),
+ 	    TP_STRUCT__entry(
+diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_cs.c b/drivers/gpu/drm/amd/amdgpu/amdgpu_cs.c
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu_cs.c
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_cs.c
+@@ -1371,8 +1371,11 @@
+ 	amdgpu_vm_bo_trace_cs(&fpriv->vm, drm_exec_ticket(&p->exec));
+ 	for (i = 0; i < p->gang_size; ++i) {
+ 		amdgpu_job_free_resources(p->jobs[i]);
+-		trace_amdgpu_cs_ioctl(p->jobs[i]);
+-		drm_sched_entity_push_job(&p->jobs[i]->base);
++		trace_amdgpu_cs_ioctl(p->jobs[i]);
++		trace_amdgpu_vm_retirement_observe(p->adev, vm, "cs_publish",
++						  &p->jobs[i]->base.s_fence->finished,
++						  0, 0);
++		drm_sched_entity_push_job(&p->jobs[i]->base);
+ 		p->jobs[i] = NULL;
+ 	}
+ 
+diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_vm_sdma.c b/drivers/gpu/drm/amd/amdgpu/amdgpu_vm_sdma.c
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu_vm_sdma.c
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_vm_sdma.c
+@@ -120,9 +120,12 @@
+ 		atomic64_inc(&p->vm->tlb_seq);
+ 
+ 	WARN_ON(ib->length_dw > p->num_dw_left);
+-	f = amdgpu_job_submit(p->job);
+-
+-	if (p->unlocked) {
++	f = amdgpu_job_submit(p->job);
++	trace_amdgpu_vm_retirement_observe(p->adev, p->vm,
++					p->unlocked ? "sdma_unlocked" : "sdma_locked",
++					f, 0, 0);
++
++	if (p->unlocked) {
+ 		struct dma_fence *tmp = dma_fence_get(f);
+ 
+ 		swap(p->vm->last_unlocked, tmp);
+diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_vm.c b/drivers/gpu/drm/amd/amdgpu/amdgpu_vm.c
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu_vm.c
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_vm.c
+@@ -2640,9 +2640,10 @@
+ 
+ 	mutex_init(&vm->eviction_lock);
+ 	vm->evicting = false;
+-	vm->tlb_fence_context = dma_fence_context_alloc(1);
+-
+-	r = amdgpu_vm_pt_create(adev, vm, adev->vm_manager.root_level,
++	vm->tlb_fence_context = dma_fence_context_alloc(1);
++	trace_amdgpu_vm_retirement_observe(adev, vm, "vm_begin", NULL, 0, 0);
++
++	r = amdgpu_vm_pt_create(adev, vm, adev->vm_manager.root_level,
+ 				false, &root, xcp_id);
+ 	if (r)
+ 		goto error_free_delayed;
+@@ -2773,10 +2774,11 @@
+ 	struct amdgpu_bo_va_mapping *mapping, *tmp;
+ 	bool prt_fini_needed = !!adev->gmc.gmc_funcs->set_prt;
+ 	struct amdgpu_bo *root;
+-	unsigned long flags;
+-	int i;
+-
+-	amdgpu_amdkfd_gpuvm_destroy_cb(adev, vm);
++	unsigned long flags;
++	int i, wait_rc;
++
++	trace_amdgpu_vm_retirement_observe(adev, vm, "vm_fini_begin", NULL, 0, 0);
++	amdgpu_amdkfd_gpuvm_destroy_cb(adev, vm);
+ 
+ 	root = amdgpu_bo_ref(vm->root.bo);
+ 	amdgpu_bo_reserve(root, true);
+@@ -2779,10 +2781,19 @@
+ 	amdgpu_amdkfd_gpuvm_destroy_cb(adev, vm);
+ 
+ 	root = amdgpu_bo_ref(vm->root.bo);
+-	amdgpu_bo_reserve(root, true);
+-	dma_fence_wait(vm->last_unlocked, false);
+-	dma_fence_put(vm->last_unlocked);
+-	dma_fence_wait(vm->last_tlb_flush, false);
++	wait_rc = amdgpu_bo_reserve(root, true);
++	trace_amdgpu_vm_retirement_observe(adev, vm, "root_reserve", NULL, wait_rc, 0);
++	wait_rc = dma_fence_wait(vm->last_unlocked, false);
++	if (trace_amdgpu_vm_retirement_observe_enabled())
++		trace_amdgpu_vm_retirement_observe(adev, vm, "last_unlocked",
++						  vm->last_unlocked, wait_rc,
++						  dma_fence_get_status(vm->last_unlocked));
++	dma_fence_put(vm->last_unlocked);
++	wait_rc = dma_fence_wait(vm->last_tlb_flush, false);
++	if (trace_amdgpu_vm_retirement_observe_enabled())
++		trace_amdgpu_vm_retirement_observe(adev, vm, "last_tlb_flush",
++						  vm->last_tlb_flush, wait_rc,
++						  dma_fence_get_status(vm->last_tlb_flush));
+ 	/* Make sure that all fence callbacks have completed */
+ 	dma_fence_lock_irqsave(vm->last_tlb_flush, flags);
+ 	dma_fence_unlock_irqrestore(vm->last_tlb_flush, flags);
+@@ -2817,9 +2828,13 @@
+ 		kfree(mapping);
+ 	}
+ 
+-	dma_fence_put(vm->last_update);
+-
+-	for (i = 0; i < AMDGPU_MAX_VMHUBS; i++) {
++	if (trace_amdgpu_vm_retirement_observe_enabled())
++		trace_amdgpu_vm_retirement_observe(adev, vm, "last_update",
++						  vm->last_update, 0,
++						  vm->last_update ? dma_fence_get_status(vm->last_update) : 0);
++	dma_fence_put(vm->last_update);
++
++	for (i = 0; i < AMDGPU_MAX_VMHUBS; i++) {
+ 		amdgpu_vmid_free_reserved(adev, vm, i);
+ 	}
+ 
+@@ -2833,11 +2848,12 @@
+ 			 ti->process_name, ti->task.pid, ti->task.comm, ti->tgid);
+ 	}
+ 
+-	amdgpu_vm_put_task_info(vm->task_info);
+-}
+-
+-/**
+- * amdgpu_vm_manager_init - init the VM manager
++	amdgpu_vm_put_task_info(vm->task_info);
++	trace_amdgpu_vm_retirement_observe(adev, vm, "vm_fini_return", NULL, 0, 0);
++}
++
++/**
++ * amdgpu_vm_manager_init - init the VM manager
+  *
+  * @adev: amdgpu_device pointer
+  *
+diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_kms.c b/drivers/gpu/drm/amd/amdgpu/amdgpu_kms.c
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu_kms.c
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_kms.c
+@@ -47,7 +47,8 @@
+ #include "amdgpu_reset.h"
+ #include "amd_pcie.h"
+ #include "amdgpu_userq.h"
+-#include "amdgpu_video_codecs.h"
++#include "amdgpu_video_codecs.h"
++#include "amdgpu_trace.h"
+ 
+ void amdgpu_unregister_gpu_instance(struct amdgpu_device *adev)
+ {
+@@ -1504,9 +1505,10 @@
+ 		dev_warn(adev->dev, "No more PASIDs available!");
+ 		pasid = 0;
+ 	}
+-	fpriv->vm.pasid = pasid;
+-
+-	drm_exec_init(&exec, DRM_EXEC_IGNORE_DUPLICATES, 0);
++	fpriv->vm.pasid = pasid;
++	trace_amdgpu_vm_retirement_observe(adev, &fpriv->vm, "file_pasid", NULL, 0, 0);
++
++	drm_exec_init(&exec, DRM_EXEC_IGNORE_DUPLICATES, 0);
+ 	drm_exec_until_all_locked(&exec) {
+ 		r = amdgpu_vm_lock_pd(&fpriv->vm, &exec, 0);
+ 		drm_exec_retry_on_contention(&exec);
+@@ -1545,8 +1547,9 @@
+ 	amdgpu_evf_mgr_init(&fpriv->evf_mgr);
+ 	amdgpu_ctx_mgr_init(&fpriv->ctx_mgr, adev);
+ 
+-	file_priv->driver_priv = fpriv;
+-	goto out_suspend;
++	file_priv->driver_priv = fpriv;
++	trace_amdgpu_vm_retirement_observe(adev, &fpriv->vm, "file_open_return", NULL, 0, 0);
++	goto out_suspend;
+ 
+ error_vm:
+ 	if (pasid) {
+@@ -1604,8 +1607,9 @@
+ 
+ 	amdgpu_seq64_unmap(adev, fpriv);
+ 
+-	pasid = fpriv->vm.pasid;
+-	pd = amdgpu_bo_ref(fpriv->vm.root.bo);
++	pasid = fpriv->vm.pasid;
++	trace_amdgpu_vm_retirement_observe(adev, &fpriv->vm, "file_close", NULL, 0, 0);
++	pd = amdgpu_bo_ref(fpriv->vm.root.bo);
+ 	if (!WARN_ON(amdgpu_bo_reserve(pd, true))) {
+ 		amdgpu_vm_bo_del(adev, fpriv->prt_va);
+ 		amdgpu_bo_unreserve(pd);

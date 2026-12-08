@@ -1,0 +1,17 @@
+{
+  "schema": "gfx803.drm-native-source-candidates.v1",
+  "reference": "torvalds/linux:v7.3",
+  "parent": "dbcae8cc761df606b70c0248019e353584f5d5b2",
+  "donor_blobs": {
+    "drivers/dma-buf/dma-fence-array.c": "5e10e8df372f131596ee5108ea33129a09bf2b35",
+    "drivers/dma-buf/st-dma-fence.c": "cb62e606d0a2b19e4484237854af2f83f670f4a7",
+    "drivers/gpu/drm/amd/amdgpu/amdgpu_trace.h": "fcd4cf2f4cd887e115f7f73bad9d008aee7b38e7",
+    "drivers/gpu/drm/amd/amdgpu/amdgpu_cs.c": "ef8a61ce4b1d1b9fd1f0129072380e6b0d90fe8d",
+    "drivers/gpu/drm/amd/amdgpu/amdgpu_vm_sdma.c": "50cc0779c340e92029ea7810e551079a1ef1552c",
+    "drivers/gpu/drm/amd/amdgpu/amdgpu_vm.c": "4a63b472f68ec8e6497813bb94baaddc2a37e0cf",
+    "drivers/gpu/drm/amd/amdgpu/amdgpu_kms.c": "7c081b338fe2e50db9c96406796d7e05842152f7"
+  },
+  "scope": "exact source anchor matching and contextual hunk generation only",
+  "compiled": false,
+  "physical_retirement_certified": false
+}

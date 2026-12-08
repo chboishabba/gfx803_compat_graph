@@ -43,7 +43,9 @@
       "gfx803-hws-physical-retirement-scope-candidate.patch",
       "gfx803-terminal-vtd-dma-isolation-candidate.patch",
       "gfx803-terminal-hws-vm-close-candidate.patch",
-      "gfx803-drm-pasid-close-order-candidate.patch"
+      "gfx803-drm-pasid-close-order-candidate.patch",
+      "gfx803-fence-array-poll-error-candidate.patch",
+      "gfx803-drm-vm-observation-candidate.patch"
     ],
     "qualification_patches": [
       "gfx803-tlb-fence-failure-consumer-rfc.patch",
