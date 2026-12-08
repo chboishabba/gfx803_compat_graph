@@ -1,6 +1,6 @@
 Subject: [RFC, not for deployment] drm/amdgpu: observe VM lifetime and CS/SDMA fence provenance
 
-Use existing per-VM TLB fence context as lifetime identity. Record actual source publication and existing finalization wait/status observations. No new wait or authority; partial trace only. Not a comprehensive inventory of all driver work or backing.
+Apply after gfx803-drm-pasid-close-order-candidate.patch. Use existing per-VM TLB fence context as lifetime identity. Record actual source publication and existing finalization wait/status observations. No new wait or authority; partial trace only. Not a comprehensive inventory of all driver work or backing.
 
 diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_trace.h b/drivers/gpu/drm/amd/amdgpu/amdgpu_trace.h
 --- a/drivers/gpu/drm/amd/amdgpu/amdgpu_trace.h
@@ -207,7 +207,7 @@ diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_kms.c b/drivers/gpu/drm/amd/amdgp
  	drm_exec_until_all_locked(&exec) {
  		r = amdgpu_vm_lock_pd(&fpriv->vm, &exec, 0);
  		drm_exec_retry_on_contention(&exec);
-@@ -1545,8 +1547,9 @@
+@@ -1547,8 +1549,9 @@
  	amdgpu_evf_mgr_init(&fpriv->evf_mgr);
  	amdgpu_ctx_mgr_init(&fpriv->ctx_mgr, adev);
  
@@ -218,8 +218,8 @@ diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_kms.c b/drivers/gpu/drm/amd/amdgp
 +	goto out_suspend;
  
  error_vm:
- 	if (pasid) {
-@@ -1604,8 +1607,9 @@
+ 	/* Unpublish the owner before teardown, but retain its numeric PASID
+@@ -1612,8 +1615,9 @@
  
  	amdgpu_seq64_unmap(adev, fpriv);
  

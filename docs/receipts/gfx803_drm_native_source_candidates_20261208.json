@@ -13,5 +13,67 @@
   },
   "scope": "exact source anchor matching and contextual hunk generation only",
   "compiled": false,
-  "physical_retirement_certified": false
+  "physical_retirement_certified": false,
+  "stack": {
+    "scope": "exact in-memory contextual hunk replay of the three new candidates in declared order on v7.3 donor; not full prior RFC stack or git apply",
+    "checks": [
+      {
+        "patch": "patches/linux/gfx803-drm-pasid-close-order-candidate.patch",
+        "file": "drivers/gpu/drm/amd/amdgpu/amdgpu_ids.c",
+        "hunks": 1
+      },
+      {
+        "patch": "patches/linux/gfx803-drm-pasid-close-order-candidate.patch",
+        "file": "drivers/gpu/drm/amd/amdgpu/amdgpu_ids.h",
+        "hunks": 1
+      },
+      {
+        "patch": "patches/linux/gfx803-drm-pasid-close-order-candidate.patch",
+        "file": "drivers/gpu/drm/amd/amdgpu/amdgpu_kms.c",
+        "hunks": 3
+      },
+      {
+        "patch": "patches/linux/gfx803-fence-array-poll-error-candidate.patch",
+        "file": "drivers/dma-buf/dma-fence-array.c",
+        "hunks": 1
+      },
+      {
+        "patch": "patches/linux/gfx803-fence-array-poll-error-candidate.patch",
+        "file": "drivers/dma-buf/st-dma-fence.c",
+        "hunks": 3
+      },
+      {
+        "patch": "patches/linux/gfx803-drm-vm-observation-candidate.patch",
+        "file": "drivers/gpu/drm/amd/amdgpu/amdgpu_trace.h",
+        "hunks": 1
+      },
+      {
+        "patch": "patches/linux/gfx803-drm-vm-observation-candidate.patch",
+        "file": "drivers/gpu/drm/amd/amdgpu/amdgpu_cs.c",
+        "hunks": 1
+      },
+      {
+        "patch": "patches/linux/gfx803-drm-vm-observation-candidate.patch",
+        "file": "drivers/gpu/drm/amd/amdgpu/amdgpu_vm_sdma.c",
+        "hunks": 1
+      },
+      {
+        "patch": "patches/linux/gfx803-drm-vm-observation-candidate.patch",
+        "file": "drivers/gpu/drm/amd/amdgpu/amdgpu_vm.c",
+        "hunks": 5
+      },
+      {
+        "patch": "patches/linux/gfx803-drm-vm-observation-candidate.patch",
+        "file": "drivers/gpu/drm/amd/amdgpu/amdgpu_kms.c",
+        "hunks": 4
+      }
+    ],
+    "hunks": 21
+  },
+  "poll_control": {
+    "scope": "sequential CPU C mock of original/corrected polling branches; n=1..6, every initial signalled subset and error subset; final complete poll; not kernel build, concurrency test or KUnit execution",
+    "cases": 5460,
+    "old_false_success": 5334,
+    "corrected_false_success": 0
+  }
 }
