@@ -74,6 +74,9 @@
     "scope": "sequential CPU C mock of original/corrected polling branches; n=1..6, every initial signalled subset and error subset; final complete poll; not kernel build, concurrency test or KUnit execution",
     "cases": 5460,
     "old_false_success": 5334,
-    "corrected_false_success": 0
+    "corrected_false_success": 0,
+    "harness": "scripts/gfx803_fence_array_poll_mock.c",
+    "local_sha256": "fdb5277f8a50ba2aac73d11fcd624fe167a8a8444a1b395fc77a930b60e26366",
+    "command": "cc -std=c11 -O2 -Wall -Wextra -Werror scripts/gfx803_fence_array_poll_mock.c -o /tmp/gfx803-fence-poll && /tmp/gfx803-fence-poll"
   }
 }
