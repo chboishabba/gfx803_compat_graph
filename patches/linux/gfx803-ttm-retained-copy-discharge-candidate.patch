@@ -23,7 +23,7 @@ diff --git a/include/drm/ttm/ttm_bo.h b/include/drm/ttm/ttm_bo.h
 diff --git a/drivers/gpu/drm/ttm/ttm_bo.c b/drivers/gpu/drm/ttm/ttm_bo.c
 --- a/drivers/gpu/drm/ttm/ttm_bo.c
 +++ b/drivers/gpu/drm/ttm/ttm_bo.c
-@@ -216,69 +216,135 @@
+@@ -216,69 +216,140 @@
  	return r;
  }
  
@@ -188,7 +188,7 @@ diff --git a/drivers/gpu/drm/ttm/ttm_bo.c b/drivers/gpu/drm/ttm/ttm_bo.c
 + * fences. This is only a fail-closed check of known reservation debt;
 + * it cannot prove physical retirement or exclude other GPU writers.
 + */
-+static int ttm_bo_retirement_check_resv(struct ttm_buffer_object *bo)
++static int ttm_bo_retirement_individualize_resv(struct ttm_buffer_object *bo)
 +{
 +	struct dma_resv *original = bo->base.resv;
 +	struct dma_resv_iter cursor;
@@ -211,6 +211,11 @@ diff --git a/drivers/gpu/drm/ttm/ttm_bo.c b/drivers/gpu/drm/ttm/ttm_bo.c
 +			break;
 +		}
 +	}
++	/* Source writers cannot append between the fence-status screen
++	 * and the original native copy/pointer transfer.
++	 */
++	if (!ret)
++		ret = ttm_bo_individualize_resv(bo);
 +	dma_resv_unlock(original);
 +	return ret;
 +}
@@ -220,7 +225,7 @@ diff --git a/drivers/gpu/drm/ttm/ttm_bo.c b/drivers/gpu/drm/ttm/ttm_bo.c
  {
  	struct dma_resv *resv = &bo->base._resv;
  	struct dma_resv_iter cursor;
-@@ -316,25 +382,34 @@
+@@ -316,25 +387,29 @@
  	int ret;
  
  	WARN_ON_ONCE(bo->pin_count);
@@ -242,16 +247,11 @@ diff --git a/drivers/gpu/drm/ttm/ttm_bo.c b/drivers/gpu/drm/ttm/ttm_bo.c
 -			ttm_bo_defer_retirement_copy(bo);
 -			return;
 +	if (!bo->deleted) {
-+		/* Parent-owned PTs retain backing on extant pending/error
-+		 * fences, even if their wait had returned success. */
-+		if (bo->retirement_parent_owned) {
-+			ret = ttm_bo_retirement_check_resv(bo);
-+			if (ret) {
-+				ttm_bo_defer_retirement_copy(bo, ret);
-+				return;
-+			}
-+		}
-+		ret = ttm_bo_individualize_resv(bo);
++		/* Parent-owned PTs screen every extant fence and perform native
++		 * snapshot transfer under one source-reservation lock. */
++		ret = bo->retirement_parent_owned ?
++			ttm_bo_retirement_individualize_resv(bo) :
++			ttm_bo_individualize_resv(bo);
 +		if (ret && bo->retirement_parent_owned) {
 +			ttm_bo_defer_retirement_copy(bo, ret);
 +			return;
