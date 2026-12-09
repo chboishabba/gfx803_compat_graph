@@ -30,6 +30,7 @@ OBJECTS = tuple(AMD + n + ".o" for n in (
     "drivers/gpu/drm/ttm/ttm_resource.o",
     "drivers/gpu/drm/amd/amdkfd/kfd_process.o",
     "drivers/gpu/drm/amd/amdkfd/kfd_chardev.o",
+    "drivers/gpu/drm/amd/amdkfd/kfd_device_queue_manager.o",
 )
 
 def main():
