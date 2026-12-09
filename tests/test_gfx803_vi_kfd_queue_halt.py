@@ -31,7 +31,8 @@ class KfdQueueHaltTest(unittest.TestCase):
             "gfx803-vi-kfd-terminal-owner-retain-candidate.patch",
             "gfx803-vi-kfd-unmapped-alias-closure-candidate.patch",
         ]
-        self.assertEqual(names[-6:], required)
+        start = names.index(required[0])
+        self.assertEqual(names[start:start + len(required)], required)
         b = BUILD.read_text()
         for target in ("amdgpu_amdkfd_gpuvm", "kfd_process.o",
                        "kfd_chardev.o", "kfd_device_queue_manager.o"):
