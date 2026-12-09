@@ -22,8 +22,8 @@ class ViKfdCheckedDrain(unittest.TestCase):
         added = "\n".join(line[1:] for line in source.splitlines()
                           if line.startswith("+") and not line.startswith("+++"))
         method = re.search(
-            r"static int vi_kfd_wait_published_cs\(struct amdgpu_vm \*vm,\n"
-            r".*?\)\n\{[\s\S]*?^\}", added, re.M)
+            r"static int vi_kfd_snapshot_add\([\s\S]*?"
+            r"static int vi_kfd_wait_published_cs\([\s\S]*?^\}", added, re.M)
         self.assertIsNotNone(method)
         header = r"""
 #include <assert.h>
@@ -43,111 +43,84 @@ static unsigned long read_clock(void) {
 }
 #define jiffies read_clock()
 #define time_after_eq(a,b) ((long)((a)-(b)) >= 0)
-struct dma_fence { int status, refs; bool kfd; };
-struct dma_resv { bool locked; unsigned int count; struct dma_fence *items; };
+struct dma_fence { int status, refs; };
+struct eviction_fence { struct dma_fence base; };
+struct amdkfd_process_info { struct eviction_fence *eviction_fence; };
+struct dma_resv { bool locked; unsigned int count; struct dma_fence *items[129]; };
 struct dma_resv_iter { unsigned int index; };
 struct ttm_buffer_object { struct { struct dma_resv *resv; } base; };
 struct amdgpu_bo { struct ttm_buffer_object tbo; };
-struct amdgpu_vm { struct { struct amdgpu_bo *bo; } root; };
+struct amdgpu_vm {
+    struct { struct amdgpu_bo *bo; } root;
+    struct amdkfd_process_info *process_info;
+    struct dma_fence *last_unlocked, *last_update, *last_tlb_flush;
+    bool eviction_locked;
+};
 #define dma_resv_for_each_fence(cursor,resv,usage,f) \
-    for ((cursor)->index = 0; \
-         (cursor)->index < (resv)->count && \
-         ((f) = &(resv)->items[(cursor)->index]); \
-         ++(cursor)->index)
+    for ((cursor)->index = 0; (cursor)->index < (resv)->count && \
+         ((f) = (resv)->items[(cursor)->index]); ++(cursor)->index)
 static bool dma_resv_trylock(struct dma_resv *r) {
     if (r->locked) return false;
     r->locked = true;
     return true;
 }
-static void dma_resv_unlock(struct dma_resv *r) {
-    assert(r->locked);
-    r->locked = false;
+static void dma_resv_unlock(struct dma_resv *r) { assert(r->locked); r->locked = false; }
+static bool amdgpu_vm_eviction_trylock(struct amdgpu_vm *vm) {
+    assert(vm->root.bo->tbo.base.resv->locked);
+    if (vm->eviction_locked) return false;
+    vm->eviction_locked = true;
+    return true;
 }
-static void *to_amdgpu_amdkfd_fence(struct dma_fence *f) {
-    return f->kfd ? f : NULL;
+static void amdgpu_vm_eviction_unlock(struct amdgpu_vm *vm) {
+    assert(vm->eviction_locked); vm->eviction_locked = false;
 }
-static struct dma_fence *dma_fence_get(struct dma_fence *f) {
-    ++f->refs;
-    return f;
-}
-static void dma_fence_put(struct dma_fence *f) {
-    assert(f->refs > 0);
-    --f->refs;
-}
-static long dma_fence_wait_timeout(struct dma_fence *f, bool intr,
-                                   long deadline) {
-    (void)intr;
-    assert(deadline > 0);
-    last_timeout = deadline;
+static struct dma_fence *dma_fence_get(struct dma_fence *f) { ++f->refs; return f; }
+static void dma_fence_put(struct dma_fence *f) { assert(f->refs > 0); --f->refs; }
+static long dma_fence_wait_timeout(struct dma_fence *f, bool intr, long deadline) {
+    (void)intr; assert(deadline > 0); last_timeout = deadline;
     return f->status == 0 ? 0 : 1;
 }
-static int dma_fence_get_status(struct dma_fence *f) {
-    return f->status;
-}
+static int dma_fence_get_status(struct dma_fence *f) { return f->status; }
 """
         tail = r"""
 int main(void) {
-    struct dma_fence fences[129] = {{1,0,false},{-EIO,0,false},
-                                   {0,0,false},{0,0,true}};
-    struct dma_resv resv = {.count=4,.items=fences};
+    struct dma_fence fences[129] = {{1,0}};
+    for (unsigned i=0;i<129;i++) fences[i].status=1;
+    struct eviction_fence own = {{0,0}}, foreign = {{0,0}};
+    struct amdkfd_process_info pi = {&own}, other = {&foreign};
+    struct dma_resv resv = {.count=2,.items={&fences[0],&own.base}};
     struct amdgpu_bo bo = {.tbo={.base={.resv=&resv}}};
-    struct amdgpu_vm vm = {.root={.bo=&bo}};
-
-    fences[1].status = 1;
-    fences[2].status = 1;
-    assert(vi_kfd_wait_published_cs(&vm, 100) == 0);
-    assert(!resv.locked);
-    for (int i=0;i<4;i++) assert(fences[i].refs == 0);
-
-    fences[1].status = -EIO;
-    assert(vi_kfd_wait_published_cs(&vm, 100) == -EIO);
-    assert(!resv.locked);
-    for (int i=0;i<4;i++) assert(fences[i].refs == 0);
-
-    fences[1].status = 1;
-    fences[2].status = 0;
-    assert(vi_kfd_wait_published_cs(&vm, 100) == -ETIMEDOUT);
-    assert(!resv.locked);
-
-    fences[2].status = 1;
-    resv.locked = true;
-    assert(vi_kfd_wait_published_cs(&vm, 100) == -EBUSY);
-    resv.locked = false;
-
-    clock_now = 100;
-    assert(vi_kfd_wait_published_cs(&vm, 100) == -ETIMEDOUT);
-    clock_now = 0;
-
-    /* One clock snapshot per fence, even if time advances immediately. */
-    resv.count = 1;
-    clock_now = 99;
-    clock_step = 2;
-    clock_reads = 0;
-    assert(vi_kfd_wait_published_cs(&vm, 100) == 0);
-    assert(clock_reads == 1 && last_timeout == 1);
-    assert(fences[0].refs == 0);
-
-    /* Linux-style time comparison remains valid across unsigned wrap. */
-    clock_now = ULONG_MAX - 2;
-    clock_reads = 0;
-    assert(vi_kfd_wait_published_cs(&vm, 2) == 0);
-    assert(clock_reads == 1 && last_timeout == 5);
-    clock_now = clock_step = 0;
-
-    for (int i=0;i<129;i++) {
-        fences[i].status=1;
-        fences[i].refs=0;
-        fences[i].kfd=false;
-    }
-    resv.count = 129;
-    assert(vi_kfd_wait_published_cs(&vm, 100) == -E2BIG);
-    assert(!resv.locked);
-    for (int i=0;i<129;i++) assert(fences[i].refs == 0);
-
-    vm.root.bo = NULL;
-    assert(vi_kfd_wait_published_cs(&vm, 100) == -ENODEV);
-    puts("nine native VI fence snapshot branches passed");
-    return 0;
+    struct amdgpu_vm vm = {.root={.bo=&bo},.process_info=&pi,
+        .last_unlocked=&fences[0],.last_update=&fences[0],.last_tlb_flush=&fences[0]};
+#define CHECK(result) do { \
+    assert(vi_kfd_wait_published_cs(&vm,&pi,100)==(result)); \
+    assert(!resv.locked && !vm.eviction_locked); \
+    for(unsigned i=0;i<129;i++) assert(!fences[i].refs); \
+    assert(!own.base.refs && !foreign.base.refs); \
+} while(0)
+    CHECK(0);
+    own.base.status=-EIO; CHECK(-EIO); own.base.status=0;
+    resv.items[1]=&foreign.base; CHECK(-ETIMEDOUT);
+    foreign.base.status=-EFAULT; CHECK(-EFAULT); resv.items[1]=&own.base;
+    vm.last_unlocked=&fences[1]; fences[1].status=0; CHECK(-ETIMEDOUT);
+    fences[1].status=-EIO; CHECK(-EIO); fences[1].status=1;
+    vm.last_update=&fences[2]; fences[2].status=-EFAULT; CHECK(-EFAULT); fences[2].status=1;
+    vm.last_tlb_flush=&fences[3]; fences[3].status=-EIO; CHECK(-EIO); fences[3].status=1;
+    vm.last_tlb_flush=NULL; CHECK(-EIO); vm.last_tlb_flush=&own.base; CHECK(-EIO);
+    vm.last_unlocked=vm.last_update=vm.last_tlb_flush=&fences[0];
+    vm.process_info=&other; CHECK(-EOPNOTSUPP); vm.process_info=&pi;
+    pi.eviction_fence=NULL; CHECK(-EIO); pi.eviction_fence=&own;
+    resv.locked=true; assert(vi_kfd_wait_published_cs(&vm,&pi,100)==-EBUSY); resv.locked=false;
+    vm.eviction_locked=true; assert(vi_kfd_wait_published_cs(&vm,&pi,100)==-EBUSY);
+    assert(!resv.locked && vm.eviction_locked); vm.eviction_locked=false;
+    clock_now=100; CHECK(-ETIMEDOUT); clock_now=99; clock_step=2; clock_reads=0; CHECK(0);
+    assert(clock_reads==1 && last_timeout==1);
+    clock_now=ULONG_MAX-2; clock_reads=0;
+    assert(vi_kfd_wait_published_cs(&vm,&pi,2)==0);
+    assert(clock_reads==1 && last_timeout==5); clock_now=clock_step=0;
+    resv.count=129; for(unsigned i=0;i<129;i++) resv.items[i]=&fences[i]; CHECK(-E2BIG);
+    vm.root.bo=NULL; CHECK(-ENODEV);
+    puts("19 isolated VI snapshot scenarios PASS");
 }
 """
         with tempfile.TemporaryDirectory() as td:
@@ -158,7 +131,7 @@ int main(void) {
                             str(c), "-o", str(exe)], check=True, timeout=30)
             output = subprocess.run([str(exe)], check=True,
                                     capture_output=True, text=True, timeout=30)
-            self.assertIn("nine native VI fence snapshot branches passed",
+            self.assertIn("19 isolated VI snapshot scenarios PASS",
                           output.stdout)
 
     def test_native_gate_order_and_permanent_retention(self):
@@ -168,11 +141,17 @@ int main(void) {
                         names.index(PATCH.name))
         self.assertEqual(patch.count("diff --git "), 2)
         self.assertIn("dma_resv_for_each_fence(&cursor, resv,", patch)
-        self.assertIn("to_amdgpu_amdkfd_fence(f)", patch)
+        self.assertIn("fences[i] == eviction && !dma_fence_get_status", patch)
+        self.assertIn("vm->last_unlocked", patch)
+        self.assertIn("vm->last_update", patch)
+        self.assertIn("vm->last_tlb_flush", patch)
+        self.assertIn("amdgpu_vm_eviction_trylock(vm)", patch)
+        self.assertIn("drain = r ? r : vi_kfd_drain_userptr_cs(mem)", patch)
+        self.assertNotIn("+\t\tif (to_amdgpu_amdkfd_fence(f))", patch)
         self.assertIn("dma_fence_get_status(fences[i])", patch)
         self.assertIn("if (!dma_resv_trylock(resv))", patch)
         after = patch.split("static int vi_kfd_clear_userptr_cs", 1)[1]
-        self.assertLess(after.index("vi_kfd_wait_published_cs(vm, deadline)"),
+        self.assertLess(after.index("vi_kfd_wait_published_cs(vm, mem->process_info, deadline)"),
                         after.index("amdgpu_vm_update_range("))
         self.assertLess(after.index("amdgpu_vm_update_range("),
                         after.index("dma_fence_wait_timeout(fence"))

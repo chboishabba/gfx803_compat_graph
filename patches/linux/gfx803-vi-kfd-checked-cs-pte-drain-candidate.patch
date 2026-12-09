@@ -3,9 +3,9 @@ Subject: [RFC CANDIDATE, NOT FOR DEPLOYMENT] VI: status-checked CS/PTE/TLB drain
 Follow native sequencing prior art: Yongqiang Sun, 8 December 2026,
 Message-ID 20261208191127.1488382-1-Yongqiang.Sun@amd.com.
 This narrower VI donor preserves the current sticky admission refusal.
-After KFD quiesce, snapshot original root-PD fences under a trylocked
-reservation, including completed errors; skip only the KFD eviction
-fence. A bounded wait precedes native PTE invalidation under
+After KFD quiesce, snapshot root-PD and explicit VM update fences
+under both native trylocks, including completed errors; skip only the
+exact pending process eviction fence. A bounded wait precedes native PTE invalidation under
 memalloc_noreclaim and the existing KFD heavy flush. Each status error
 is retained. No unblock or resource release is authorized, because
 ASIC completion, old GPU writers and the PCI parent are unqualified.
@@ -37,19 +37,34 @@ diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.c b/drivers/gpu/drm/
  #include <linux/sched/mm.h>
  #include <linux/sched/task.h>
  #include <drm/ttm/ttm_tt.h>
-@@ -2547,7 +2548,149 @@
+@@ -2547,7 +2548,193 @@
  	return ret;
  }
  
 -/* Evict a userptr BO by stopping the queues if necessary
-+/* Inspect a locked snapshot. Unlike v7.3 unlocked iterators, the
-+ * locked iterator includes already-signalled errors. The KFD eviction
-+ * fence is never signalled during normal operation.
-+ */
++/* Inspect a locked snapshot, including signalled errors and explicit VM
++ * update slots. This is not proof that every writer has stopped. */
++static int vi_kfd_snapshot_add(struct dma_fence **fences, unsigned int *n,
++			       unsigned int capacity, struct dma_fence *f)
++{
++	unsigned int i;
++
++	if (!f)
++		return -EIO;
++	for (i = 0; i < *n; ++i)
++		if (fences[i] == f)
++			return 0;
++	if (*n == capacity)
++		return -E2BIG;
++	fences[(*n)++] = dma_fence_get(f);
++	return 0;
++}
++
 +static int vi_kfd_wait_published_cs(struct amdgpu_vm *vm,
++				    struct amdkfd_process_info *pi,
 +				    unsigned long deadline)
 +{
-+	struct dma_fence *fences[128], *f;
++	struct dma_fence *fences[128], *f, *eviction;
 +	struct dma_resv_iter cursor;
 +	struct dma_resv *resv;
 +	unsigned int n = 0, i;
@@ -57,26 +72,55 @@ diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.c b/drivers/gpu/drm/
 +
 +	if (!vm->root.bo)
 +		return -ENODEV;
++	if (!pi || vm->process_info != pi)
++		return -EOPNOTSUPP;
 +	resv = vm->root.bo->tbo.base.resv;
 +	if (!dma_resv_trylock(resv))
 +		return -EBUSY;
-+	dma_resv_for_each_fence(&cursor, resv, DMA_RESV_USAGE_BOOKKEEP, f) {
-+		if (to_amdgpu_amdkfd_fence(f))
-+			continue;
-+		if (n == ARRAY_SIZE(fences)) {
-+			ret = -E2BIG;
-+			break;
-+		}
-+		fences[n++] = dma_fence_get(f);
++	if (!amdgpu_vm_eviction_trylock(vm)) {
++		dma_resv_unlock(resv);
++		return -EBUSY;
 +	}
++	/* Root reservation covers the locked writers; eviction lock
++	 * also covers the separate unlocked PTE publication slots. */
++	if (!pi->eviction_fence) {
++		ret = -EIO;
++		goto unlock;
++	}
++	eviction = &pi->eviction_fence->base;
++	if (vm->last_unlocked == eviction || vm->last_update == eviction ||
++	    vm->last_tlb_flush == eviction) {
++		ret = -EIO;
++		goto unlock;
++	}
++	ret = vi_kfd_snapshot_add(fences, &n, ARRAY_SIZE(fences), vm->last_unlocked);
++	if (!ret)
++		ret = vi_kfd_snapshot_add(fences, &n, ARRAY_SIZE(fences), vm->last_update);
++	if (!ret)
++		ret = vi_kfd_snapshot_add(fences, &n, ARRAY_SIZE(fences), vm->last_tlb_flush);
++	if (ret)
++		goto unlock;
++	dma_resv_for_each_fence(&cursor, resv, DMA_RESV_USAGE_BOOKKEEP, f) {
++		ret = vi_kfd_snapshot_add(fences, &n, ARRAY_SIZE(fences), f);
++		if (ret)
++			break;
++	}
++unlock:
++	amdgpu_vm_eviction_unlock(vm);
 +	dma_resv_unlock(resv);
++	if (ret)
++		goto put;
 +
 +	for (i = 0; i < n; ++i) {
 +		long waited;
-+		unsigned long now = jiffies;
++		unsigned long now;
 +		int status;
-+		if (ret)
-+			goto put;
++
++		/* Skip only this process's pending bookkeeping fence, not
++		 * another KFD fence or an error on our own eviction fence. */
++		if (fences[i] == eviction && !dma_fence_get_status(fences[i]))
++			continue;
++		now = jiffies;
 +		if (time_after_eq(now, deadline)) {
 +			ret = -ETIMEDOUT;
 +			goto put;
@@ -128,7 +172,7 @@ diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.c b/drivers/gpu/drm/
 +	last = start + (size >> AMDGPU_GPU_PAGE_SHIFT) - 1;
 +	if (last < start)
 +		return -EOVERFLOW;
-+	ret = vi_kfd_wait_published_cs(vm, deadline);
++	ret = vi_kfd_wait_published_cs(vm, mem->process_info, deadline);
 +	if (ret || time_after_eq(jiffies, deadline))
 +		return ret ? ret : -ETIMEDOUT;
 +	noreclaim = memalloc_noreclaim_save();
@@ -188,7 +232,7 @@ diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.c b/drivers/gpu/drm/
   *
   * Runs in MMU notifier, may be in RECLAIM_FS context. This means it
   * cannot do any memory allocations, and cannot take any locks that
-@@ -2604,17 +2747,31 @@
+@@ -2604,17 +2791,34 @@
  		if (r && r != -ESRCH)
  			pr_err("Failed to quiesce KFD\n");
  
@@ -210,13 +254,16 @@ diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.c b/drivers/gpu/drm/
 +	 * success; physical invalidation and other writers remain unqualified.
 +	 */
 +	if (amdgpu_ttm_adev(mem->bo->tbo.bdev)->family == AMDGPU_FAMILY_VI) {
-+		int drain = r && r != -ESRCH ? r : vi_kfd_drain_userptr_cs(mem);
++		int drain = READ_ONCE(process_info->retirement_cs_drain_error);
 +
++		/* Missing process or earlier failed quiescence is not a
++		 * certificate that the old hardware writers disappeared. */
++		if (!drain)
++			drain = r ? r : vi_kfd_drain_userptr_cs(mem);
 +		if (drain) {
 +			if (!READ_ONCE(process_info->retirement_cs_drain_error))
 +				WRITE_ONCE(process_info->retirement_cs_drain_error, drain);
-+			if (!r || r == -ESRCH)
-+				r = drain;
++			r = drain;
 +		}
 +	}
 +	mutex_unlock(&process_info->notifier_lock);
