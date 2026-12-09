@@ -95,7 +95,8 @@
       "gfx803-vi-svm-shared-cs-closure-candidate.patch",
       "gfx803-kfd-svm-fence-status-consumer-candidate.patch",
       "gfx803-kfd-internal-queue-restart-seal-candidate.patch",
-      "gfx803-vi-svm-unmap-release-closure-candidate.patch"
+      "gfx803-vi-svm-unmap-release-closure-candidate.patch",
+      "gfx803-vi-kfd-terminal-vm-clear-candidate.patch"
     ]
   },
   "rocr": {
