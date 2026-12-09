@@ -9,6 +9,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 from pathlib import Path
 import shutil
 import subprocess
@@ -22,8 +23,74 @@ def digest(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def exact_patch_postimages(work, raw):
+    """Replay existing-file LF unified hunks with unique exact preimages.
+
+    Independent of git's line-offset search. Qualification only; unsupported
+    patch forms refuse rather than acquire new source authority.
+    """
+    lines = raw.splitlines(keepends=True)
+    result = {}
+    rel = None
+    count = 0
+    i = 0
+    while i < len(lines):
+        line = lines[i]
+        if line.startswith(b"diff --git "):
+            fields = line.rstrip(b"\n").split(b" ")
+            if len(fields) != 4 or not fields[2].startswith(b"a/") or fields[3] != b"b/" + fields[2][2:]:
+                raise ValueError("unsupported qualification patch file operation")
+            rel = fields[2][2:].decode("utf-8")
+            path = work / rel
+            if (Path(rel).is_absolute() or ".." in Path(rel).parts or
+                    path.resolve() != path or rel in result or not path.is_file()):
+                raise ValueError("invalid or duplicate qualification file: " + rel)
+            data = path.read_bytes()
+            if not data.endswith(b"\n") or b"\r" in data:
+                raise ValueError("unsupported source line endings: " + rel)
+            result[rel] = data.splitlines(keepends=True)
+        elif line.startswith(b"@@ "):
+            m = re.match(rb"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@", line)
+            if not m or rel is None:
+                raise ValueError("malformed qualification hunk")
+            oc, nc = int(m[2] or 1), int(m[4] or 1)
+            if not oc:
+                raise ValueError("unanchored qualification hunk")
+            old, new = [], []
+            i += 1
+            while i < len(lines) and (len(old) < oc or len(new) < nc):
+                row = lines[i]
+                if row[:1] not in (b" ", b"-", b"+") or not row.endswith(b"\n"):
+                    raise ValueError("incomplete qualification hunk: " + rel)
+                if row[:1] != b"+":
+                    old.append(row[1:])
+                if row[:1] != b"-":
+                    new.append(row[1:])
+                i += 1
+            if len(old) != oc or len(new) != nc:
+                raise ValueError("qualification hunk count mismatch: " + rel)
+            current = result[rel]
+            hits = [k for k, row in enumerate(current) if row == old[0]
+                    and current[k:k + oc] == old]
+            if len(hits) != 1:
+                raise ValueError("qualification hunk has %d exact preimages: %s" % (len(hits), rel))
+            current[hits[0]:hits[0] + oc] = new
+            count += 1
+            continue
+        elif line.startswith(b"\\ No newline"):
+            raise ValueError("unsupported qualification patch line ending")
+        i += 1
+    if not result or not count:
+        raise ValueError("empty qualification patch")
+    return count, {rel: hashlib.sha256(b"".join(rows)).hexdigest()
+                   for rel, rows in result.items()}
+
+
 def stage(target, source, destination, *, full_tree=False, qualification=False, drm_retirement=False):
-    series = json.loads(MANIFEST.read_text())[target]
+    manifest_raw = MANIFEST.read_bytes()
+    manifest_sha = hashlib.sha256(manifest_raw).hexdigest()
+    series = json.loads(manifest_raw)[target]
+    exact = target == "linux" and (qualification or drm_retirement)
     if drm_retirement:
         if target != "linux" or qualification:
             raise ValueError("separate Linux DRM qualification profile only")
@@ -78,14 +145,29 @@ def stage(target, source, destination, *, full_tree=False, qualification=False, 
         env["GIT_CEILING_DIRECTORIES"] = str(work.parent)
         applied = []
         for patch in patches:
+            raw = patch.read_bytes()
+            entry = {"name": patch.name, "sha256": hashlib.sha256(raw).hexdigest()}
+            if exact:
+                count, expected = exact_patch_postimages(work, raw)
             for flags in (["--check"], []):
                 subprocess.run(["git", "apply", *flags, str(patch.resolve())],
                                cwd=work, env=env, check=True, timeout=90)
-            applied.append({"name": patch.name, "sha256": digest(patch)})
+            if digest(patch) != entry["sha256"]:
+                raise ValueError("patch changed during staging: " + patch.name)
+            if exact:
+                for rel, sha in expected.items():
+                    if digest(work / rel) != sha:
+                        raise ValueError("exact replay/git postimage mismatch: " + rel)
+                entry["exact_context_hunks"] = count
+                entry["exact_context_postimages"] = expected
+            applied.append(entry)
+        if digest(MANIFEST) != manifest_sha:
+            raise ValueError("manifest changed during staging")
         outputs = {str(rel): digest(work / rel) for rel in sorted(touched)}
         receipt = {"schema": 1, "target": target, "reference": series["reference"],
                    "input_source": str(source), "patches": applied,
-                   "full_tree": full_tree, "manifest_sha256": digest(MANIFEST),
+                   "full_tree": full_tree, "manifest_sha256": manifest_sha,
+                   "exact_context_replay": exact,
                    "profile": ("drm-retirement-only" if drm_retirement else
                                "qualification-only" if qualification else "active-rfc"),
                    "deployment_authorized": False,

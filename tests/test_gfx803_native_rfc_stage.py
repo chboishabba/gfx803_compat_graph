@@ -52,6 +52,9 @@ class StageTest(unittest.TestCase):
                         qualification=True, drm_retirement=True)
         r = stage.stage("linux", self.source, self.out, drm_retirement=True)
         self.assertEqual(r["profile"], "drm-retirement-only")
+        self.assertTrue(r["exact_context_replay"])
+        self.assertEqual([p["exact_context_hunks"] for p in r["patches"]], [1, 1])
+        self.assertEqual(r["patches"][-1]["exact_context_postimages"]["a.c"], r["output_sha256"]["a.c"])
         self.assertEqual((self.out / "a.c").read_text(), "before\nnew\nafter\n")
         self.assertFalse(r["deployment_authorized"])
         self.assertFalse(r["physical_retirement_certified"])
@@ -82,6 +85,25 @@ class StageTest(unittest.TestCase):
             stage.stage('linux', self.source, self.out, full_tree=True)
         self.assertFalse(self.out.exists())
         self.assertEqual((self.root / 'external.c').read_text(), 'before\nold\nafter\n')
+
+    def test_exact_context_ambiguity_refuses_qualification(self):
+        m = json.loads(self.manifest.read_text())
+        m["linux"]["drm_qualification_patches"] = ["one.patch"]
+        self.manifest.write_text(json.dumps(m))
+        f = self.source / "a.c"
+        f.write_bytes(f.read_bytes() * 2)
+        with self.assertRaisesRegex(ValueError, "2 exact preimages"):
+            stage.stage("linux", self.source, self.out, drm_retirement=True)
+        self.assertFalse(self.out.exists())
+
+    def test_exact_context_missing_refuses_qualification(self):
+        m = json.loads(self.manifest.read_text())
+        m["linux"]["drm_qualification_patches"] = ["one.patch"]
+        self.manifest.write_text(json.dumps(m))
+        (self.source / "a.c").write_text("wrong\n")
+        with self.assertRaisesRegex(ValueError, "0 exact preimages"):
+            stage.stage("linux", self.source, self.out, drm_retirement=True)
+        self.assertFalse(self.out.exists())
 
 
 
