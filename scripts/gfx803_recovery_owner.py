@@ -61,6 +61,8 @@ class Owner:
         self.records[a] = Record(a, self.generation, backing=backing)
 
     def expose(self, a, *, hqd=False, dirty=False):
+        if self.device_faulted:
+            raise ValueError("faulted owner cannot expose backing")
         row = self.records.get(a)
         if row is None or row.freed or row.retired or row.quarantined:
             raise ValueError("invalid allocation exposure")
@@ -73,13 +75,13 @@ class Owner:
         refs = set(allocations)
         if not refs <= self.records.keys():
             raise ValueError("unowned resource in failure")
+        # Validate the complete batch before changing any owner state.
+        if any(self.records[a].freed for a in refs):
+            raise ValueError("already freed")
         self.device_faulted = True
         for a in refs:
-            row = self.records[a]
-            if row.freed:
-                raise ValueError("already freed")
-            row.quarantined = True
-            self.quarantined.add(a)
+            self.records[a].quarantined = True
+        self.quarantined.update(refs)
 
     def reset(self, new_generation):
         if type(new_generation) is not int or new_generation != self.generation + 1:
