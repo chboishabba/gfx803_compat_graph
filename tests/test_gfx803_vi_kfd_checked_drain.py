@@ -29,11 +29,20 @@ class ViKfdCheckedDrain(unittest.TestCase):
 #include <assert.h>
 #include <errno.h>
 #include <stdbool.h>
+#include <limits.h>
 #include <stdio.h>
 #define ARRAY_SIZE(x) (sizeof(x) / sizeof((x)[0]))
 #define DMA_RESV_USAGE_BOOKKEEP 3
-static unsigned long jiffies;
-#define time_after_eq(a,b) ((a) >= (b))
+static unsigned long clock_now, clock_step, clock_reads;
+static long last_timeout;
+static unsigned long read_clock(void) {
+    unsigned long now = clock_now;
+    clock_now += clock_step;
+    ++clock_reads;
+    return now;
+}
+#define jiffies read_clock()
+#define time_after_eq(a,b) ((long)((a)-(b)) >= 0)
 struct dma_fence { int status, refs; bool kfd; };
 struct dma_resv { bool locked; unsigned int count; struct dma_fence *items; };
 struct dma_resv_iter { unsigned int index; };
@@ -68,7 +77,8 @@ static void dma_fence_put(struct dma_fence *f) {
 static long dma_fence_wait_timeout(struct dma_fence *f, bool intr,
                                    long deadline) {
     (void)intr;
-    (void)deadline;
+    assert(deadline > 0);
+    last_timeout = deadline;
     return f->status == 0 ? 0 : 1;
 }
 static int dma_fence_get_status(struct dma_fence *f) {
@@ -104,9 +114,25 @@ int main(void) {
     assert(vi_kfd_wait_published_cs(&vm, 100) == -EBUSY);
     resv.locked = false;
 
-    jiffies = 100;
+    clock_now = 100;
     assert(vi_kfd_wait_published_cs(&vm, 100) == -ETIMEDOUT);
-    jiffies = 0;
+    clock_now = 0;
+
+    /* One clock snapshot per fence, even if time advances immediately. */
+    resv.count = 1;
+    clock_now = 99;
+    clock_step = 2;
+    clock_reads = 0;
+    assert(vi_kfd_wait_published_cs(&vm, 100) == 0);
+    assert(clock_reads == 1 && last_timeout == 1);
+    assert(fences[0].refs == 0);
+
+    /* Linux-style time comparison remains valid across unsigned wrap. */
+    clock_now = ULONG_MAX - 2;
+    clock_reads = 0;
+    assert(vi_kfd_wait_published_cs(&vm, 2) == 0);
+    assert(clock_reads == 1 && last_timeout == 5);
+    clock_now = clock_step = 0;
 
     for (int i=0;i<129;i++) {
         fences[i].status=1;
@@ -120,7 +146,7 @@ int main(void) {
 
     vm.root.bo = NULL;
     assert(vi_kfd_wait_published_cs(&vm, 100) == -ENODEV);
-    puts("seven native VI fence snapshot branches passed");
+    puts("nine native VI fence snapshot branches passed");
     return 0;
 }
 """
@@ -132,7 +158,7 @@ int main(void) {
                             str(c), "-o", str(exe)], check=True, timeout=30)
             output = subprocess.run([str(exe)], check=True,
                                     capture_output=True, text=True, timeout=30)
-            self.assertIn("seven native VI fence snapshot branches passed",
+            self.assertIn("nine native VI fence snapshot branches passed",
                           output.stdout)
 
     def test_native_gate_order_and_permanent_retention(self):
@@ -153,7 +179,12 @@ int main(void) {
         self.assertLess(after.index("dma_fence_wait_timeout(fence"),
                         after.index("amdgpu_vm_flush_compute_tlb("))
         self.assertIn("memalloc_noreclaim_save()", after)
+        self.assertIn("if (!READ_ONCE(process_info->retirement_cs_drain_error))", patch)
         self.assertIn("WRITE_ONCE(process_info->retirement_cs_drain_error, drain)", patch)
+        self.assertEqual(patch.count("jiffies + msecs_to_jiffies(2000)"), 1)
+        self.assertIn("vi_kfd_clear_userptr_cs(mem, vm, deadline)", patch)
+        self.assertIn("if (ret || time_after_eq(jiffies, deadline))", patch)
+        self.assertNotIn("deadline - jiffies", patch)
         self.assertNotIn("+\t\tWRITE_ONCE(process_info->retirement_userptr_halted, false)", patch)
 
 

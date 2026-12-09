@@ -9,7 +9,7 @@ fence. A bounded wait precedes native PTE invalidation under
 memalloc_noreclaim and the existing KFD heavy flush. Each status error
 is retained. No unblock or resource release is authorized, because
 ASIC completion, old GPU writers and the PCI parent are unqualified.
-The deadline bounds only the waits, not all kernel operations. Never
+One shared deadline bounds the explicit fence waits, not all kernel operations. Never
 deploy or claim same-boot admission.
 
 diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd.h b/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd.h
@@ -73,16 +73,16 @@ diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.c b/drivers/gpu/drm/
 +
 +	for (i = 0; i < n; ++i) {
 +		long waited;
++		unsigned long now = jiffies;
 +		int status;
-+
 +		if (ret)
 +			goto put;
-+		if (time_after_eq(jiffies, deadline)) {
++		if (time_after_eq(now, deadline)) {
 +			ret = -ETIMEDOUT;
 +			goto put;
 +		}
 +		waited = dma_fence_wait_timeout(fences[i], false,
-+						 deadline - jiffies);
++						 deadline - now);
 +		if (waited <= 0) {
 +			ret = waited < 0 ? (int)waited : -ETIMEDOUT;
 +			goto put;
@@ -100,11 +100,12 @@ diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.c b/drivers/gpu/drm/
 +}
 +
 +/* Driver-reported CS/PT/TLB status, NOT a physical completion receipt. */
-+static int vi_kfd_clear_userptr_cs(struct kgd_mem *mem, struct amdgpu_vm *vm)
++static int vi_kfd_clear_userptr_cs(struct kgd_mem *mem, struct amdgpu_vm *vm,
++				  unsigned long deadline)
 +{
 +	struct amdgpu_device *adev;
 +	struct dma_fence *fence = NULL;
-+	unsigned long deadline, noreclaim;
++	unsigned long now, noreclaim;
 +	u64 size, start, last;
 +	long waited;
 +	int ret;
@@ -127,11 +128,9 @@ diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.c b/drivers/gpu/drm/
 +	last = start + (size >> AMDGPU_GPU_PAGE_SHIFT) - 1;
 +	if (last < start)
 +		return -EOVERFLOW;
-+	deadline = jiffies + msecs_to_jiffies(2000);
 +	ret = vi_kfd_wait_published_cs(vm, deadline);
-+	if (ret)
-+		return ret;
-+
++	if (ret || time_after_eq(jiffies, deadline))
++		return ret ? ret : -ETIMEDOUT;
 +	noreclaim = memalloc_noreclaim_save();
 +	ret = amdgpu_vm_update_range(adev, vm, false, true, true, false,
 +				     NULL, start, last, adev->gmc.init_pte_flags,
@@ -139,11 +138,12 @@ diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.c b/drivers/gpu/drm/
 +	memalloc_noreclaim_restore(noreclaim);
 +	if (ret)
 +		goto out;
-+	if (!fence || time_after_eq(jiffies, deadline)) {
++	now = jiffies;
++	if (!fence || time_after_eq(now, deadline)) {
 +		ret = fence ? -ETIMEDOUT : -EIO;
 +		goto out;
 +	}
-+	waited = dma_fence_wait_timeout(fence, false, deadline - jiffies);
++	waited = dma_fence_wait_timeout(fence, false, deadline - now);
 +	if (waited <= 0) {
 +		ret = waited < 0 ? (int)waited : -ETIMEDOUT;
 +		goto out;
@@ -165,8 +165,8 @@ diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.c b/drivers/gpu/drm/
 +{
 +	struct kfd_mem_attachment *entry;
 +	struct amdkfd_process_info *pi = mem->process_info;
++	unsigned long deadline = jiffies + msecs_to_jiffies(2000);
 +	int error = 0;
-+
 +	lockdep_assert_held(&pi->notifier_lock);
 +	list_for_each_entry(entry, &mem->attachments, list) {
 +		struct amdgpu_vm *vm;
@@ -177,7 +177,7 @@ diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.c b/drivers/gpu/drm/
 +		vm = entry->bo_va->base.vm;
 +		if (!vm)
 +			continue;
-+		ret = vi_kfd_clear_userptr_cs(mem, vm);
++		ret = vi_kfd_clear_userptr_cs(mem, vm, deadline);
 +		if (ret && !error)
 +			error = ret;
 +	}
@@ -207,14 +207,14 @@ diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.c b/drivers/gpu/drm/
 -
 -/* Update invalid userptr BOs
 +	/* Retain the process permanently regardless of software drain
-+	 * success; the actual VI physical invalidation response and every
-+	 * independent GPU writer remain unqualified.
++	 * success; physical invalidation and other writers remain unqualified.
 +	 */
 +	if (amdgpu_ttm_adev(mem->bo->tbo.bdev)->family == AMDGPU_FAMILY_VI) {
 +		int drain = r && r != -ESRCH ? r : vi_kfd_drain_userptr_cs(mem);
 +
 +		if (drain) {
-+			WRITE_ONCE(process_info->retirement_cs_drain_error, drain);
++			if (!READ_ONCE(process_info->retirement_cs_drain_error))
++				WRITE_ONCE(process_info->retirement_cs_drain_error, drain);
 +			if (!r || r == -ESRCH)
 +				r = drain;
 +		}
