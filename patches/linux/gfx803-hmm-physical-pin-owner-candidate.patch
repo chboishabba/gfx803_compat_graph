@@ -4,18 +4,19 @@ Native GUP acquisition, partial rollback, exact notifier-locked identity and
 transfer into the actual TTM owner before initial GPU DMA publication.
 This candidate retains a GEM reference and fixed TTM placement once published;
 restore and free deliberately refuse until a real retirement producer exists.
-Process/module/device lifetime and replacement remain unqualified. Not for deployment.
+A separate module-held page escrow retains GUP ownership if the TTM/PCI parent is lost. DMA/SG/IOVA and semantic retirement, device lifetime, and replacement remain unqualified. Not for deployment.
 
 diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_hmm.h b/drivers/gpu/drm/amd/amdgpu/amdgpu_hmm.h
 --- a/drivers/gpu/drm/amd/amdgpu/amdgpu_hmm.h
 +++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_hmm.h
-@@ -44,3 +44,25 @@
+@@ -44,3 +44,26 @@
  #if defined(CONFIG_HMM_MIRROR)
 +/* Pre-publication DMA pin acquisition. Caller owns the pin budget and
 + * must hold notifier user_lock for the identity check and commit.
 + * Not a substitute for mapping retirement.
 + */
 +struct amdgpu_hmm_pin_batch {
++	struct list_head escrow_link;
 +	struct mm_struct *mm;
 +	struct page **pages;
 +	unsigned long start;
@@ -38,18 +39,58 @@ diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_hmm.h b/drivers/gpu/drm/amd/amdgp
 diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_hmm.c b/drivers/gpu/drm/amd/amdgpu/amdgpu_hmm.c
 --- a/drivers/gpu/drm/amd/amdgpu/amdgpu_hmm.c
 +++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_hmm.c
-@@ -46,3 +46,7 @@
+@@ -46,3 +46,9 @@
 +#include <linux/mm.h>
++#include <linux/list.h>
++#include <linux/spinlock.h>
 +#include <linux/capability.h>
 +#include <linux/resource.h>
 +#include <linux/sched/signal.h>
  #include <linux/firmware.h>
  #include <linux/module.h>
  #include <drm/drm.h>
-@@ -286,3 +290,172 @@
+@@ -286,3 +292,225 @@
  	amdgpu_bo_unref(&range->bo);
  	kfree(range);
  }
++
++/* Retain actual GUP and mm ownership independently of the TTM/PCI parent.
++ * The batch contains no device/BO pointer. Only the original serialized
++ * owner may detach it, through the existing abort/retired paths.
++ * This list is not a new release producer, and no device-removal hook
++ * drains it. Unknown retirement intentionally leaves the batch charged.
++ */
++static LIST_HEAD(amdgpu_hmm_pin_escrow);
++static DEFINE_SPINLOCK(amdgpu_hmm_pin_escrow_lock);
++
++static int amdgpu_hmm_pin_escrow_take(struct amdgpu_hmm_pin_batch *batch)
++{
++	int ret = 0;
++
++	if (!try_module_get(THIS_MODULE))
++		return -ENODEV;
++	spin_lock(&amdgpu_hmm_pin_escrow_lock);
++	if (!list_empty(&batch->escrow_link))
++		ret = -EALREADY;
++	else
++		list_add(&batch->escrow_link, &amdgpu_hmm_pin_escrow);
++	spin_unlock(&amdgpu_hmm_pin_escrow_lock);
++	if (ret)
++		module_put(THIS_MODULE);
++	return ret;
++}
++
++static bool amdgpu_hmm_pin_escrow_detach(struct amdgpu_hmm_pin_batch *batch)
++{
++	bool linked;
++
++	spin_lock(&amdgpu_hmm_pin_escrow_lock);
++	linked = !list_empty(&batch->escrow_link);
++	if (linked)
++		list_del_init(&batch->escrow_link);
++	spin_unlock(&amdgpu_hmm_pin_escrow_lock);
++	return linked;
++}
 +
 +/*
 + * Prepare a real FOLL_PIN/FOLL_LONGTERM page owner before DMA publication.
@@ -102,6 +143,7 @@ diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_hmm.c b/drivers/gpu/drm/amd/amdgp
 +		ret = -ENOMEM;
 +		goto uncharge;
 +	}
++	INIT_LIST_HEAD(&batch->escrow_link);
 +	batch->pages = kvmalloc_array(npages, sizeof(*batch->pages), GFP_KERNEL);
 +	if (!batch->pages) {
 +		ret = -ENOMEM;
@@ -173,15 +215,19 @@ diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_hmm.c b/drivers/gpu/drm/amd/amdgp
 +void amdgpu_hmm_pin_abort_unpublished(struct amdgpu_hmm_pin_batch **prepared)
 +{
 +	struct amdgpu_hmm_pin_batch *batch = prepared ? *prepared : NULL;
++	bool linked;
 +
 +	if (!batch)
 +		return;
++	linked = amdgpu_hmm_pin_escrow_detach(batch);
 +	*prepared = NULL;
 +	unpin_user_pages(batch->pages, batch->npages);
 +	atomic64_sub(batch->npages, &batch->mm->pinned_vm);
 +	mmdrop(batch->mm);
 +	kvfree(batch->pages);
 +	kfree(batch);
++	if (linked)
++		module_put(THIS_MODULE);
 +}
 +
 +/* This transfers, not releases, the pins. The published owner must survive
@@ -193,9 +239,15 @@ diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_hmm.c b/drivers/gpu/drm/amd/amdgp
 +			 struct amdgpu_hmm_range *range,
 +			 struct amdgpu_hmm_pin_batch **owner)
 +{
++	int ret;
++
 +	if (!prepared || !owner || prepared == owner || *owner ||
 +	    !amdgpu_hmm_pin_matches(*prepared, range))
 +		return -EAGAIN;
++	/* Allocation-free registration before any native DMA publication. */
++	ret = amdgpu_hmm_pin_escrow_take(*prepared);
++	if (ret)
++		return ret;
 +	*owner = *prepared;
 +	*prepared = NULL;
 +	return 0;
@@ -208,9 +260,11 @@ diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_hmm.c b/drivers/gpu/drm/amd/amdgp
 +void amdgpu_hmm_pin_release_retired(struct amdgpu_hmm_pin_batch **owner)
 +{
 +	struct amdgpu_hmm_pin_batch *batch = owner ? *owner : NULL;
++	bool linked;
 +
 +	if (!batch)
 +		return;
++	linked = amdgpu_hmm_pin_escrow_detach(batch);
 +	*owner = NULL;
 +	unpin_user_pages_dirty_lock(batch->pages, batch->npages,
 +				    batch->writable);
@@ -218,6 +272,8 @@ diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_hmm.c b/drivers/gpu/drm/amd/amdgp
 +	mmdrop(batch->mm);
 +	kvfree(batch->pages);
 +	kfree(batch);
++	if (linked)
++		module_put(THIS_MODULE);
 +}
 
 diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_ttm.c b/drivers/gpu/drm/amd/amdgpu/amdgpu_ttm.c
