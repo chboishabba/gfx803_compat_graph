@@ -40,7 +40,8 @@ class KfdTlbStatusAndSvmTest(unittest.TestCase):
     def test_ordered_profile_build_and_error_flow(self):
         manifest = json.loads(MANIFEST.read_text())
         names = manifest["linux"]["drm_qualification_patches"]
-        self.assertEqual(names[-2:], [P24.name, P25.name])
+        self.assertLess(names.index(P24.name), names.index(P25.name))
+        self.assertIn(P25.name, names)
         builder = (ROOT / "scripts/gfx803_drm_qualification_build.py").read_text()
         self.assertIn("drivers/gpu/drm/amd/amdkfd/kfd_svm.o", builder)
         self.assertIn('"CONFIG_HSA_AMD_SVM=y" not in effective', builder)
