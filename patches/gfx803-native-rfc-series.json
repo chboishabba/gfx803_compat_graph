@@ -90,7 +90,8 @@
       "gfx803-vi-kfd-unmapped-alias-closure-candidate.patch",
       "gfx803-kfd-attach-drm-exec-unwind-upstream.patch",
       "gfx803-vi-kfd-flush-sequence-completion-candidate.patch",
-      "gfx803-vi-kfd-checked-cs-pte-drain-candidate.patch"
+      "gfx803-vi-kfd-checked-cs-pte-drain-candidate.patch",
+      "gfx803-kfd-checked-tlb-dma-unmap-candidate.patch"
     ]
   },
   "rocr": {
