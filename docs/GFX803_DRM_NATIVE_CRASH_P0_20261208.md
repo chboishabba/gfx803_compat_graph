@@ -172,3 +172,23 @@ Retain the raw test.log and effective .config, exact source postimage hashes and
 At runner pin 1870491e and staged candidate pin 54e1c0d3, task-9591 exited 0: dma-buf-fence.test_array_poll_status ran exactly one test and passed. QEMU 11.1.2 with qboot.rom and bc 1.08.2; 251.588s total, 42.940s configuring, 207.577s building, 0.926s executing. See [operator KUnit report](receipts/gfx803_drm_operator_kunit_20261209.json). Raw log, config and staged-source hashes were not independently retrieved. This pays the actual native targeted regression on the isolated guest config, not the full linked production config, callback/poll concurrency, physical retirement, AMDGPU execution or combined KFD/ROCr qualification.
 
 Next run all 13 cases of dma-buf-fence on the existing minimal guest. Original v7.3 test_race_signal_callback explicitly skips when num_online_cpus() < 2; upstream x86 QEMU runner has no default -smp argument. Require CONFIG_SMP=y and at least two guest vCPUs. Use kunit.py exec --arch=x86_64 --kunitconfig=<same fragment> --build_dir=<existing guest output> --qemu_args='-smp 2' --timeout=90 --json=<fresh absolute result file> dma-buf-fence. If CONFIG_SMP is absent, use run with --kconfig_add=CONFIG_SMP=y in a separate fresh build. Preserve test.log before another invocation overwrites it. Require 13 executed passes, zero skipped/failed/crashed, not just exit 0. The upstream race exercises ordinary dma_fence signal/callback concurrency, not the full array-specific mixed polling/callback interleaving. No GPU passthrough, host kernel changes, host reboot or lease modification. Main native proof gap remains mandatory backing ownership across terminal parent teardown and physical writer exclusion/completion.
+
+
+### Full-suite SMP preflight refusal — operator section 99
+
+At c4415064 the existing minimal guest effective configuration had CONFIG_SMP unset and CONFIG_NR_CPUS=1. The explicit grep preflight exited 1 before KUnit exec; no full-suite test ran or failed. The previous targeted test remains a pass. QEMU -smp 2 alone cannot supply Linux SMP support to a uniprocessor kernel.
+
+97d5af65 adds qualification/gfx803-dmabuf-kunit-smp.config with CONFIG_SMP=y and CONFIG_NR_CPUS=2 while retaining the original single-CPU fragment and disabling DRM. Use the already staged candidate source, a separate fresh SMP guest build output, existing Nix bc/QEMU tools, and upstream KUnit run:
+
+```sh
+repo="$PWD"
+source=/mnt/truenas/comet-net/gfx803_drm_qual_build_54e1c0d3/linux-source
+build=/mnt/truenas/comet-net/gfx803_dmabuf_kunit_smp_54e1c0d3
+cd "$source"
+python tools/testing/kunit/kunit.py run --arch=x86_64 \
+  --kunitconfig="$repo/qualification/gfx803-dmabuf-kunit-smp.config" \
+  --build_dir="$build" --jobs=6 --qemu_args="-smp 2" --timeout=90 \
+  --json="$build/dma-buf-fence-full-suite.json" dma-buf-fence
+```
+
+Require the effective SMP configuration and 13 actual passes with no skips/failures/crashes. Retain guest test.log, config and parsed JSON. New SMP fragment not executed here. No native source changes, no full production kernel rebuild, no GPU passthrough, host reboot, deployment or lease modification. Physical obligations unchanged.
