@@ -57,7 +57,8 @@
       "gfx803-vi-cpu-invalidate-order-candidate.patch",
       "gfx803-vi-vm-publication-seal-candidate.patch",
       "gfx803-vi-native-flush-fence-cache-candidate.patch",
-      "gfx803-polaris-baco-checked-transition-candidate.patch"
+      "gfx803-polaris-baco-checked-transition-candidate.patch",
+      "gfx803-vi-reset-resume-disposition-candidate.patch"
     ],
     "qualification_patches": [
       "gfx803-tlb-fence-failure-consumer-rfc.patch",
@@ -67,7 +68,8 @@
       "gfx803-hws-physical-retirement-scope-candidate.patch",
       "gfx803-terminal-vtd-dma-isolation-candidate.patch",
       "gfx803-terminal-hws-vm-close-candidate.patch",
-      "gfx803-polaris-baco-checked-transition-candidate.patch"
+      "gfx803-polaris-baco-checked-transition-candidate.patch",
+      "gfx803-vi-reset-resume-disposition-candidate.patch"
     ],
     "drm_qualification_patches": [
       "gfx803-drm-pasid-close-order-candidate.patch",
@@ -158,6 +160,7 @@
     "Terminal VM close is source-only; requires one local PDD, paid HWS publication debt, successful known fences, no retained PT error, and unchanged reset generation. Parent resource closure across failed quiesce and void PCI removal/devres is not implemented. Native qualification requires actual Intel IOMMU and IOMMU core compilation.",
     "Physical max-cut: module-held HMM pin escrow retains actual host pages independently of TTM/PCI parent, but does not contain SG/IOVA/VRAM or complete mirrored access revocation. The excluded VT-d producer checks separate context and IOTLB operations and postconditions; shared QI wait lifetime, platform qualification, PCI remove/devres, local GPU access and native notifier semantics remain open. Model typed physical witnesses are supplied premises only; terminal isolation cannot re-admit. No profile promotion.",
     "Polaris BACO checked-transition candidate remains excluded from deployment. All original command-table stages propagate failure, invalid mode readback refuses, partial transition errors persist for device-object lifetime. Hardware power state, all local writers, restoration and same-boot admission remain unqualified.",
-    "Exact local VI alias/reset scope candidate refuses unknown or unsupported extant attachments, validates AQL pair geometry, seals all covered VMs before drain and checks observed epoch through software clear. Not live-inventory completeness, local/host physical retirement or MMU semantic qualification."
+    "Exact local VI alias/reset scope candidate refuses unknown or unsupported extant attachments, validates AQL pair geometry, seals all covered VMs before drain and checks observed epoch through software clear. Not live-inventory completeness, local/host physical retirement or MMU semantic qualification.",
+    "VI reset-resume disposition candidate preserves known preparation/reset errors and PCI resume failure; does not prove hardware cessation, scheduler/KFD ordering dependencies, or same-boot restoration. Excluded."
   ]
 }
