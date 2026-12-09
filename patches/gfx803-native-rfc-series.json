@@ -101,7 +101,8 @@
       "gfx803-kfd-internal-queue-restart-seal-candidate.patch",
       "gfx803-vi-svm-unmap-release-closure-candidate.patch",
       "gfx803-vi-kfd-terminal-vm-clear-candidate.patch",
-      "gfx803-vi-kfd-exact-retirement-scope-candidate.patch"
+      "gfx803-vi-kfd-exact-retirement-scope-candidate.patch",
+      "gfx803-vi-fence-provenance-refusal-candidate.patch"
     ]
   },
   "rocr": {
@@ -161,6 +162,7 @@
     "Physical max-cut: module-held HMM pin escrow retains actual host pages independently of TTM/PCI parent, but does not contain SG/IOVA/VRAM or complete mirrored access revocation. The excluded VT-d producer checks separate context and IOTLB operations and postconditions; shared QI wait lifetime, platform qualification, PCI remove/devres, local GPU access and native notifier semantics remain open. Model typed physical witnesses are supplied premises only; terminal isolation cannot re-admit. No profile promotion.",
     "Polaris BACO checked-transition candidate remains excluded from deployment. All original command-table stages propagate failure, invalid mode readback refuses, partial transition errors persist for device-object lifetime. Hardware power state, all local writers, restoration and same-boot admission remain unqualified.",
     "Exact local VI alias/reset scope candidate refuses unknown or unsupported extant attachments, validates AQL pair geometry, seals all covered VMs before drain and checks observed epoch through software clear. Not live-inventory completeness, local/host physical retirement or MMU semantic qualification.",
-    "VI reset-resume disposition candidate preserves known preparation/reset errors and PCI resume failure; does not prove hardware cessation, scheduler/KFD ordering dependencies, or same-boot restoration. Excluded."
+    "VI reset-resume disposition candidate preserves known preparation/reset errors and PCI resume failure; does not prove hardware cessation, scheduler/KFD ordering dependencies, or same-boot restoration. Excluded.",
+    "VI fence provenance latch refuses software drain after observed force completion or queue replay. Negative only; no positive completion or physical writer seal."
   ]
 }
