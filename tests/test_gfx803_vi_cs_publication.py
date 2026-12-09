@@ -39,7 +39,9 @@ class ViCsPublicationSealTest(unittest.TestCase):
                         names.index(PATCH.name))
         self.assertLess(names.index("gfx803-vi-vm-publication-seal-candidate.patch"),
                         names.index(PATCH.name))
-        self.assertEqual(names[-1], PATCH.name)
+        self.assertIn(PATCH.name, names)
+        self.assertLess(names.index(PATCH.name),
+                        names.index("gfx803-vi-kfd-userptr-cs-refusal-candidate.patch"))
 
 
 if __name__ == "__main__":
