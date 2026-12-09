@@ -1,5 +1,56 @@
 # GFX803 P0: DRM native crash, PASID lifetime and retirement (8 December 2026)
 
+## Consolidated terminal programme — 9 December 2026
+
+This section supersedes the accumulating per-patch frontier as the planning
+ledger, not the historical evidence below. Distinguish prevention, failure
+containment and recovery; keep the ROCr/KFD internal-blit hang and the
+RADV pipeline-creation SIGSEGV as separate causal incidents. No further
+independent P0 should be created merely because a downstream consumer
+has another missing status check: assign that defect to an existing gate.
+
+| Gate | Required terminal acceptance | Current disposition |
+|---|---|---|
+| G0 Native build | Exact deployed donor/config, both separately staged profiles, directly changed C objects, kernel/module linkage, native regressions including KUnit where enabled; ROCr build for its corresponding profile | Source replay and isolated controls only; complete donor unavailable locally |
+| G1 Prevention | Original ROCr/KFD incident causality and native queue/fence/ownership repairs; separately exact RADV ELF/debug and shader attribution and compiler correction; reproduce normal workloads without regression | Candidates and historical workload success; causality and current native acceptance incomplete |
+| G2 Physical cut | Complete access inventory, publication exclusion through discharge, fresh hardware cessation/translation completion OR independently established terminal local isolation, plus independently scoped host DMA exclusion and drain | Positive local and host producers unqualified; terminal route does not imply recovery |
+| G3 Ownership and MMU | Exact SG/IOVA/GTT/VRAM/PT/firmware/queue backing survives all teardown paths until G2; blockable MMU callback actually stops secondary access within its legal synchronization contract; release consumes same generation witness | Host-page escrow and limited retention/refusals; mandatory teardown and notifier semantics open |
+| G4 Restoration and workload admission | Reconstruct device/VM/ring/firmware/allocator state, retire old generation, no outstanding unowned debt, validate new execution and original workload acceptance, then admit according to policy | Status ordering advanced; physical restoration and same-boot admission open |
+
+G2 and G3 are a joint transaction, not serial independent patches:
+backing must be retained before writers can be excluded and must remain
+owned until physical retirement and MMU obligations are satisfied.
+For live retirement the translation witness must be fresh and scoped;
+for terminal retirement verified permanent local inaccessibility may
+replace the local translation witness, not the host DMA or ownership
+requirements. A terminal isolation success cannot authorize same-boot
+recovery. No cached power state, CPU-written fence, clean log, new boot
+identifier, or retained parent pointer alone establishes the cut.
+
+Execution policy: first converge G0 and G1 against exact native sources;
+G2/G3 need one complete access/ownership inventory (graphics, compute,
+SDMA, firmware, display/media where relevant, page table and migration
+writers, peer/imported mappings, PCI requesters) and one reviewed
+transaction with explicit lifetime and synchronization contracts. Stop
+expanding negative-status instrumentation without a concrete missing
+edge in that transaction. Determine whether the actual platform can
+supply the positive local/host witnesses; if not, report the limitation
+rather than assert a software-only proof. G4 is conditional on G2/G3
+for the faulted generation and a separate new-generation initialization
+and acceptance. Cold-power recovery is an operational fallback, not a
+proof of safe live teardown. The deliberately restricted USERPTR
+exclusion control is not a replacement for the original workload.
+
+Acceptance is tiered: CPU-only source/build qualification; dedicated
+recoverable hardware validation with independent supervision and
+negative controls; original workload functional/performance acceptance.
+Do not arm fault experiments on the sole display GPU. Do not promote
+either profile or clear a live lease on source/fixture evidence. The
+historical >900 tok/s successes are baseline observations, not current
+patched-stack acceptance. A display-preserving same-boot recovery
+guarantee is a stronger deliverable than safe host containment followed
+by operator cold-power recovery; report these independently.
+
 ## Actual incident, separate from KFD hang
 
 LeechTransformer evidence PR6 86f01e593e1afa917e3d3254f5e8011f86704fe5 documents Paper9 PID6415, boot c788885e-448f-49f0-83bc-a2349c3a6581, core 8ab698030d30c6bef55c63131500c2c4a668d809, RADV build a25872a9e22dc4cd4a2ebb9a49170caa56dcd54c, offset 0x192966, SIGSEGV at null+0x40 during compute pipeline creation. Passive audit reported PID absent, no KFD processes, no fault lines in 1041 boot rows and 41 gap rows, devcoredump disabled. Not a physical retirement proof. Application source reconstruction: first dense FP64 projection n=1024, original compile_audio_projection adds audio_magnitude and audio_project to mixed radix n=512. ResidentFourier builds sorted unique shader kinds before recording metadata transfers. Source-level application submission absence before crash is consistent with that stack, but exact historical native ioctl and shader invocation are not recorded. The first candidate is audio_magnitude, not necessarily the failing pipeline. Do not infer zero internal driver work.
