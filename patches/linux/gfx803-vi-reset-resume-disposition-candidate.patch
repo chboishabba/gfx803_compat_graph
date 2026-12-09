@@ -10,7 +10,39 @@ qualification. No new release or readmission authority.
 diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_device.c b/drivers/gpu/drm/amd/amdgpu/amdgpu_device.c
 --- a/drivers/gpu/drm/amd/amdgpu/amdgpu_device.c
 +++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_device.c
-@@ -5565,21 +5565,24 @@
+@@ -3433,12 +3433,11 @@
+ 	if (r)
+ 		return r;
+ 
+-	r = amdgpu_device_ip_resume_phase2(adev);
+-
+-	amdgpu_ttm_enable_buffer_funcs(adev);
+-
+-	if (r)
+-		return r;
++	r = amdgpu_device_ip_resume_phase2(adev);
++	if (r)
++		return r;
++
++	amdgpu_ttm_enable_buffer_funcs(adev);
+ 
+ 	amdgpu_fence_driver_hw_init(adev);
+ 
+@@ -4697,8 +4696,11 @@
+ 	/* post card */
+ 	if (amdgpu_device_need_post(adev)) {
+ 		r = amdgpu_device_asic_init(adev);
+-		if (r)
+-			dev_err(adev->dev, "amdgpu asic init failed\n");
++		if (r) {
++			dev_err(adev->dev, "amdgpu asic init failed\n");
++			if (adev->family == AMDGPU_FAMILY_VI && !amdgpu_sriov_vf(adev))
++				goto exit;
++		}
+ 	}
+ 
+ 	r = amdgpu_device_ip_resume(adev);
+@@ -5565,21 +5567,24 @@
  			      struct amdgpu_reset_context *reset_context)
  {
  	struct amdgpu_device *tmp_adev = NULL;
@@ -44,7 +76,7 @@ diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_device.c b/drivers/gpu/drm/amd/am
  	/* Host driver will handle XGMI hive reset for SRIOV */
  	if (amdgpu_sriov_vf(adev)) {
  
-@@ -5601,9 +5604,13 @@
+@@ -5601,9 +5606,13 @@
  		if (r)
  			adev->asic_reset_res = r;
  	} else {
@@ -61,7 +93,7 @@ diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_device.c b/drivers/gpu/drm/amd/am
  	}
  
  	list_for_each_entry(tmp_adev, device_list, reset_list) {
-@@ -5619,14 +5626,35 @@
+@@ -5619,14 +5628,35 @@
  	return r;
  }
  
@@ -101,7 +133,7 @@ diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_device.c b/drivers/gpu/drm/amd/am
  	list_for_each_entry(tmp_adev, device_list, reset_list) {
  
  		for (i = 0; i < AMDGPU_MAX_RINGS; ++i) {
-@@ -5646,8 +5674,8 @@
+@@ -5646,8 +5676,8 @@
  			 * for ras error, we should report GPU bad status instead of
  			 * reset failure
  			 */
@@ -112,7 +144,7 @@ diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_device.c b/drivers/gpu/drm/amd/am
  				dev_info(
  					tmp_adev->dev,
  					"GPU reset(%d) failed with error %d\n",
-@@ -5691,21 +5719,22 @@
+@@ -5691,21 +5721,22 @@
  			}
  		}
  
@@ -144,7 +176,7 @@ diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_device.c b/drivers/gpu/drm/amd/am
  }
  
  
-@@ -6390,9 +6419,10 @@
+@@ -6390,9 +6421,10 @@
  	struct amdgpu_device *adev = drm_to_adev(dev);
  	struct list_head device_list;
  	struct amdgpu_hive_info *hive = NULL;
@@ -158,7 +190,7 @@ diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_device.c b/drivers/gpu/drm/amd/am
  
  	/* Only continue execution for the case of pci_channel_io_frozen */
  	if (adev->pci_channel_state != pci_channel_io_frozen)
-@@ -6411,9 +6441,15 @@
+@@ -6411,9 +6443,15 @@
  		adev->pcie_reset_ctx.in_link_reset = false;
  		list_add_tail(&adev->reset_list, &device_list);
  	}
