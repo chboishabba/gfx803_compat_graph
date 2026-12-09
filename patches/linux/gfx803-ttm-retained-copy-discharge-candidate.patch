@@ -23,7 +23,7 @@ diff --git a/include/drm/ttm/ttm_bo.h b/include/drm/ttm/ttm_bo.h
 diff --git a/drivers/gpu/drm/ttm/ttm_bo.c b/drivers/gpu/drm/ttm/ttm_bo.c
 --- a/drivers/gpu/drm/ttm/ttm_bo.c
 +++ b/drivers/gpu/drm/ttm/ttm_bo.c
-@@ -216,69 +216,103 @@
+@@ -216,69 +216,135 @@
  	return r;
  }
  
@@ -183,12 +183,44 @@ diff --git a/drivers/gpu/drm/ttm/ttm_bo.c b/drivers/gpu/drm/ttm/ttm_bo.c
 +	return queued;
 +}
 +EXPORT_SYMBOL_GPL(ttm_device_retry_owned_resv);
++/* At final put, inspect all extant fences including error-signaled ones.
++ * v7.3 unlocked dma_resv iterators (used by wait/copy) omit signaled
++ * fences. This is only a fail-closed check of known reservation debt;
++ * it cannot prove physical retirement or exclude other GPU writers.
++ */
++static int ttm_bo_retirement_check_resv(struct ttm_buffer_object *bo)
++{
++	struct dma_resv *original = bo->base.resv;
++	struct dma_resv_iter cursor;
++	struct dma_fence *fence;
++	int ret = 0;
++
++	if (original == &bo->base._resv)
++		return 0;
++	/* A last-put caller may itself hold the shared ww mutex. Do not
++	 * wait or re-enter that lock in release context: retain instead.
++	 */
++	if (!dma_resv_trylock(original))
++		return -EBUSY;
++	dma_resv_for_each_fence(&cursor, original, DMA_RESV_USAGE_BOOKKEEP,
++				fence) {
++		int status = dma_fence_get_status(fence);
++
++		if (status <= 0) {
++			ret = status < 0 ? status : -EAGAIN;
++			break;
++		}
++	}
++	dma_resv_unlock(original);
++	return ret;
++}
++
  
  static void ttm_bo_flush_all_fences(struct ttm_buffer_object *bo)
  {
  	struct dma_resv *resv = &bo->base._resv;
  	struct dma_resv_iter cursor;
-@@ -316,25 +350,25 @@
+@@ -316,25 +382,34 @@
  	int ret;
  
  	WARN_ON_ONCE(bo->pin_count);
@@ -210,6 +242,15 @@ diff --git a/drivers/gpu/drm/ttm/ttm_bo.c b/drivers/gpu/drm/ttm/ttm_bo.c
 -			ttm_bo_defer_retirement_copy(bo);
 -			return;
 +	if (!bo->deleted) {
++		/* Parent-owned PTs retain backing on extant pending/error
++		 * fences, even if their wait had returned success. */
++		if (bo->retirement_parent_owned) {
++			ret = ttm_bo_retirement_check_resv(bo);
++			if (ret) {
++				ttm_bo_defer_retirement_copy(bo, ret);
++				return;
++			}
++		}
 +		ret = ttm_bo_individualize_resv(bo);
 +		if (ret && bo->retirement_parent_owned) {
 +			ttm_bo_defer_retirement_copy(bo, ret);
@@ -229,7 +270,7 @@ diff --git a/drivers/gpu/drm/ttm/ttm_bo.c b/drivers/gpu/drm/ttm/ttm_bo.c
  			/* Last resort, if we fail to allocate memory for the
  			 * fences block for the BO to become idle
  			 */
-@@ -1282,11 +1316,13 @@
+@@ -1282,11 +1357,13 @@
  	bo->type = type;
  	bo->page_alignment = alignment;
  	bo->destroy = destroy;
