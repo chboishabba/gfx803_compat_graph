@@ -788,15 +788,18 @@ diff --git a/drivers/gpu/drm/amd/amdkfd/kfd_chardev.c b/drivers/gpu/drm/amd/amdk
 diff --git a/drivers/gpu/drm/amd/amdkfd/kfd_process_queue_manager.c b/drivers/gpu/drm/amd/amdkfd/kfd_process_queue_manager.c
 --- a/drivers/gpu/drm/amd/amdkfd/kfd_process_queue_manager.c
 +++ b/drivers/gpu/drm/amd/amdkfd/kfd_process_queue_manager.c
-@@ -94,6 +94,11 @@
+@@ -94,8 +94,14 @@
  	termination_rc = dev->dqm->ops.process_termination(dev->dqm, &pdd->qpd);
- 	if (termination_rc)
+ 	if (termination_rc) {
+ 		kfd_gtt_sa_retirement_uncertain(dev, termination_rc);
  		dev_err(dev->adev->dev, "KFD retirement: pasid=%u process termination failed: rc=%d; logical dequeue only, cleanup follows\n",
  			pdd->pasid, termination_rc);
-+	if (KFD_GC_VERSION(dev) >= IP_VERSION(8, 0, 0) &&
+ 	}
++	/* The failure branch above already retains the original errno. */
++	if (!termination_rc && KFD_GC_VERSION(dev) >= IP_VERSION(8, 0, 0) &&
 +	    KFD_GC_VERSION(dev) < IP_VERSION(9, 0, 0) &&
-+	    (termination_rc || (dev->dqm->sched_policy != KFD_SCHED_POLICY_NO_HWS &&
-+				!kfd_hws_pdd_retired(pdd))))
-+		kfd_gtt_sa_retirement_uncertain(dev, termination_rc ? termination_rc : -EIO);
++	    dev->dqm->sched_policy != KFD_SCHED_POLICY_NO_HWS &&
++	    !kfd_hws_pdd_retired(pdd))
++		kfd_gtt_sa_retirement_uncertain(dev, -EIO);
  	if (dev->kfd->shared_resources.enable_mes && !!pdd->proc_ctx_gpu_addr &&
  	    down_read_trylock(&dev->adev->reset_domain->sem)) {
