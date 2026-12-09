@@ -192,3 +192,12 @@ python tools/testing/kunit/kunit.py run --arch=x86_64 \
 ```
 
 Require the effective SMP configuration and 13 actual passes with no skips/failures/crashes. Retain guest test.log, config and parsed JSON. New SMP fragment not executed here. No native source changes, no full production kernel rebuild, no GPU passthrough, host reboot, deployment or lease modification. Physical obligations unchanged.
+
+
+### Native last-put error-fence refusal — 9 December 2026
+
+[TTM retained-copy candidate](../patches/linux/gfx803-ttm-retained-copy-discharge-candidate.patch) at 47c48c70 now checks a parent-owned borrowed reservation at final kref zero, **before** calling native `ttm_bo_individualize_resv()`. The existing v7.3 `dma_resv_wait_timeout()` returns positive when all outstanding fences signal, including an error signal, and `dma_resv_copy_fences()` uses an unlocked iterator which skips already-signaled fences. Therefore a wait+copy result alone can erase the observable error before release. The new non-blocking reservation trylock and **locked** full-fence iterator reject current negative status, pending status, and lock contention; these go through existing retained debt and retry logic. Successful status does not establish true hardware execution, comprehensive producer closure, future writer exclusion or safety at parent destruction. This does **not** close physical retirement or mandatory PCI teardown.
+
+[Extracted native C regression](../tests/test_gfx803_ttm_retirement_resv.py) compiles the exact new check with six synthetic decision cases. An isolated compiler harness with matching function logic passed all six locally. Structural check of all five touched patch file sections found no malformed hunk counts, but the modified 14-patch stack and target objects have **not** been restaged/rebuilt at this new pin; prior successful object/link/KUnit results remain valid only for their original source pin. In particular the separate SMP full-suite gate remains outstanding. No GPU run, installation, release authorization, CI or same-boot admission.
+
+Cross-writer prior art: Yongqiang Sun, [8 December 2026 DRM/KFD userptr notifier and AMDGPU_CS drain](https://lore-kernel.gnuweeb.org/amd-gfx/20261208191127.1488382-1-Yongqiang.Sun%40amd.com/), identifies an independently relevant userptr failure mode where stopping KFD queues does not stop DRM CS on a shared VM. Reuse/qualification against v7.3 and this repository's writer seal remains open, not silently assumed implemented.
