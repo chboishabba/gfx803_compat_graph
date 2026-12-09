@@ -29,7 +29,15 @@ diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd.h b/drivers/gpu/drm/amd/am
 diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.c b/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.c
 --- a/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.c
 +++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.c
-@@ -2547,7 +2547,149 @@
+@@ -23,6 +23,7 @@
+ #include <linux/dma-buf.h>
+ #include <linux/list.h>
++#include <linux/jiffies.h>
+ #include <linux/pagemap.h>
+ #include <linux/sched/mm.h>
+ #include <linux/sched/task.h>
+ #include <drm/ttm/ttm_tt.h>
+@@ -2547,7 +2548,149 @@
  	return ret;
  }
  
@@ -180,7 +188,7 @@ diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.c b/drivers/gpu/drm/
   *
   * Runs in MMU notifier, may be in RECLAIM_FS context. This means it
   * cannot do any memory allocations, and cannot take any locks that
-@@ -2604,17 +2746,31 @@
+@@ -2604,17 +2747,31 @@
  		if (r && r != -ESRCH)
  			pr_err("Failed to quiesce KFD\n");
  
