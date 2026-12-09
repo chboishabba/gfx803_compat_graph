@@ -7,7 +7,9 @@ from gfx803_hiq_lifetime import Allocation
 from gfx803_recovery_device import Device
 from gfx803_recovery_owner import Owner
 from gfx803_recovery_witness import Scope,Recovery
-from gfx803_recovery_assembly import Assembly, RetirementReceipt
+from gfx803_recovery_assembly import (Assembly, RetirementReceipt, PhysicalScope,
+    PhysicalWitness, physical_cut_matches, physical_cut_terminal, _PHYSICAL_MECHANISMS)
+from itertools import product
 
 class WeldTests(unittest.TestCase):
     def setUp(self):
@@ -102,6 +104,15 @@ class WeldTests(unittest.TestCase):
             hqd_inactive=True,pending_packets_retired=True,dma_stopped=True,
             mm_access_revoked=True,mappings_retired=True,identifiers_retired=True)
         args.update(kw)
+        chain = args['chain']
+        closed = frozenset({chain}) if isinstance(chain, str) else chain
+        scope = PhysicalScope(args['boot'], args['device'], args['generation'],
+            self.a.owner.generation, args['epoch'], closed, args['allocations'])
+        args.setdefault('physical_witnesses', tuple(PhysicalWitness(role, mechanism, scope,
+            'synthetic:' + role, True) for role, mechanism in (
+            ('writers','all-local-writers-excluded'), ('translation','fresh-asic-completion'),
+            ('host','scoped-dma-drain'), ('backing','parent-independent-owner'),
+            ('notifier','secondary-access-ceased'))))
         return RetirementReceipt(**args)
     def test_retirement_transaction_missing_witness(self):
         self.a.exposed(self.aa,hqd=True,dirty=True)
@@ -159,3 +170,47 @@ class WeldTests(unittest.TestCase):
         self.assertFalse(self.a.retire_transaction(self.receipt(chain=chains,allocations=refs,generation=1)))
         self.assertTrue(self.a.retire_transaction(self.receipt(chain=chains,allocations=refs)))
         self.assertFalse(self.a.admitted())
+
+
+    def test_software_booleans_no_longer_suffice(self):
+        self.a.exposed(self.aa, hqd=True)
+        self.assertFalse(self.a.retire_transaction(self.receipt(physical_witnesses=())))
+        self.assertFalse(self.a.owner.records[self.aa].freed)
+
+    def test_terminal_host_cut_is_not_reset_or_rebind(self):
+        self.a.exposed(self.aa, hqd=True)
+        receipt = self.receipt()
+        terminal = tuple(replace(w, mechanism="terminal-requester-block-drain")
+                         if w.role == "host" else w for w in receipt.physical_witnesses)
+        self.assertTrue(self.a.retire_transaction(replace(receipt, physical_witnesses=terminal)))
+        self.assertTrue(self.a.terminal_isolated)
+        self.assertFalse(self.a.reset(100))
+        self.assertFalse(self.send("b", "hardware"))
+        self.assertFalse(self.a.admitted())
+        with self.assertRaises(ValueError):
+            self.a.rebind("b", self.scopes["b"])
+        with self.assertRaises(ValueError):
+            self.a.exposed(self.bb)
+
+    def test_physical_cut_complete_route_and_identity(self):
+        scope=PhysicalScope("boot","dev",0,1,4,frozenset({"a","b"}),frozenset({"p","q"}))
+        roles=list(_PHYSICAL_MECHANISMS)
+        count=0
+        for mechanisms in product(*(sorted(_PHYSICAL_MECHANISMS[r]) for r in roles)):
+            good=tuple(PhysicalWitness(r,m,scope,"receipt:"+r,True) for r,m in zip(roles,mechanisms))
+            self.assertTrue(physical_cut_matches(good,scope))
+            self.assertEqual(physical_cut_terminal(good),any("permanent-" in m or "terminal-" in m for m in mechanisms))
+            for mask in product((False,True),repeat=len(roles)):
+                subset=tuple(w for w,b in zip(good,mask) if b)
+                self.assertEqual(physical_cut_matches(subset,scope),all(mask))
+                count+=1
+            for index in range(len(good)):
+                for change in ({"completed":False},{"completed":1},{"source_id":""},
+                        {"scope":replace(scope,observed_generation=0)},{"scope":replace(scope,epoch=3)},
+                        {"scope":replace(scope,allocations=frozenset({"p"}))},
+                        {"mechanism":"software-status"},{"role":roles[(index+1)%len(roles)]}):
+                    changed=list(good)
+                    changed[index]=replace(changed[index],**change)
+                    self.assertFalse(physical_cut_matches(tuple(changed),scope))
+                    count+=1
+        self.assertEqual(count,288)

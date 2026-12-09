@@ -11,6 +11,54 @@ from gfx803_recovery_device import Device
 from gfx803_recovery_owner import Owner
 
 @dataclass(frozen=True)
+class PhysicalScope:
+    boot: str
+    device: str
+    retired_generation: int
+    observed_generation: int
+    epoch: int
+    chains: frozenset
+    allocations: frozenset
+
+@dataclass(frozen=True)
+class PhysicalWitness:
+    role: str
+    mechanism: str
+    scope: PhysicalScope
+    source_id: str
+    completed: bool
+
+# These are supplied model premises, not authenticated observations.
+_PHYSICAL_MECHANISMS = {
+    "writers": frozenset({"all-local-writers-excluded"}),
+    "translation": frozenset({"fresh-asic-completion", "permanent-local-inaccessibility"}),
+    "host": frozenset({"scoped-dma-drain", "terminal-requester-block-drain"}),
+    "backing": frozenset({"parent-independent-owner"}),
+    "notifier": frozenset({"secondary-access-ceased"}),
+}
+
+def physical_cut_matches(witnesses, scope):
+    if type(witnesses) is not tuple or len(witnesses) != len(_PHYSICAL_MECHANISMS):
+        return False
+    seen = set()
+    for w in witnesses:
+        if not isinstance(w, PhysicalWitness) or not isinstance(w.role, str):
+            return False
+        if (w.role in seen or w.role not in _PHYSICAL_MECHANISMS or
+                not isinstance(w.mechanism, str) or
+                w.mechanism not in _PHYSICAL_MECHANISMS[w.role] or
+                w.scope != scope or w.completed is not True or
+                not isinstance(w.source_id, str) or not w.source_id.strip()):
+            return False
+        seen.add(w.role)
+    return seen == set(_PHYSICAL_MECHANISMS)
+
+def physical_cut_terminal(witnesses):
+    return any(w.mechanism in ("permanent-local-inaccessibility",
+                              "terminal-requester-block-drain") for w in witnesses)
+
+
+@dataclass(frozen=True)
 class RetirementReceipt:
     boot: str
     device: str
@@ -25,6 +73,7 @@ class RetirementReceipt:
     mm_access_revoked: bool
     mappings_retired: bool
     identifiers_retired: bool
+    physical_witnesses: tuple = ()
 
 
 @dataclass
@@ -35,6 +84,7 @@ class Assembly:
     inventory_verified: bool = False
     inventory_epoch: int = 0
     retired_chains: set = field(default_factory=set, init=False)
+    terminal_isolated: bool = field(default=False, init=False)
 
     def __post_init__(self):
         self.chains_to_allocations = {k: frozenset(v) for k,v in self.chains_to_allocations.items()}
@@ -68,7 +118,7 @@ class Assembly:
 
     def admitted(self):
         self._check()
-        return (self.inventory_verified and self.device.admitted()
+        return (not self.terminal_isolated and self.inventory_verified and self.device.admitted()
                 and not self.retired_chains
                 and self.owner.current_admissible())
 
@@ -78,7 +128,7 @@ class Assembly:
         self.inventory_epoch += 1
 
     def apply(self, chain, event):
-        if chain in self.retired_chains:
+        if self.terminal_isolated or chain in self.retired_chains:
             return False
         staged_device = deepcopy(self.device)
         staged_owner = deepcopy(self.owner)
@@ -97,6 +147,8 @@ class Assembly:
         return True
 
     def reset(self, seq):
+        if self.terminal_isolated:
+            return False  # terminal host/local isolation is not a reset recovery path
         self._check()
         staged_device = deepcopy(self.device)
         staged_owner = deepcopy(self.owner)
@@ -108,6 +160,8 @@ class Assembly:
         return True
 
     def invalidate_all(self, rid, seq):
+        if self.terminal_isolated:
+            return False
         self._check()
         staged_device = deepcopy(self.device)
         staged_owner = deepcopy(self.owner)
@@ -122,6 +176,8 @@ class Assembly:
         return True
 
     def exposed(self, a, *, hqd=False, dirty=False):
+        if self.terminal_isolated:
+            raise ValueError("terminal isolation forbids new exposure")
         self.owner.expose(a,hqd=hqd,dirty=dirty)
         self._invalidate()
 
@@ -156,6 +212,8 @@ class Assembly:
         self._check()
         if not isinstance(receipt, RetirementReceipt):
             return False
+        if type(receipt.generation) is not int or type(receipt.epoch) is not int:
+            return False
         if (receipt.boot, receipt.device, receipt.epoch) != (self.owner.boot, self.owner.device, self.inventory_epoch):
             return False
         selected = frozenset({receipt.chain}) if isinstance(receipt.chain,str) else receipt.chain
@@ -167,6 +225,10 @@ class Assembly:
         if not all(v is True for v in (receipt.submission_closed, receipt.hqd_inactive,
                 receipt.pending_packets_retired, receipt.dma_stopped, receipt.mm_access_revoked,
                 receipt.mappings_retired, receipt.identifiers_retired)):
+            return False
+        cut_scope = PhysicalScope(self.owner.boot, self.owner.device, receipt.generation,
+                                  self.owner.generation, self.inventory_epoch, closed, refs)
+        if not physical_cut_matches(receipt.physical_witnesses, cut_scope):
             return False
         staged = deepcopy(self.owner)
         for a in refs:
@@ -181,10 +243,13 @@ class Assembly:
                 return False
         self.owner = staged
         self.retired_chains.update(selected)
+        self.terminal_isolated |= physical_cut_terminal(receipt.physical_witnesses)
         self._invalidate()
         return True
 
     def rebind(self,chain,scope):
+        if self.terminal_isolated:
+            raise ValueError("terminally isolated device cannot be rebound")
         if chain in self.retired_chains:
             raise ValueError("retired chain requires fresh ownership inventory")
         self.device.rebind(chain,scope)
