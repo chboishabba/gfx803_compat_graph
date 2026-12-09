@@ -28,8 +28,9 @@ class KfdQueueHaltTest(unittest.TestCase):
             "gfx803-vi-kfd-userptr-cs-refusal-candidate.patch",
             "gfx803-vi-kfd-userptr-queue-readmission-candidate.patch",
             "gfx803-vi-kfd-dqm-publication-gate-candidate.patch",
+            "gfx803-vi-kfd-terminal-owner-retain-candidate.patch",
         ]
-        self.assertEqual(names[-4:], required)
+        self.assertEqual(names[-5:], required)
         b = BUILD.read_text()
         for target in ("amdgpu_amdkfd_gpuvm", "kfd_process.o",
                        "kfd_chardev.o", "kfd_device_queue_manager.o"):
@@ -63,6 +64,22 @@ class KfdQueueHaltTest(unittest.TestCase):
         self.assertIn("+\t\tretval = -ESHUTDOWN;", source)
         self.assertIn("mqd_mgr->free_mqd", source)
         self.assertIn("dqm_unlock(dqm)", source)
+
+    def test_terminal_process_owner_is_not_freed_on_userptr_debt(self):
+        p = self._source("gfx803-vi-kfd-terminal-owner-retain-candidate.patch")
+        self.assertEqual(len(re.findall(r"^diff --git ", p, re.M)), 2)
+        self.assertEqual(len(re.findall(r"^@@ ", p, re.M)), 4)
+        # Refuse before unmapping or releasing GEM objects. The original
+        # KFD cleanup process is not allowed to destroy an uncertain owner.
+        self.assertIn("if (amdgpu_amdkfd_gpuvm_userptr_halted(process_info))", p)
+        self.assertEqual(p.count("if (amdgpu_amdkfd_gpuvm_userptr_halted(mem->process_info))"), 2)
+        self.assertIn("kfd_debugfs_remove_process(p);", p)
+        self.assertIn("kfd_process_remove_sysfs(p);", p)
+        self.assertIn("KFD: retaining uncertain VI userptr process", p)
+        owner = p.split("diff --git a/drivers/gpu/drm/amd/amdkfd/kfd_process.c", 1)[1]
+        self.assertLess(owner.index("if (amdgpu_amdkfd_gpuvm_userptr_halted("),
+                        owner.index("/* Signal the eviction fence"))
+        self.assertIn("+\\t\\treturn;", owner)
 
     def test_native_process_halt_helper_compiles(self):
         source = self._source("gfx803-vi-kfd-userptr-queue-readmission-candidate.patch")
