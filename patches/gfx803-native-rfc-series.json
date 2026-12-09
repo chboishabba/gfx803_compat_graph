@@ -58,7 +58,8 @@
       "gfx803-vi-vm-publication-seal-candidate.patch",
       "gfx803-vi-native-flush-fence-cache-candidate.patch",
       "gfx803-polaris-baco-checked-transition-candidate.patch",
-      "gfx803-vi-reset-resume-disposition-candidate.patch"
+      "gfx803-vi-reset-resume-disposition-candidate.patch",
+      "gfx803-hws-unqualified-release-refusal-candidate.patch"
     ],
     "qualification_patches": [
       "gfx803-tlb-fence-failure-consumer-rfc.patch",
@@ -69,7 +70,8 @@
       "gfx803-terminal-vtd-dma-isolation-candidate.patch",
       "gfx803-terminal-hws-vm-close-candidate.patch",
       "gfx803-polaris-baco-checked-transition-candidate.patch",
-      "gfx803-vi-reset-resume-disposition-candidate.patch"
+      "gfx803-vi-reset-resume-disposition-candidate.patch",
+      "gfx803-hws-unqualified-release-refusal-candidate.patch"
     ],
     "drm_qualification_patches": [
       "gfx803-drm-pasid-close-order-candidate.patch",
@@ -163,6 +165,7 @@
     "Polaris BACO checked-transition candidate remains excluded from deployment. All original command-table stages propagate failure, invalid mode readback refuses, partial transition errors persist for device-object lifetime. Hardware power state, all local writers, restoration and same-boot admission remain unqualified.",
     "Exact local VI alias/reset scope candidate refuses unknown or unsupported extant attachments, validates AQL pair geometry, seals all covered VMs before drain and checks observed epoch through software clear. Not live-inventory completeness, local/host physical retirement or MMU semantic qualification.",
     "VI reset-resume disposition candidate preserves known preparation/reset errors and PCI resume failure; does not prove hardware cessation, scheduler/KFD ordering dependencies, or same-boot restoration. Excluded.",
-    "VI fence provenance latch refuses software drain after observed force completion or queue replay. Negative only; no positive completion or physical writer seal."
+    "VI fence provenance latch refuses software drain after observed force completion or queue replay. Negative only; no positive completion or physical writer seal.",
+    "HWS-only physical pin retirement remains non-authorizing. Excluded qualification containment gate refuses before terminal close/physical release; mandatory notifier semantics and removal remain open."
   ]
 }
