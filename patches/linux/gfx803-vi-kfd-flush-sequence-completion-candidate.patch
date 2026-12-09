@@ -4,8 +4,11 @@ v7.3 amdgpu_vm_flush_compute_tlb() caches the new kfd_last_flushed_seq
 via atomic64_xchg *before* issuing the hardware flush. A simultaneous
 caller can therefore skip while the first flush remains in flight or
 has failed. On VI only, serialize lookup, native flush and success-only
-cache publication under a per-VM mutex; reject an empty XCC mask.
-Keep the original non-VI path unchanged. A successful native function
+cache publication under a per-VM mutex; reject an empty XCC mask before
+any cache lookup. Scope the software cache to the native reset count,
+VM generation, PASID, flush type and XCC mask. Validate the reset epoch
+before lookup and after the native call, without recursively taking the
+reset-domain semaphore. Keep the original non-VI path unchanged. A successful native function
 return is NOT an ASIC-verified physical completion contract and cannot
 authorize release, TLB retirement or same-boot admission. Apply after
 the isolated KFD attach upstream-unwind fix.
@@ -13,7 +16,7 @@ the isolated KFD attach upstream-unwind fix.
 diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_vm.h b/drivers/gpu/drm/amd/amdgpu/amdgpu_vm.h
 --- a/drivers/gpu/drm/amd/amdgpu/amdgpu_vm.h
 +++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_vm.h
-@@ -414,9 +414,11 @@
+@@ -414,9 +414,17 @@
  
  	/* Last finished delayed update */
  	atomic64_t		tlb_seq;
@@ -22,6 +25,12 @@ diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_vm.h b/drivers/gpu/drm/amd/amdgpu
 +	atomic64_t		kfd_last_flushed_seq;
 +	/* Serialize VI flush completion before advancing the cached seq. */
 +	struct mutex		kfd_vi_tlb_flush_lock;
++	bool			kfd_vi_tlb_valid;
++	uint64_t		kfd_vi_tlb_generation;
++	int			kfd_vi_tlb_reset_count;
++	uint32_t		kfd_vi_tlb_pasid;
++	uint32_t		kfd_vi_tlb_type;
++	uint32_t		kfd_vi_tlb_xcc_mask;
  	uint64_t		tlb_fence_context;
  
  	/* How many times we had to re-generate the page tables */
@@ -29,7 +38,7 @@ diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_vm.h b/drivers/gpu/drm/amd/amdgpu
 diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_vm.c b/drivers/gpu/drm/amd/amdgpu/amdgpu_vm.c
 --- a/drivers/gpu/drm/amd/amdgpu/amdgpu_vm.c
 +++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_vm.c
-@@ -1812,9 +1812,36 @@
+@@ -1812,9 +1812,82 @@
  	uint64_t tlb_seq = amdgpu_vm_tlb_seq(vm);
  	bool all_hub = false;
  	int xcc = 0, r = 0;
@@ -42,24 +51,70 @@ diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_vm.c b/drivers/gpu/drm/amd/amdgpu
 +	 * a second caller from accepting a still-in-flight flush. This does
 +	 * not upgrade a driver success status to ASIC physical completion. */
 +	if (adev->family == AMDGPU_FAMILY_VI) {
++		uint64_t generation;
++		uint32_t pasid;
++		int reset_count;
++
++		if (!xcc_mask)
++			return -EINVAL;
++
 +		mutex_lock(&vm->kfd_vi_tlb_flush_lock);
-+		tlb_seq = amdgpu_vm_tlb_seq(vm);
-+		if (atomic64_read(&vm->kfd_last_flushed_seq) == tlb_seq)
-+			goto vi_unlock;
-+		if (!xcc_mask) {
-+			r = -EINVAL;
++		if (!down_read_trylock(&adev->reset_domain->sem)) {
++			r = -EAGAIN;
 +			goto vi_unlock;
 +		}
++		if (amdgpu_reset_pending(adev->reset_domain)) {
++			up_read(&adev->reset_domain->sem);
++			r = -EAGAIN;
++			goto vi_unlock;
++		}
++		tlb_seq = amdgpu_vm_tlb_seq(vm);
++		generation = amdgpu_vm_generation(adev, vm);
++		reset_count = atomic_read(&adev->gpu_reset_counter);
++		pasid = READ_ONCE(vm->pasid);
++		if (vm->kfd_vi_tlb_valid &&
++		    atomic64_read(&vm->kfd_last_flushed_seq) == tlb_seq &&
++		    vm->kfd_vi_tlb_generation == generation &&
++		    vm->kfd_vi_tlb_reset_count == reset_count &&
++		    vm->kfd_vi_tlb_pasid == pasid &&
++		    vm->kfd_vi_tlb_type == flush_type &&
++		    vm->kfd_vi_tlb_xcc_mask == xcc_mask) {
++			up_read(&adev->reset_domain->sem);
++			goto vi_unlock;
++		}
++		up_read(&adev->reset_domain->sem);
 +
++		/* The native flush takes its own reset-domain reader. */
++		vm->kfd_vi_tlb_valid = false;
 +		for_each_inst(xcc, xcc_mask) {
-+			r = amdgpu_gmc_flush_gpu_tlb_pasid(adev, vm->pasid,
++			r = amdgpu_gmc_flush_gpu_tlb_pasid(adev, pasid,
 +							flush_type, false, xcc);
 +			if (r)
-+				break;
++				goto vi_unlock;
 +		}
-+		if (!r)
++		if (!down_read_trylock(&adev->reset_domain->sem)) {
++			r = -EAGAIN;
++			goto vi_unlock;
++		}
++		if (amdgpu_reset_pending(adev->reset_domain) ||
++		    atomic_read(&adev->gpu_reset_counter) != reset_count ||
++		    amdgpu_vm_generation(adev, vm) != generation ||
++		    amdgpu_vm_tlb_seq(vm) != tlb_seq ||
++		    READ_ONCE(vm->pasid) != pasid) {
++			r = -EAGAIN;
++		} else {
 +			atomic64_set(&vm->kfd_last_flushed_seq, tlb_seq);
++			vm->kfd_vi_tlb_generation = generation;
++			vm->kfd_vi_tlb_reset_count = reset_count;
++			vm->kfd_vi_tlb_pasid = pasid;
++			vm->kfd_vi_tlb_type = flush_type;
++			vm->kfd_vi_tlb_xcc_mask = xcc_mask;
++			vm->kfd_vi_tlb_valid = true;
++		}
++		up_read(&adev->reset_domain->sem);
 +	vi_unlock:
++		if (r)
++			vm->kfd_vi_tlb_valid = false;
 +		mutex_unlock(&vm->kfd_vi_tlb_flush_lock);
 +		return r;
 +	}
@@ -67,7 +122,7 @@ diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_vm.c b/drivers/gpu/drm/amd/amdgpu
  	/*
  	 * It can be that we race and lose here, but that is extremely unlikely
  	 * and the worst thing which could happen is that we flush the changes
-@@ -2707,9 +2734,10 @@
+@@ -2707,9 +2780,11 @@
  	INIT_LIST_HEAD(&vm->tlb_retained_pt);
  	vm->tlb_retirement_error = 0;
  	init_rwsem(&vm->retirement_publish_sem);
@@ -75,6 +130,7 @@ diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_vm.c b/drivers/gpu/drm/amd/amdgpu
 -	vm->retirement_kfd_userptr_blocked = false;
 +	vm->retirement_kfd_userptr_blocked = false;
 +	mutex_init(&vm->kfd_vi_tlb_flush_lock);
++	vm->kfd_vi_tlb_valid = false;
  	INIT_KFIFO(vm->faults);
  	spin_lock_init(&vm->stats_lock);
  
