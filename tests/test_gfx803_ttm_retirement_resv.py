@@ -106,8 +106,10 @@ int main(void) {
     def test_source_release_precedes_copy(self):
         source = PATCH.read_text()
         hunk = source.split("@@ -316,25 +382,34 @@", 1)[1]
-        self.assertLess(hunk.index("ttm_bo_retirement_check_resv(bo)"),
-                        hunk.index("ret = ttm_bo_individualize_resv(bo);"))
+        additions = "\n".join(line[1:] for line in hunk.splitlines()
+                              if line.startswith("+") and not line.startswith("+++"))
+        self.assertLess(additions.index("ttm_bo_retirement_check_resv(bo)"),
+                        additions.index("ret = ttm_bo_individualize_resv(bo);"))
         self.assertIn("ttm_bo_defer_retirement_copy(bo, ret);", hunk)
         self.assertIn("dma_resv_for_each_fence(&cursor, original,", source)
 
