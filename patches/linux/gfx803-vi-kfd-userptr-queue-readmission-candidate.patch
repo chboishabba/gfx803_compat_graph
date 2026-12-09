@@ -151,12 +151,21 @@ diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd.h b/drivers/gpu/drm/amd/am
  	/* kfd context id */
  	u16 context_id;
  	struct delayed_work restore_userptr_work;
-@@ -157,7 +159,8 @@
+@@ -157,7 +159,16 @@
  	bool block_mmu_notifications;
  };
  
 -int amdgpu_amdkfd_init(void);
++/* The VM CS gate is compiled even without HSA; do not leave an
++ * unresolved amdgpu_amdkfd_gpuvm reference in that configuration. */
++#if IS_ENABLED(CONFIG_HSA_AMD)
 +bool amdgpu_amdkfd_gpuvm_userptr_halted(void *process_info);
++#else
++static inline bool amdgpu_amdkfd_gpuvm_userptr_halted(void *process_info)
++{
++	return false;
++}
++#endif
 +int amdgpu_amdkfd_init(void);
  void amdgpu_amdkfd_fini(void);
  void amdgpu_amdkfd_teardown_processes(struct amdgpu_device *adev);
