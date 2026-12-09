@@ -59,7 +59,7 @@ struct amdgpu_vm {
     atomic64_t tlb_seq;
     atomic64_t kfd_last_flushed_seq;
     pthread_mutex_t kfd_vi_tlb_flush_lock;
-    int pasid;
+    uint32_t pasid;
     uint64_t generation, kfd_vi_tlb_generation;
     int kfd_vi_tlb_reset_count;
     uint32_t kfd_vi_tlb_pasid, kfd_vi_tlb_type, kfd_vi_tlb_xcc_mask;
@@ -191,7 +191,8 @@ int main(void) {
     def test_no_replacement_of_non_vi_fast_path(self):
         patch = PATCH.read_text()
         self.assertIn("+\tif (adev->family == AMDGPU_FAMILY_VI)", patch)
-        self.assertIn(" atomic64_xchg(&vm->kfd_last_flushed_seq, tlb_seq)", patch)
+        self.assertNotIn("-\tif (atomic64_xchg(&vm->kfd_last_flushed_seq", patch)
+        self.assertIn("It can be that we race and lose here", patch)
         self.assertIn("+\tmutex_init(&vm->kfd_vi_tlb_flush_lock);", patch)
         self.assertIn("+\tstruct mutex\t\tkfd_vi_tlb_flush_lock;", patch)
 

@@ -73,7 +73,7 @@ diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_vm.c b/drivers/gpu/drm/amd/amdgpu
 +		reset_count = atomic_read(&adev->gpu_reset_counter);
 +		pasid = READ_ONCE(vm->pasid);
 +		if (vm->kfd_vi_tlb_valid &&
-+		    atomic64_read(&vm->kfd_last_flushed_seq) == tlb_seq &&
++		    (uint64_t)atomic64_read(&vm->kfd_last_flushed_seq) == tlb_seq &&
 +		    vm->kfd_vi_tlb_generation == generation &&
 +		    vm->kfd_vi_tlb_reset_count == reset_count &&
 +		    vm->kfd_vi_tlb_pasid == pasid &&
