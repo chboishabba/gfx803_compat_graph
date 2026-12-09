@@ -31,8 +31,9 @@ class ViCsPublicationSealTest(unittest.TestCase):
                           if line.startswith("+") and not line.startswith("+++"))
         self.assertLess(added.index("amdgpu_vm_retirement_enter(p->adev, vm)"),
                         added.index("amdgpu_vm_retirement_exit(p->adev, vm)"))
-        self.assertLess(added.index("amdgpu_vm_retirement_exit(p->adev, vm)"),
-                        added.rindex("mutex_unlock(&p->adev->notifier_lock)"))
+        final_hunk = s.split("@@ -1380,8 +1390,10 @@", 1)[1]
+        self.assertLess(final_hunk.index("+\\tamdgpu_vm_retirement_exit(p->adev, vm);"),
+                        final_hunk.index(" \\tmutex_unlock(&p->adev->notifier_lock);"))
         names = json.loads(MANIFEST.read_text())["linux"]["drm_qualification_patches"]
         self.assertLess(names.index("gfx803-drm-vm-observation-candidate.patch"),
                         names.index(PATCH.name))
