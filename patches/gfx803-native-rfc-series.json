@@ -92,7 +92,8 @@
       "gfx803-vi-kfd-flush-sequence-completion-candidate.patch",
       "gfx803-vi-kfd-checked-cs-pte-drain-candidate.patch",
       "gfx803-kfd-checked-tlb-dma-unmap-candidate.patch",
-      "gfx803-vi-svm-shared-cs-closure-candidate.patch"
+      "gfx803-vi-svm-shared-cs-closure-candidate.patch",
+      "gfx803-kfd-svm-fence-status-consumer-candidate.patch"
     ]
   },
   "rocr": {
