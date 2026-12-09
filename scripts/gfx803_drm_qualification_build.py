@@ -31,6 +31,7 @@ OBJECTS = tuple(AMD + n + ".o" for n in (
     "drivers/gpu/drm/amd/amdkfd/kfd_process.o",
     "drivers/gpu/drm/amd/amdkfd/kfd_chardev.o",
     "drivers/gpu/drm/amd/amdkfd/kfd_device_queue_manager.o",
+    "drivers/gpu/drm/amd/amdkfd/kfd_svm.o",
 )
 
 def main():
@@ -70,12 +71,13 @@ def main():
         effective = (kb / ".config").read_text().splitlines()
         if ("CONFIG_HSA_AMD=y" not in effective or
             "CONFIG_DRM_AMDGPU_USERPTR=y" not in effective or
+            "CONFIG_HSA_AMD_SVM=y" not in effective or
             "CONFIG_KUNIT=y" not in effective or
             not any(k in effective for k in ("CONFIG_DMABUF_KUNIT_TEST=y",
                                              "CONFIG_DMABUF_KUNIT_TEST=m")) or
             not any(k in effective for k in ("CONFIG_DRM_AMDGPU=y",
                                              "CONFIG_DRM_AMDGPU=m"))):
-            raise ValueError("supply a build config enabling HSA AMD, AMDGPU USERPTR and DMA-BUF KUnit")
+            raise ValueError("supply a build config enabling HSA AMD, HSA SVM, AMDGPU USERPTR and DMA-BUF KUnit")
         state["effective_config_sha256"] = digest(kb / ".config")
         checkpoint(root, state)
         run_phase(root, state, "kernel-prepare", make + ["prepare"], a.phase_timeout)
