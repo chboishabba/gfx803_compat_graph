@@ -13,7 +13,7 @@ import shutil
 
 from gfx803_native_rfc_stage import ROOT, MANIFEST, digest
 from gfx803_native_qualification_build import checkpoint, run_phase
-from gfx803_drm_qualification_build import OBJECTS
+from gfx803_drm_qualification_build import OBJECTS, validate_object_coverage
 
 
 def require(condition, message):
@@ -33,6 +33,8 @@ def validate(prior):
     ls, kb = prior / "linux-source", prior / "linux-build"
     require(ls.resolve() == ls and kb.resolve() == kb, "symlinked build/source directory")
     staged = receipt["linux_stage"]
+    require(receipt.get("patched_c_objects") == validate_object_coverage(staged),
+            "missing or inconsistent patched C coverage receipt")
     require(staged.get("full_tree") is True and staged.get("source_context_pass") is True,
             "complete staged tree required")
     require(json.loads((ls / "gfx803-rfc-stage-receipt.json").read_text()) == staged,
@@ -106,6 +108,11 @@ def main():
                 state["modules_linked"] = True
             require(digest(kb / ".config") == state["effective_config_sha256"],
                     "config changed during linkage")
+            # Make may silently rebuild a prior object. Do not promote a link
+            # receipt if the original source/config/object identity changed.
+            validate(prior)
+            require(digest(prior / "native-build-receipt.json") == state["prior_receipt_sha256"],
+                    "prior receipt changed during linkage")
             state["build_pass"] = True
         except BaseException as exc:
             state["error"] = type(exc).__name__ + ": " + str(exc)

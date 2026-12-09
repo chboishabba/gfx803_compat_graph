@@ -34,6 +34,29 @@ OBJECTS = tuple(AMD + n + ".o" for n in (
     "drivers/gpu/drm/amd/amdkfd/kfd_svm.o",
 )
 
+def validate_object_coverage(staged, objects=OBJECTS):
+    """Every directly patched C translation unit must be built.
+
+    Header consumers and unmodified native dependencies still require
+    linked-build qualification. This check does not certify physical safety.
+    """
+    touched = staged["output_sha256"]
+    if not touched:
+        raise ValueError("empty staged postimage inventory")
+    expected = {str(Path(path).with_suffix(".o")) for path in touched
+                if path.endswith(".c")}
+    if not expected:
+        raise ValueError("no patched C translation units")
+    targets = set(objects)
+    if len(targets) != len(objects):
+        raise ValueError("duplicate native object target")
+    missing = expected - targets
+    if missing:
+        raise ValueError("missing patched C object targets: " +
+                         ", ".join(sorted(missing)))
+    return sorted(expected)
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--linux-source", required=True, type=Path)
@@ -63,6 +86,7 @@ def main():
         kb = root / "linux-build"
         state["linux_stage"] = stage("linux", source, ls, full_tree=True,
                                     drm_retirement=True)
+        state["patched_c_objects"] = validate_object_coverage(state["linux_stage"])
         checkpoint(root, state)
         kb.mkdir()
         shutil.copy2(config, kb / ".config")
@@ -88,6 +112,11 @@ def main():
                 raise RuntimeError("missing native object " + target)
             state.setdefault("artifacts", {})[target] = digest(artifact)
             checkpoint(root, state)
+        for rel, sha in state["linux_stage"]["output_sha256"].items():
+            if digest(ls / rel) != sha:
+                raise RuntimeError("staged postimage changed during build: " + rel)
+        if digest(kb / ".config") != state["effective_config_sha256"]:
+            raise RuntimeError("effective config changed during build")
         state["build_pass"] = True
         state["scope"] = "targeted native object compilation, no linked kernel or KUnit execution"
     except BaseException as exc:
