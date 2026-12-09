@@ -1,6 +1,6 @@
 Subject: [RFC CANDIDATE, NOT FOR DEPLOYMENT] checked terminal legacy VT-d host DMA block and drain
 
-Restricted singleton strict translated requester, no ATS/PASID/aliases. Checked QI context and read/write drain. Void PCI remove and devres still cannot safely abort; generic QI wait unbounded; no retained parent release authorized.
+Restricted singleton strict translated requester, no ATS/PASID/aliases. Separate checked QI context and read/write drain, with intermediate/final context and enable postchecks. Void PCI remove and devres still cannot safely abort; generic QI wait unbounded; no retained parent release authorized.
 
 diff --git a/include/linux/iommu.h b/include/linux/iommu.h
 --- a/include/linux/iommu.h
@@ -89,7 +89,7 @@ diff --git a/drivers/iommu/iommu.c b/drivers/iommu/iommu.c
  		return 0;
  
  	ret = __iommu_group_alloc_blocking_domain(group);
-@@ -4092,7 +4101,63 @@
+@@ -4092,7 +4101,71 @@
  	group->recovery_cnt++;
  	return ret;
  }
@@ -117,7 +117,7 @@ diff --git a/drivers/iommu/iommu.c b/drivers/iommu/iommu.c
 +	guard(mutex)(&group->mutex);
 +	ops = dev_iommu_ops(dev);
 +	gdev = __dev_to_gdev(dev);
-+	if (!gdev || !ops->terminal_dma_drain || !ops->blocked_domain ||
++	if (!gdev || !ops || !ops->terminal_dma_drain || !ops->blocked_domain ||
 +	    list_count_nodes(&group->devices) != 1 ||
 +	    !xa_empty(&group->pasid_array) ||
 +	    pci_for_each_dma_alias(pdev, terminal_dma_alias, &rid) ||
@@ -148,13 +148,21 @@ diff --git a/drivers/iommu/iommu.c b/drivers/iommu/iommu.c
 +	}
 +
 +	/* Failed drain keeps the block, but supplies no release receipt. */
-+	return ops->terminal_dma_drain(dev, false);
++	ret = ops->terminal_dma_drain(dev, false);
++	if (ret)
++		return ret;
++	/* Refuse observed master re-enable or disappearance. This is a
++	 * postcheck, not a lifetime guarantee beyond terminal removal. */
++	if (pci_read_config_word(pdev, PCI_COMMAND, &command) ||
++	    command == U16_MAX || (command & PCI_COMMAND_MASTER))
++		return -EIO;
++	return 0;
 +}
 +EXPORT_SYMBOL_GPL(pci_dev_terminal_dma_block);
  
  static int __group_device_cmp_dma_alias(struct pci_dev *dev, u16 alias,
  					void *data)
-@@ -4159,7 +4224,9 @@
+@@ -4159,7 +4232,9 @@
  	if (WARN_ON(!gdev))
  		return;
  
@@ -168,52 +176,93 @@ diff --git a/drivers/iommu/iommu.c b/drivers/iommu/iommu.c
 diff --git a/drivers/iommu/intel/iommu.c b/drivers/iommu/intel/iommu.c
 --- a/drivers/iommu/intel/iommu.c
 +++ b/drivers/iommu/intel/iommu.c
-@@ -2778,7 +2778,43 @@
+@@ -2778,7 +2778,84 @@
  	info->domain = NULL;
  }
  
 -static int blocking_domain_attach_dev(struct iommu_domain *domain,
-+/* Legacy VT-d only. Use checked QI status instead of void flush wrappers. */
-+static int intel_terminal_dma_drain(struct device *dev, bool validate_only)
++/* Legacy VT-d only: checked stages, no proof of QI lifetime or bounded wait. */
++static int intel_terminal_dma_ready(struct intel_iommu *iommu,
++                                    struct q_inval *qi)
 +{
-+	struct device_domain_info *info = dev_iommu_priv_get(dev);
-+	struct intel_iommu *iommu = info->iommu;
-+	struct context_entry *context;
-+	struct qi_desc desc[2] = {};
 +	u32 gsts;
-+	bool present;
 +
-+	if (!dev_is_pci(dev) || dev_is_real_dma_subdevice(dev) ||
-+	    sm_supported(iommu) || info->ats_enabled || info->pasid_enabled ||
-+	    info->pri_enabled || !iommu->qi ||
-+	    !cap_read_drain(iommu->cap) || !cap_write_drain(iommu->cap))
-+		return -EOPNOTSUPP;
++	if (!qi || iommu->qi != qi)
++		return -EIO;
 +	gsts = readl(iommu->reg + DMAR_GSTS_REG);
-+	if ((gsts & (DMA_GSTS_TES | DMA_GSTS_QIES)) !=
++	if (gsts == U32_MAX ||
++	    (gsts & (DMA_GSTS_TES | DMA_GSTS_QIES)) !=
 +	    (DMA_GSTS_TES | DMA_GSTS_QIES))
 +		return -EIO;
-+	if (validate_only)
-+		return 0;
-+	if (info->domain_attached)
-+		return -EBUSY;
++	return 0;
++}
 +
++static int intel_terminal_dma_context_absent(struct device_domain_info *info,
++                                             struct intel_iommu *iommu)
++{
++	struct context_entry *context;
++	bool present;
++
++	if (info->domain_attached || info->domain)
++		return -EBUSY;
 +	spin_lock(&iommu->lock);
 +	context = iommu_context_addr(iommu, info->bus, info->devfn, 0);
 +	present = context && context_present(context);
 +	spin_unlock(&iommu->lock);
-+	if (present)
-+		return -EIO;
++	return present ? -EIO : 0;
++}
 +
-+	desc[0].qw0 = QI_CC_GRAN(DMA_CCMD_GLOBAL_INVL) | QI_CC_TYPE;
-+	qi_desc_iotlb(iommu, 0, 0, 0, DMA_TLB_GLOBAL_FLUSH, &desc[1]);
-+	return qi_submit_sync(iommu, desc, ARRAY_SIZE(desc), 0);
++static int intel_terminal_dma_drain(struct device *dev, bool validate_only)
++{
++	struct device_domain_info *info;
++	struct intel_iommu *iommu;
++	struct q_inval *qi;
++	struct qi_desc desc = {};
++	int ret;
++
++	if (!dev_is_pci(dev) || dev_is_real_dma_subdevice(dev))
++		return -EOPNOTSUPP;
++	info = dev_iommu_priv_get(dev);
++	if (!info || !info->iommu)
++		return -ENODEV;
++	iommu = info->iommu;
++	qi = iommu->qi;
++	if (sm_supported(iommu) || info->ats_enabled || info->pasid_enabled ||
++	    info->pri_enabled || !qi || !cap_read_drain(iommu->cap) ||
++	    !cap_write_drain(iommu->cap))
++		return -EOPNOTSUPP;
++	ret = intel_terminal_dma_ready(iommu, qi);
++	if (ret || validate_only)
++		return ret;
++	ret = intel_terminal_dma_context_absent(info, iommu);
++	if (ret)
++		return ret;
++
++	/* Use one descriptor per submission: the legacy QI fault handler
++	 * associates IQE with the submission's first descriptor index. */
++	desc.qw0 = QI_CC_GRAN(DMA_CCMD_GLOBAL_INVL) | QI_CC_TYPE;
++	ret = qi_submit_sync(iommu, &desc, 1, 0);
++	if (ret)
++		return ret;
++	ret = intel_terminal_dma_ready(iommu, qi);
++	if (ret)
++		return ret;
++	ret = intel_terminal_dma_context_absent(info, iommu);
++	if (ret)
++		return ret;
++	qi_desc_iotlb(iommu, 0, 0, 0, DMA_TLB_GLOBAL_FLUSH, &desc);
++	ret = qi_submit_sync(iommu, &desc, 1, 0);
++	if (ret)
++		return ret;
++	ret = intel_terminal_dma_ready(iommu, qi);
++	return ret ? ret : intel_terminal_dma_context_absent(info, iommu);
 +}
 +
 +static int blocking_domain_attach_dev(struct iommu_domain *domain,
  				      struct device *dev,
  				      struct iommu_domain *old)
  {
-@@ -3944,7 +3980,8 @@
+@@ -3944,7 +4021,8 @@
  	.enforce_cache_coherency = intel_iommu_enforce_cache_coherency_ss,
  };
  
