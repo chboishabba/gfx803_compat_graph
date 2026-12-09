@@ -40,7 +40,7 @@ class ViKfdCsRefusal(unittest.TestCase):
         self.assertIn("WRITE_ONCE(vm->retirement_kfd_userptr_blocked, true)", kfd)
         self.assertIn("WRITE_ONCE(avm->retirement_kfd_userptr_blocked, true)", kfd)
         self.assertNotIn("+\t\tWRITE_ONCE(vm->retirement_kfd_userptr_blocked, false)", kfd)
-        notifier = kfd.split(" mmu_interval_set_seq(mni, cur_seq);", 1)[1]
+        notifier = kfd.split("mmu_interval_set_seq(mni, cur_seq);", 1)[1]
         self.assertLess(notifier.index("WRITE_ONCE(vm->retirement_kfd_userptr_blocked"),
                         notifier.index("if (++process_info->evicted_bos == 1)"))
 
@@ -51,7 +51,7 @@ class ViKfdCsRefusal(unittest.TestCase):
         match = re.search(
             r"if \(p->adev->family == AMDGPU_FAMILY_VI &&\n"
             r"\s+READ_ONCE\(vm->retirement_kfd_userptr_blocked\)\) \{\n"
-            r".*?^\}", added, flags=re.M | re.S)
+            r".*?^\s*\}", added, flags=re.M | re.S)
         self.assertIsNotNone(match)
         prefix = r"""
 #include <assert.h>
