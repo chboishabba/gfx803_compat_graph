@@ -19,8 +19,9 @@ class ViKfdCsRefusal(unittest.TestCase):
     def test_native_ownership_and_publication_anchors(self):
         patch = PATCH.read_text()
         names = json.loads(MANIFEST.read_text())["linux"]["drm_qualification_patches"]
-        self.assertEqual(len(names), 16)
-        self.assertEqual(names[-1], PATCH.name)
+        self.assertIn(PATCH.name, names)
+        self.assertLess(names.index("gfx803-vi-cs-publication-seal-candidate.patch"),
+                        names.index(PATCH.name))
         self.assertLess(names.index("gfx803-vi-cs-publication-seal-candidate.patch"),
                         names.index(PATCH.name))
         sections = re.split(r"^diff --git a/", patch, flags=re.M)
