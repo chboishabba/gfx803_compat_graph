@@ -50,7 +50,7 @@ class KfdQueueHaltTest(unittest.TestCase):
         # An interrupted worker must not reset the KFD eviction count or resume.
         self.assertIn("if (process_info->evicted_bos != evicted_bos ||", source)
         self.assertIn("READ_ONCE(process_info->retirement_userptr_halted)", source)
-        self.assertIn("kgd2kfd_resume_mm(mm)", source)
+        self.assertIn("if (evicted_bos &&", source)
 
     def test_both_native_dqm_modes_guard_create_and_restore(self):
         source = self._source("gfx803-vi-kfd-dqm-publication-gate-candidate.patch")
