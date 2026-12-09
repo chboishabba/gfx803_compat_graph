@@ -86,7 +86,8 @@
       "gfx803-vi-kfd-userptr-cs-refusal-candidate.patch",
       "gfx803-vi-kfd-userptr-queue-readmission-candidate.patch",
       "gfx803-vi-kfd-dqm-publication-gate-candidate.patch",
-      "gfx803-vi-kfd-terminal-owner-retain-candidate.patch"
+      "gfx803-vi-kfd-terminal-owner-retain-candidate.patch",
+      "gfx803-vi-kfd-unmapped-alias-closure-candidate.patch"
     ]
   },
   "rocr": {
