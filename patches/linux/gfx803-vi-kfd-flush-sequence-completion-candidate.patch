@@ -1,0 +1,81 @@
+Subject: [RFC CANDIDATE, NOT FOR DEPLOYMENT] VI KFD TLB: serialize flush completion before caching sequence
+
+v7.3 amdgpu_vm_flush_compute_tlb() caches the new kfd_last_flushed_seq
+via atomic64_xchg *before* issuing the hardware flush. A simultaneous
+caller can therefore skip while the first flush remains in flight or
+has failed. On VI only, serialize lookup, native flush and success-only
+cache publication under a per-VM mutex; reject an empty XCC mask.
+Keep the original non-VI path unchanged. A successful native function
+return is NOT an ASIC-verified physical completion contract and cannot
+authorize release, TLB retirement or same-boot admission. Apply after
+the isolated KFD attach upstream-unwind fix.
+
+diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_vm.h b/drivers/gpu/drm/amd/amdgpu/amdgpu_vm.h
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu_vm.h
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_vm.h
+@@ -414,9 +414,11 @@
+ 
+ 	/* Last finished delayed update */
+ 	atomic64_t		tlb_seq;
+ 	struct dma_fence	*last_tlb_flush;
+-	atomic64_t		kfd_last_flushed_seq;
++	atomic64_t		kfd_last_flushed_seq;
++	/* Serialize VI flush completion before advancing the cached seq. */
++	struct mutex		kfd_vi_tlb_flush_lock;
+ 	uint64_t		tlb_fence_context;
+ 
+ 	/* How many times we had to re-generate the page tables */
+ 	uint64_t		generation;
+diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_vm.c b/drivers/gpu/drm/amd/amdgpu/amdgpu_vm.c
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu_vm.c
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_vm.c
+@@ -1812,9 +1812,36 @@
+ 	uint64_t tlb_seq = amdgpu_vm_tlb_seq(vm);
+ 	bool all_hub = false;
+ 	int xcc = 0, r = 0;
+ 
+-	WARN_ON_ONCE(!vm->is_compute_context);
++	WARN_ON_ONCE(!vm->is_compute_context);
++
++	/* VI: a cached sequence is not complete until the original flush
++	 * path has returned success. Serializing the producer also prevents
++	 * a second caller from accepting a still-in-flight flush. This does
++	 * not upgrade a driver success status to ASIC physical completion. */
++	if (adev->family == AMDGPU_FAMILY_VI) {
++		mutex_lock(&vm->kfd_vi_tlb_flush_lock);
++		tlb_seq = amdgpu_vm_tlb_seq(vm);
++		if (atomic64_read(&vm->kfd_last_flushed_seq) == tlb_seq)
++			goto vi_unlock;
++		if (!xcc_mask) {
++			r = -EINVAL;
++			goto vi_unlock;
++		}
++
++		for_each_inst(xcc, xcc_mask) {
++			r = amdgpu_gmc_flush_gpu_tlb_pasid(adev, vm->pasid,
++							flush_type, false, xcc);
++			if (r)
++				break;
++		}
++		if (!r)
++			atomic64_set(&vm->kfd_last_flushed_seq, tlb_seq);
++	vi_unlock:
++		mutex_unlock(&vm->kfd_vi_tlb_flush_lock);
++		return r;
++	}
+ 
+ 	/*
+ 	 * It can be that we race and lose here, but that is extremely unlikely
+ 	 * and the worst thing which could happen is that we flush the changes
+@@ -2707,9 +2734,10 @@
+ 	INIT_LIST_HEAD(&vm->tlb_retained_pt);
+ 	vm->tlb_retirement_error = 0;
+ 	init_rwsem(&vm->retirement_publish_sem);
+ 	vm->retirement_publish_closed = false;
+-	vm->retirement_kfd_userptr_blocked = false;
++	vm->retirement_kfd_userptr_blocked = false;
++	mutex_init(&vm->kfd_vi_tlb_flush_lock);
+ 	INIT_KFIFO(vm->faults);
+ 	spin_lock_init(&vm->stats_lock);
+ 
+ 	r = amdgpu_vm_init_entities(adev, vm);
