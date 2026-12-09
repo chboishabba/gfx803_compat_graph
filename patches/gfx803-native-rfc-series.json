@@ -81,7 +81,8 @@
       "gfx803-amdgpu-retained-copy-pm-refusal-candidate.patch",
       "gfx803-vi-cpu-invalidate-order-candidate.patch",
       "gfx803-vi-vm-publication-seal-candidate.patch",
-      "gfx803-vi-native-flush-fence-cache-candidate.patch"
+      "gfx803-vi-native-flush-fence-cache-candidate.patch",
+      "gfx803-vi-cs-publication-seal-candidate.patch"
     ]
   },
   "rocr": {
