@@ -115,6 +115,21 @@ int main(void) {
         self.assertIn("if (amdgpu_amdkfd_gpuvm_userptr_halted(p->kgd_process_info))", patch)
         self.assertNotIn("+\tWRITE_ONCE(info->retirement_userptr_halted, false)", patch)
 
+    def test_svm_unmap_and_release_do_not_bypass_vi_admission(self):
+        path = ROOT / "patches/linux/gfx803-vi-svm-unmap-release-closure-candidate.patch"
+        s = path.read_text()
+        self.assertEqual(s.count("diff --git "), 1)
+        self.assertEqual(s.count("svm_range_vi_halt_shared_vm("), 2)
+        self.assertIn("MMU_NOTIFY_RELEASE", s)
+        self.assertIn("MMU_NOTIFY_UNMAP", s)
+        self.assertIn("container_of(prange->svms, struct kfd_process, svms)", s)
+        self.assertIn("svm_range_unmap_from_cpu(mni->mm, prange, start, last)", s)
+        # This changes publication admission only, not the kernel's MMU
+        # interval-notifier physical-retirement postcondition.
+        self.assertNotIn("+\\t\\treturn false;", s)
+        names = json.loads(MANIFEST.read_text())["linux"]["drm_qualification_patches"]
+        self.assertLess(names.index(P25.name), names.index(path.name))
+
     def test_extracted_native_svm_notifier_guard(self):
         patch = P25.read_text()
         section = added_or_context_section(patch,
