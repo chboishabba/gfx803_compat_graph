@@ -28,6 +28,8 @@ OBJECTS = tuple(AMD + n + ".o" for n in (
     "drivers/gpu/drm/ttm/ttm_bo.o",
     "drivers/gpu/drm/ttm/ttm_bo_util.o",
     "drivers/gpu/drm/ttm/ttm_resource.o",
+    "drivers/gpu/drm/amd/amdkfd/kfd_process.o",
+    "drivers/gpu/drm/amd/amdkfd/kfd_chardev.o",
 )
 
 def main():
@@ -65,12 +67,14 @@ def main():
         make = ["make", "-C", ls, "O=" + str(kb), "-j" + str(a.jobs)]
         run_phase(root, state, "kernel-config", make + ["olddefconfig"], a.phase_timeout)
         effective = (kb / ".config").read_text().splitlines()
-        if ("CONFIG_KUNIT=y" not in effective or
+        if ("CONFIG_HSA_AMD=y" not in effective or
+            "CONFIG_DRM_AMDGPU_USERPTR=y" not in effective or
+            "CONFIG_KUNIT=y" not in effective or
             not any(k in effective for k in ("CONFIG_DMABUF_KUNIT_TEST=y",
                                              "CONFIG_DMABUF_KUNIT_TEST=m")) or
             not any(k in effective for k in ("CONFIG_DRM_AMDGPU=y",
                                              "CONFIG_DRM_AMDGPU=m"))):
-            raise ValueError("supply a build config enabling AMDGPU and DMA-BUF KUnit")
+            raise ValueError("supply a build config enabling HSA AMD, AMDGPU USERPTR and DMA-BUF KUnit")
         state["effective_config_sha256"] = digest(kb / ".config")
         checkpoint(root, state)
         run_phase(root, state, "kernel-prepare", make + ["prepare"], a.phase_timeout)
