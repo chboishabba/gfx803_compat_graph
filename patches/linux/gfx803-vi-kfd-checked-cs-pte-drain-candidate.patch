@@ -1,0 +1,222 @@
+Subject: [RFC CANDIDATE, NOT FOR DEPLOYMENT] VI: status-checked CS/PTE/TLB drain under KFD userptr notifier
+
+Follow native sequencing prior art: Yongqiang Sun, 8 December 2026,
+Message-ID 20261208191127.1488382-1-Yongqiang.Sun@amd.com.
+This narrower VI donor preserves the current sticky admission refusal.
+After KFD quiesce, snapshot original root-PD fences under a trylocked
+reservation, including completed errors; skip only the KFD eviction
+fence. A bounded wait precedes native PTE invalidation under
+memalloc_noreclaim and the existing KFD heavy flush. Each status error
+is retained. No unblock or resource release is authorized, because
+ASIC completion, old GPU writers and the PCI parent are unqualified.
+The deadline bounds only the waits, not all kernel operations. Never
+deploy or claim same-boot admission.
+
+diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd.h b/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd.h
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd.h
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd.h
+@@ -151,7 +151,9 @@
+ 	struct mutex notifier_lock;
+ 	uint32_t evicted_bos;
+ 	/* Sticky VI userptr recovery refusal; never silently re-admit. */
+-	bool retirement_userptr_halted;
++	bool retirement_userptr_halted;
++	/* First failed CS/PTE/TLB drain, never physical release authority. */
++	int retirement_cs_drain_error;
+ 	/* kfd context id */
+ 	u16 context_id;
+ 	struct delayed_work restore_userptr_work;
+diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.c b/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.c
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.c
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.c
+@@ -2547,7 +2547,149 @@
+ 	return ret;
+ }
+ 
+-/* Evict a userptr BO by stopping the queues if necessary
++/* Inspect a locked snapshot. Unlike v7.3 unlocked iterators, the
++ * locked iterator includes already-signalled errors. The KFD eviction
++ * fence is never signalled during normal operation.
++ */
++static int vi_kfd_wait_published_cs(struct amdgpu_vm *vm,
++				    unsigned long deadline)
++{
++	struct dma_fence *fences[128], *f;
++	struct dma_resv_iter cursor;
++	struct dma_resv *resv;
++	unsigned int n = 0, i;
++	int ret = 0;
++
++	if (!vm->root.bo)
++		return -ENODEV;
++	resv = vm->root.bo->tbo.base.resv;
++	if (!dma_resv_trylock(resv))
++		return -EBUSY;
++	dma_resv_for_each_fence(&cursor, resv, DMA_RESV_USAGE_BOOKKEEP, f) {
++		if (to_amdgpu_amdkfd_fence(f))
++			continue;
++		if (n == ARRAY_SIZE(fences)) {
++			ret = -E2BIG;
++			break;
++		}
++		fences[n++] = dma_fence_get(f);
++	}
++	dma_resv_unlock(resv);
++
++	for (i = 0; i < n; ++i) {
++		long waited;
++		int status;
++
++		if (ret)
++			goto put;
++		if (time_after_eq(jiffies, deadline)) {
++			ret = -ETIMEDOUT;
++			goto put;
++		}
++		waited = dma_fence_wait_timeout(fences[i], false,
++						 deadline - jiffies);
++		if (waited <= 0) {
++			ret = waited < 0 ? (int)waited : -ETIMEDOUT;
++			goto put;
++		}
++		status = dma_fence_get_status(fences[i]);
++		if (status <= 0) {
++			ret = status < 0 ? status : -EIO;
++			goto put;
++		}
++	}
++put:
++	for (i = 0; i < n; ++i)
++		dma_fence_put(fences[i]);
++	return ret;
++}
++
++/* Driver-reported CS/PT/TLB status, NOT a physical completion receipt. */
++static int vi_kfd_clear_userptr_cs(struct kgd_mem *mem, struct amdgpu_vm *vm)
++{
++	struct amdgpu_device *adev;
++	struct dma_fence *fence = NULL;
++	unsigned long deadline, noreclaim;
++	u64 size, start, last;
++	long waited;
++	int ret;
++
++	lockdep_assert_held(&mem->process_info->notifier_lock);
++	if (!vm->root.bo || !vm->pasid)
++		return -ENODEV;
++	adev = amdgpu_ttm_adev(vm->root.bo->tbo.bdev);
++	if (adev->family != AMDGPU_FAMILY_VI)
++		return -EOPNOTSUPP;
++	size = mem->bo->tbo.base.size;
++	if (!size || size % AMDGPU_GPU_PAGE_SIZE)
++		return -EINVAL;
++	if (mem->aql_queue) {
++		if (size > U64_MAX / 2)
++			return -EOVERFLOW;
++		size *= 2;
++	}
++	start = mem->va >> AMDGPU_GPU_PAGE_SHIFT;
++	last = start + (size >> AMDGPU_GPU_PAGE_SHIFT) - 1;
++	if (last < start)
++		return -EOVERFLOW;
++	deadline = jiffies + msecs_to_jiffies(2000);
++	ret = vi_kfd_wait_published_cs(vm, deadline);
++	if (ret)
++		return ret;
++
++	noreclaim = memalloc_noreclaim_save();
++	ret = amdgpu_vm_update_range(adev, vm, false, true, true, false,
++				     NULL, start, last, adev->gmc.init_pte_flags,
++				     0, 0, NULL, NULL, &fence);
++	memalloc_noreclaim_restore(noreclaim);
++	if (ret)
++		goto out;
++	if (!fence || time_after_eq(jiffies, deadline)) {
++		ret = fence ? -ETIMEDOUT : -EIO;
++		goto out;
++	}
++	waited = dma_fence_wait_timeout(fence, false, deadline - jiffies);
++	if (waited <= 0) {
++		ret = waited < 0 ? (int)waited : -ETIMEDOUT;
++		goto out;
++	}
++	ret = dma_fence_get_status(fence);
++	if (ret <= 0) {
++		ret = ret < 0 ? ret : -EIO;
++		goto out;
++	}
++	atomic64_inc(&vm->tlb_seq);
++	ret = amdgpu_vm_flush_compute_tlb(adev, vm,
++					  TLB_FLUSH_HEAVYWEIGHT, 1);
++out:
++	dma_fence_put(fence);
++	return ret;
++}
++
++static int vi_kfd_drain_userptr_cs(struct kgd_mem *mem)
++{
++	struct kfd_mem_attachment *entry;
++	struct amdkfd_process_info *pi = mem->process_info;
++	int error = 0;
++
++	lockdep_assert_held(&pi->notifier_lock);
++	list_for_each_entry(entry, &mem->attachments, list) {
++		struct amdgpu_vm *vm;
++		int ret;
++
++		if (!entry->bo_va || entry->adev->family != AMDGPU_FAMILY_VI)
++			continue;
++		vm = entry->bo_va->base.vm;
++		if (!vm)
++			continue;
++		ret = vi_kfd_clear_userptr_cs(mem, vm);
++		if (ret && !error)
++			error = ret;
++	}
++	return error;
++}
++
++/* Evict a userptr BO by stopping the queues if necessary
+  *
+  * Runs in MMU notifier, may be in RECLAIM_FS context. This means it
+  * cannot do any memory allocations, and cannot take any locks that
+@@ -2604,17 +2746,31 @@
+ 		if (r && r != -ESRCH)
+ 			pr_err("Failed to quiesce KFD\n");
+ 
+-		if (r != -ESRCH)
+-			queue_delayed_work(system_freezable_wq,
++		if (r != -ESRCH &&
++		    !READ_ONCE(process_info->retirement_userptr_halted))
++			queue_delayed_work(system_freezable_wq,
+ 				&process_info->restore_userptr_work,
+ 				msecs_to_jiffies(AMDGPU_USERPTR_RESTORE_DELAY_MS));
+ 	}
+-	mutex_unlock(&process_info->notifier_lock);
+-
+-	return r;
+-}
+-
+-/* Update invalid userptr BOs
++	/* Retain the process permanently regardless of software drain
++	 * success; the actual VI physical invalidation response and every
++	 * independent GPU writer remain unqualified.
++	 */
++	if (amdgpu_ttm_adev(mem->bo->tbo.bdev)->family == AMDGPU_FAMILY_VI) {
++		int drain = r && r != -ESRCH ? r : vi_kfd_drain_userptr_cs(mem);
++
++		if (drain) {
++			WRITE_ONCE(process_info->retirement_cs_drain_error, drain);
++			if (!r || r == -ESRCH)
++				r = drain;
++		}
++	}
++	mutex_unlock(&process_info->notifier_lock);
++
++	return r;
++}
++
++/* Update invalid userptr BOs
+  *
+  * Moves invalidated (evicted) userptr BOs from userptr_valid_list to
+  * userptr_inval_list and updates user pages for all BOs that have
