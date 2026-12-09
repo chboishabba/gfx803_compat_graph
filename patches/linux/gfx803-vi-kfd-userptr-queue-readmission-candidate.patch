@@ -151,7 +151,7 @@ diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd.h b/drivers/gpu/drm/amd/am
  	/* kfd context id */
  	u16 context_id;
  	struct delayed_work restore_userptr_work;
-@@ -157,7 +159,16 @@
+@@ -157,7 +159,17 @@
  	bool block_mmu_notifications;
  };
  
