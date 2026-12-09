@@ -82,7 +82,8 @@
       "gfx803-vi-cpu-invalidate-order-candidate.patch",
       "gfx803-vi-vm-publication-seal-candidate.patch",
       "gfx803-vi-native-flush-fence-cache-candidate.patch",
-      "gfx803-vi-cs-publication-seal-candidate.patch"
+      "gfx803-vi-cs-publication-seal-candidate.patch",
+      "gfx803-vi-kfd-userptr-cs-refusal-candidate.patch"
     ]
   },
   "rocr": {
