@@ -29,8 +29,9 @@ class KfdQueueHaltTest(unittest.TestCase):
             "gfx803-vi-kfd-userptr-queue-readmission-candidate.patch",
             "gfx803-vi-kfd-dqm-publication-gate-candidate.patch",
             "gfx803-vi-kfd-terminal-owner-retain-candidate.patch",
+            "gfx803-vi-kfd-unmapped-alias-closure-candidate.patch",
         ]
-        self.assertEqual(names[-5:], required)
+        self.assertEqual(names[-6:], required)
         b = BUILD.read_text()
         for target in ("amdgpu_amdkfd_gpuvm", "kfd_process.o",
                        "kfd_chardev.o", "kfd_device_queue_manager.o"):
@@ -80,6 +81,20 @@ class KfdQueueHaltTest(unittest.TestCase):
         self.assertLess(owner.index("if (amdgpu_amdkfd_gpuvm_userptr_halted("),
                         owner.index("/* Signal the eviction fence"))
         self.assertIn("+\\t\\treturn;", owner)
+
+    def test_logical_unmap_does_not_reopen_vi_translation(self):
+        source = self._source("gfx803-vi-kfd-unmapped-alias-closure-candidate.patch")
+        self.assertEqual(len(re.findall(r"^diff --git ", source, re.M)), 2)
+        self.assertEqual(len(re.findall(r"^@@ ", source, re.M)), 3)
+        self.assertIn("amdgpu_ttm_adev(mem->bo->tbo.bdev)", source)
+        self.assertIn("WRITE_ONCE(process_info->retirement_userptr_halted, true)", source)
+        # This negative control is the failure in the previous patch:
+        # is_mapped=false may still refer to a stale hardware TLB entry.
+        self.assertIn("-\t\tif (!attachment->is_mapped || !attachment->bo_va ||", source)
+        self.assertIn("+\t\tif (!attachment->bo_va || adev->family != AMDGPU_FAMILY_VI)", source)
+        self.assertIn("amdgpu_amdkfd_gpuvm_userptr_halted(vm->process_info)", source)
+        self.assertIn("#include \"amdgpu_amdkfd.h\"", source)
+        self.assertNotIn("+\tif (p->adev->family == AMDGPU_FAMILY_VI &&\n+\t    READ_ONCE(vm->retirement_kfd_userptr_blocked))", source)
 
     def test_native_process_halt_helper_compiles(self):
         source = self._source("gfx803-vi-kfd-userptr-queue-readmission-candidate.patch")
