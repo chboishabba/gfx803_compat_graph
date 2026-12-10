@@ -16,6 +16,7 @@ import subprocess
 import time
 
 from gfx803_native_rfc_stage import stage, digest, verify_staged_tree
+from gfx803_link_continuity import require_object_continuity
 
 
 def checkpoint(root, state):
@@ -189,21 +190,34 @@ def main():
                 raise RuntimeError("missing or empty native artifact: " + target)
             state.setdefault("artifacts", {})[str(artifact.relative_to(root))] = digest(artifact)
             checkpoint(root, state)
-        state["artifacts"] = kernel_artifacts(
+        state["object_phase_artifacts"] = dict(state["artifacts"])
+        state["object_inventory_artifacts"] = kernel_artifacts(
             root, state["linux_stage"], objects, state["effective_config_sha256"],
             linked=False, modular=False)
+        require_object_continuity(state["object_phase_artifacts"],
+                                  state["object_inventory_artifacts"])
+        state["artifacts"] = dict(state["object_inventory_artifacts"])
         state["linux_full_tree_verified"] = verify_staged_tree(ls, state["linux_stage"])
         state["linux_objects_pass"] = True
         checkpoint(root, state)
         if not a.objects_only:
+            state["pre_link_artifacts"] = dict(state["artifacts"])
             run_phase(root, state, "kernel-build", make + ["all"], a.phase_timeout)
+            state["kernel_build_artifacts"] = kernel_artifacts(
+                root, state["linux_stage"], objects, state["effective_config_sha256"],
+                linked=True, modular=False)
+            require_object_continuity(state["pre_link_artifacts"],
+                                      state["kernel_build_artifacts"])
             if "CONFIG_MODULES=y" in effective:
                 run_phase(root, state, "kernel-modules", make + ["modules"],
                           a.phase_timeout)
-            state["artifacts"] = kernel_artifacts(
+            state["post_link_artifacts"] = kernel_artifacts(
                 root, state["linux_stage"], objects, state["effective_config_sha256"],
                 linked=True, modular="CONFIG_DRM_AMDGPU=m" in effective)
+            require_object_continuity(state["kernel_build_artifacts"],
+                                      state["post_link_artifacts"])
             state["linux_full_tree_verified"] = verify_staged_tree(ls, state["linux_stage"])
+            state["artifacts"] = dict(state["post_link_artifacts"])
             state["kernel_linked"] = True
             checkpoint(root, state)
         if rocr is not None:
