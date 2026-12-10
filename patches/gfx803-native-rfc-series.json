@@ -62,7 +62,8 @@
       "gfx803-hws-unqualified-release-refusal-candidate.patch",
       "gfx803-hmm-mapped-sg-escrow-candidate.patch",
       "gfx803-kfd-parent-unplug-publication-candidate.patch",
-      "gfx803-native-parent-fini-status-joined-candidate.patch"
+      "gfx803-native-parent-fini-status-joined-candidate.patch",
+      "gfx803-hws-query-release-separation-candidate.patch"
     ],
     "qualification_patches": [
       "gfx803-tlb-fence-failure-consumer-rfc.patch",
@@ -77,7 +78,8 @@
       "gfx803-hws-unqualified-release-refusal-candidate.patch",
       "gfx803-hmm-mapped-sg-escrow-candidate.patch",
       "gfx803-kfd-parent-unplug-publication-candidate.patch",
-      "gfx803-native-parent-fini-status-joined-candidate.patch"
+      "gfx803-native-parent-fini-status-joined-candidate.patch",
+      "gfx803-hws-query-release-separation-candidate.patch"
     ],
     "drm_qualification_patches": [
       "gfx803-drm-pasid-close-order-candidate.patch",
@@ -176,6 +178,7 @@
     "Published physical USERPTR SG escrow retains the actual mapped SG and device reference; domain lifetime, GTT/VRAM/PT ownership, and mandatory notifier/parent teardown are unqualified. No mapped escrow release producer.",
     "KFD VI target allocation/map/import use DRM unplug SRCU for covered synchronous publication/unwind; peer source, other publishers, suspend/reset and lockdep remain unqualified. Not a device-wide seal.",
     "Scoped VI ioctl outer publication joined to existing DRM unplug SRCU through VM acquisition, create queue, allocation/import handle publication and single-local mapping final TLB flush. No full parent seal, PDD lifetime proof, peer/exporter ownership, lockdep or physical completion.",
-    "Joined parent fini candidate retains the existing KFD GTT uncertainty latch and propagates native shutdown status. It does not prevent destructive void parent teardown or qualify ordinary reset/suspend unwind; no physical cessation or release authority. Exact affected-file reference replay and synthetic git apply/CPU wrapper controls only."
+    "Joined parent fini candidate retains the existing KFD GTT uncertainty latch and propagates native shutdown status. It does not prevent destructive void parent teardown or qualify ordinary reset/suspend unwind; no physical cessation or release authority. Exact affected-file reference replay and synthetic git apply/CPU wrapper controls only.",
+    "HWS query/release structural separation is included only in excluded compile qualification: full joined exact-context v7.3 reference replay 304 hunks across 35 files; no new caller, physical release authority, native build or deployment. Existing release semantics unchanged; exact deployed donor stage and native regression remain required."
   ]
 }
