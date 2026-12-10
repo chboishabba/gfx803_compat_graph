@@ -9,7 +9,7 @@ import json
 import shutil
 from pathlib import Path
 
-from gfx803_native_rfc_stage import stage, digest
+from gfx803_native_rfc_stage import stage, digest, verify_staged_tree
 from gfx803_native_qualification_build import checkpoint, run_phase
 
 AMD = "drivers/gpu/drm/amd/amdgpu/"
@@ -90,6 +90,8 @@ def main():
         checkpoint(root, state)
         kb.mkdir()
         shutil.copy2(config, kb / ".config")
+        if digest(kb / ".config") != state["kernel_config_sha256"]:
+            raise RuntimeError("kernel configuration changed before copying")
         make = ["make", "-C", ls, "O=" + str(kb), "-j" + str(a.jobs)]
         run_phase(root, state, "kernel-config", make + ["olddefconfig"], a.phase_timeout)
         effective = (kb / ".config").read_text().splitlines()
@@ -117,6 +119,7 @@ def main():
                 raise RuntimeError("staged postimage changed during build: " + rel)
         if digest(kb / ".config") != state["effective_config_sha256"]:
             raise RuntimeError("effective config changed during build")
+        state["linux_full_tree_verified"] = verify_staged_tree(ls, state["linux_stage"])
         state["build_pass"] = True
         state["scope"] = "targeted native object compilation, no linked kernel or KUnit execution"
     except BaseException as exc:
