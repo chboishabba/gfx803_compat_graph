@@ -1,0 +1,50 @@
+Subject: [EXCLUDED RFC] AMDGPU VI: preserve phase-one restoration failures
+
+Retain the existing phase-one unwind operations and order. Observe all
+four restoration results and refuse a retryable disposition when any
+fails on bare-metal VI. This is not a complete PM rollback, a hardware
+cessation witness, or a new restart path. Outside ordered profiles.
+
+diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_device.c b/drivers/gpu/drm/amd/amdgpu/amdgpu_device.c
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu_device.c
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_device.c
+@@ -3039,4 +3039,5 @@
+ static int amdgpu_device_ip_suspend_phase1(struct amdgpu_device *adev)
+ {
+ 	int i, r, rec;
++	int restore_error = 0;
+ 
+@@ -3066,15 +3067,29 @@
+ 	return 0;
+ unwind:
+ 	rec = amdgpu_device_ip_resume_phase3(adev);
+-	if (rec)
++	if (rec) {
++		restore_error = rec;
+ 		dev_err(adev->dev,
+ 			"amdgpu_device_ip_resume_phase3 failed during unwind: %d\n",
+ 			rec);
++	}
+ 
+-	amdgpu_dpm_set_df_cstate(adev, DF_CSTATE_ALLOW);
++	rec = amdgpu_dpm_set_df_cstate(adev, DF_CSTATE_ALLOW);
++	if (rec && !restore_error)
++		restore_error = rec;
+ 
+-	amdgpu_device_set_pg_state(adev, AMD_PG_STATE_GATE);
+-	amdgpu_device_set_cg_state(adev, AMD_CG_STATE_GATE);
++	rec = amdgpu_device_set_pg_state(adev, AMD_PG_STATE_GATE);
++	if (rec && !restore_error)
++		restore_error = rec;
++	rec = amdgpu_device_set_cg_state(adev, AMD_CG_STATE_GATE);
++	if (rec && !restore_error)
++		restore_error = rec;
++	if (restore_error && adev->family == AMDGPU_FAMILY_VI &&
++	    !amdgpu_sriov_vf(adev)) {
++		dev_err(adev->dev, "phase1 unwind failed: suspend %d restore %d\n",
++			r, restore_error);
++		return -EIO;
++	}
+ 
+ 	return r;
+ }
