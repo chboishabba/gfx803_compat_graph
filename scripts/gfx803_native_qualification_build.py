@@ -15,7 +15,7 @@ import signal
 import subprocess
 import time
 
-from gfx803_native_rfc_stage import stage, digest
+from gfx803_native_rfc_stage import stage, digest, verify_staged_tree
 
 
 def checkpoint(root, state):
@@ -161,6 +161,8 @@ def main():
         rb = root / "rocr-build"
         kb.mkdir()
         shutil.copy2(cfg, kb / ".config")
+        if digest(kb / ".config") != state["kernel_config_sha256"]:
+            raise RuntimeError("kernel configuration changed before copying")
         make = ["make", "-C", ls, "O=" + str(kb), "-j" + str(a.jobs)]
         run_phase(root, state, "kernel-config", make + ["olddefconfig"],
                   a.phase_timeout)
@@ -190,6 +192,7 @@ def main():
         state["artifacts"] = kernel_artifacts(
             root, state["linux_stage"], objects, state["effective_config_sha256"],
             linked=False, modular=False)
+        state["linux_full_tree_verified"] = verify_staged_tree(ls, state["linux_stage"])
         state["linux_objects_pass"] = True
         checkpoint(root, state)
         if not a.objects_only:
@@ -200,6 +203,7 @@ def main():
             state["artifacts"] = kernel_artifacts(
                 root, state["linux_stage"], objects, state["effective_config_sha256"],
                 linked=True, modular="CONFIG_DRM_AMDGPU=m" in effective)
+            state["linux_full_tree_verified"] = verify_staged_tree(ls, state["linux_stage"])
             state["kernel_linked"] = True
             checkpoint(root, state)
         if rocr is not None:
@@ -224,6 +228,7 @@ def main():
                     raise RuntimeError("ROCr staged postimage changed during build: " + rel)
             state["artifacts"].update({str(v.relative_to(root)): digest(v)
                                        for v in artifacts if v.is_file()})
+            state["rocr_full_tree_verified"] = verify_staged_tree(rs, state["rocr_stage"])
             state["rocr_build_pass"] = True
         state["build_pass"] = True
     except BaseException as exc:
