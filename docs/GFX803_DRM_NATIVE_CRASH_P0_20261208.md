@@ -121,6 +121,14 @@ C3 deliverable is now explicitly two lanes: normal scoped live cessation and sup
 
 C3 remains open; C4 consumer code is not promoted from source evidence. No new native patch, build, physical observation, deployment or admission. Phase A actual donor/build and separate DRM replay remain outstanding; 30-patch joined reference receipt unchanged. Prioritize actual platform/board scope and authoritative completion/rail/requester contracts, then native lifetime and MMU integration under those premises, not further isolated status changes.
 
+### C3 follow-up — actual platform capability screen and bounded host route
+
+The existing passive topology producer now obtains cached CAP/ECAP from the PCI function's linked Intel IOMMU unit, verifies its reverse link and separately screens read/write drain and QI capability. It retains subsystem/revision and firmware-node identity, distinguishes capability from active runtime state, and no longer requires D3cold policy for the narrow host screen. The original combined topology field is preserved; report schema v2. 17/17 exact local fixture tests passed; resulting source/test blobs equal committed blobs. No live target report or physical authority. See [C3 follow-up](GFX803_PHYSICAL_TRANSACTION_20261210.md#c3-follow-up-separate-host-capability-local-cessation-and-mandatory-completion).
+
+Original GFX8/SDMA3 ring invalidation follow-up uses an unconditional register comparison, not an explicit fresh VMID acknowledgement. Hardware ordering semantics remain to be established. Original VT-d qi_submit_sync has unbounded queue-space and completion waits; a simple timeout plus ordinary descriptor reclaim risks a late hardware completion write into reused status memory. Bounded host route requires retained QI submission ownership and a complete fallback, not timeout-as-success. Actual host-page access cut may be narrower than whole-device destruction, but host block alone does not establish the native secondary-SPTE update or stop-use contract. Preserve full-device assembly gate.
+
+C3 local cessation, continuous isolation, complete host/peer drain, bounded mandatory fallback and C4 native integration remain open. Phase A donor/build blocked. No new native release code, hardware execution, deployment or readmission; joined 30-patch reference profile unchanged.
+
 ### Current priority and blockers
 
 1. A1–A4: complete exact source acquisition and integrated native compilation; current container donor availability is the immediate blocker. Continue offline composition where possible; no need to request a GPU run.
