@@ -25,12 +25,13 @@ structure Release where
 
 -- The original fmm.c unlocks before its ioctl. A release can occur in the gap.
 def oldExport : Export := ⟨⟨0, 2, by decide⟩, 1, 5, by decide, by decide⟩
-def oldRelease : Release := ⟨⟨3, 7, by decide⟩, 4, by decide⟩
+def oldRelease : Release := ⟨⟨3, 6, by decide⟩, 4, by decide⟩
 
 theorem originalStaleSchedule :
     Disjoint oldExport.lock oldRelease.lock ∧
     oldExport.lookup < oldRelease.retire ∧
     oldRelease.retire < oldExport.commit := by
+  unfold Disjoint
   decide
 
 -- For any interleaving of the same aperture mutex, an export that looked
@@ -40,6 +41,7 @@ theorem correctedExportPrecedesRetirement (e : Export) (r : Release)
     (mutex : Disjoint e.lock r.lock)
     (commitInside : e.commit < e.lock.stop)
     (liveAtLookup : e.lookup < r.retire) : e.commit < r.retire := by
+  unfold Disjoint at mutex
   cases mutex with
   | inl before =>
     exact Nat.lt_of_lt_of_le commitInside (Nat.le_trans before r.retireInside.1)
