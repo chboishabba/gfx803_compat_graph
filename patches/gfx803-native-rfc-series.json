@@ -172,6 +172,7 @@
     "VI fence provenance latch refuses software drain after observed force completion or queue replay. Negative only; no positive completion or physical writer seal.",
     "HWS-only physical pin retirement remains non-authorizing. Excluded qualification containment gate refuses before terminal close/physical release; mandatory notifier semantics and removal remain open.",
     "Published physical USERPTR SG escrow retains the actual mapped SG and device reference; domain lifetime, GTT/VRAM/PT ownership, and mandatory notifier/parent teardown are unqualified. No mapped escrow release producer.",
-    "KFD VI target allocation/map/import use DRM unplug SRCU for covered synchronous publication/unwind; peer source, other publishers, suspend/reset and lockdep remain unqualified. Not a device-wide seal."
+    "KFD VI target allocation/map/import use DRM unplug SRCU for covered synchronous publication/unwind; peer source, other publishers, suspend/reset and lockdep remain unqualified. Not a device-wide seal.",
+    "Scoped VI ioctl outer publication joined to existing DRM unplug SRCU through VM acquisition, create queue, allocation/import handle publication and single-local mapping final TLB flush. No full parent seal, PDD lifetime proof, peer/exporter ownership, lockdep or physical completion."
   ]
 }

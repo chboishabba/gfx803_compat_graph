@@ -64,6 +64,14 @@ int main(void) {
 """
 
 class ParentPublicationTest(unittest.TestCase):
+    def test_outer_source_guards(self):
+        added = "\n".join(l[1:] for l in PATCH.read_text().splitlines()
+                          if l.startswith("+") and not l.startswith("+++"))
+        self.assertEqual(added.count("kfd_vi_ioctl_parent_enter("), 6)
+        self.assertEqual(added.count("kfd_vi_ioctl_parent_exit(unplug_idx, unplug_held)"), 10)
+        self.assertIn("devices_arr[0] != GET_GPU_ID(args->handle)", added)
+        self.assertIn("if (unplug_held && (args->n_devices != 1", added)
+
     def test_exact_wrappers(self):
         added = "\n".join(l[1:] for l in PATCH.read_text().splitlines()
                           if l.startswith("+") and not l.startswith("+++"))
