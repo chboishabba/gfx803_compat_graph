@@ -80,7 +80,7 @@ static bool amdgpu_sriov_vf(struct amdgpu_device *a) { return a->vf; }
 SUFFIX = r'''
 int main(void) {
     int cases=0;
-    struct version v={AMDGPU_IP_BLOCK_TYPE_DCE};
+    struct version v={AMD_IP_BLOCK_TYPE_DCE};
     for(int family=0;family<2;++family) for(int vf=0;vf<2;++vf)
     for(int s=0;s<4;++s) for(int mask=0;mask<16;++mask) {
         const int errors[]={0,-EBUSY,-EAGAIN,-EINVAL};
