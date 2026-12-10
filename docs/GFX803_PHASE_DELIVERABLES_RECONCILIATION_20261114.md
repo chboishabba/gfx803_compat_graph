@@ -1,5 +1,7 @@
 # gfx803 / RX 580 — qualification, reliability and release phase reconciliation
 
+**Current recovery phase status (10 December 2026):** PR #7's [audited terminal roadmap and 19-deliverable ledger](GFX803_DRM_NATIVE_CRASH_P0_20261208.md#verified-current-phasedeliverable-ledger--controlling-status) supersedes the recovery-specific status tables in this dated history. Preserve this document's incident records and, where applicable, broader compatibility/factory/release work; those separate axes are not silently closed by the recovery audit. Both Linux reference profiles and base ROCr reference composition remain complete at unchanged pins; the older operator build, linkage and targeted KUnit are credited only at their actual historical scope. Current native donor/build, physical C3/C4 and native restoration remain open. No new execution or admission authorized.
+
 **Snapshot:** 14 November 2026. **Claim level:** candidate hardware evidence,
 not universal HIP/ROCm compatibility or accepted release. Maintains the older
 factory phases 0/A/B/C/D/E, the ten compatibility layers P0–P3, and the
