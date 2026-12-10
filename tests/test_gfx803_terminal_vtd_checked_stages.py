@@ -17,6 +17,13 @@ class VtdTerminalChecks(unittest.TestCase):
         self.assertLess(block.index("ops->terminal_dma_drain(dev, true)"),block.index("pci_clear_master(pdev)"))
         self.assertLess(block.index("pci_clear_master(pdev)"),block.index("ops->terminal_dma_drain(dev, false)"))
         self.assertIn("PCI_COMMAND_MASTER",block.split("ops->terminal_dma_drain(dev, false)",1)[1])
+        for guard in ("ops->release_domain != ops->blocked_domain",
+                      "dev->iommu->require_direct",
+                      "dev->iommu->attach_deferred",
+                      "group->domain != group->default_domain",
+                      "group->recovery_cnt != (gdev->terminal_blocked ? 1U : 0U)",
+                      "gdev->blocked != gdev->terminal_blocked"):
+            self.assertLess(block.index(guard), block.index("ops->terminal_dma_drain(dev, true)"))
 
     def test_exact_native_helpers(self):
         added = "\n".join(l[1:] for l in PATCH.read_text().splitlines()

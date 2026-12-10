@@ -89,7 +89,7 @@ diff --git a/drivers/iommu/iommu.c b/drivers/iommu/iommu.c
  		return 0;
  
  	ret = __iommu_group_alloc_blocking_domain(group);
-@@ -4092,7 +4101,71 @@
+@@ -4092,7 +4101,75 @@
  	group->recovery_cnt++;
  	return ret;
  }
@@ -118,12 +118,16 @@ diff --git a/drivers/iommu/iommu.c b/drivers/iommu/iommu.c
 +	ops = dev_iommu_ops(dev);
 +	gdev = __dev_to_gdev(dev);
 +	if (!gdev || !ops || !ops->terminal_dma_drain || !ops->blocked_domain ||
++	    ops->release_domain != ops->blocked_domain ||
++	    dev->iommu->require_direct || dev->iommu->attach_deferred ||
 +	    list_count_nodes(&group->devices) != 1 ||
 +	    !xa_empty(&group->pasid_array) ||
 +	    pci_for_each_dma_alias(pdev, terminal_dma_alias, &rid) ||
-+	    !group->domain || group->domain->type != IOMMU_DOMAIN_DMA ||
++	    !group->domain || group->domain != group->default_domain ||
++	    group->domain->type != IOMMU_DOMAIN_DMA ||
 +	    group->owner || gdev->reset_depth ||
-+	    (gdev->blocked && !gdev->terminal_blocked))
++	    group->recovery_cnt != (gdev->terminal_blocked ? 1U : 0U) ||
++	    gdev->blocked != gdev->terminal_blocked)
 +		return -EOPNOTSUPP;
 +
 +	ret = ops->terminal_dma_drain(dev, true);
@@ -162,7 +166,7 @@ diff --git a/drivers/iommu/iommu.c b/drivers/iommu/iommu.c
  
  static int __group_device_cmp_dma_alias(struct pci_dev *dev, u16 alias,
  					void *data)
-@@ -4159,7 +4232,9 @@
+@@ -4159,7 +4236,9 @@
  	if (WARN_ON(!gdev))
  		return;
  
