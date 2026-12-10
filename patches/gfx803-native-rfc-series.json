@@ -59,7 +59,8 @@
       "gfx803-vi-native-flush-fence-cache-candidate.patch",
       "gfx803-polaris-baco-checked-transition-candidate.patch",
       "gfx803-vi-reset-resume-disposition-candidate.patch",
-      "gfx803-hws-unqualified-release-refusal-candidate.patch"
+      "gfx803-hws-unqualified-release-refusal-candidate.patch",
+      "gfx803-hmm-mapped-sg-escrow-candidate.patch"
     ],
     "qualification_patches": [
       "gfx803-tlb-fence-failure-consumer-rfc.patch",
@@ -71,7 +72,8 @@
       "gfx803-terminal-hws-vm-close-candidate.patch",
       "gfx803-polaris-baco-checked-transition-candidate.patch",
       "gfx803-vi-reset-resume-disposition-candidate.patch",
-      "gfx803-hws-unqualified-release-refusal-candidate.patch"
+      "gfx803-hws-unqualified-release-refusal-candidate.patch",
+      "gfx803-hmm-mapped-sg-escrow-candidate.patch"
     ],
     "drm_qualification_patches": [
       "gfx803-drm-pasid-close-order-candidate.patch",
@@ -166,6 +168,7 @@
     "Exact local VI alias/reset scope candidate refuses unknown or unsupported extant attachments, validates AQL pair geometry, seals all covered VMs before drain and checks observed epoch through software clear. Not live-inventory completeness, local/host physical retirement or MMU semantic qualification.",
     "VI reset-resume disposition candidate preserves known preparation/reset errors and PCI resume failure; does not prove hardware cessation, scheduler/KFD ordering dependencies, or same-boot restoration. Excluded.",
     "VI fence provenance latch refuses software drain after observed force completion or queue replay. Negative only; no positive completion or physical writer seal.",
-    "HWS-only physical pin retirement remains non-authorizing. Excluded qualification containment gate refuses before terminal close/physical release; mandatory notifier semantics and removal remain open."
+    "HWS-only physical pin retirement remains non-authorizing. Excluded qualification containment gate refuses before terminal close/physical release; mandatory notifier semantics and removal remain open.",
+    "Published physical USERPTR SG escrow retains the actual mapped SG and device reference; domain lifetime, GTT/VRAM/PT ownership, and mandatory notifier/parent teardown are unqualified. No mapped escrow release producer."
   ]
 }
