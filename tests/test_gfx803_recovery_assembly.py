@@ -272,6 +272,18 @@ class WeldTests(unittest.TestCase):
         self.assertEqual(self.a.inventory_epoch,epoch)
         self.assertTrue(all(row.freed for row in self.a.owner.records.values()))
 
+    def test_malformed_fresh_scope_refuses_without_mutation(self):
+        self.assertTrue(self.a.reset(1))
+        self.assertTrue(self.a.retire_transaction(self.receipt(
+            chain=frozenset({"a","b"}), allocations=frozenset({self.aa,self.bb}))))
+        args = self.fresh_args()
+        epoch = self.a.inventory_epoch
+        for change in ({"vm":[]}, {"pasid":True}, {"boot":"foreign"}):
+            bad = dict(args, scopes={"c":replace(args["scopes"]["c"], **change)})
+            self.assertFalse(self.a.reconstitute(**bad))
+            self.assertEqual(self.a.inventory_epoch, epoch)
+        self.assertTrue(self.a.reconstitute(**args))
+
     def test_physical_cut_complete_route_and_identity(self):
         scope=PhysicalScope("boot","dev",0,1,4,frozenset({"a","b"}),frozenset({"p","q"}))
         roles=list(_PHYSICAL_MECHANISMS)

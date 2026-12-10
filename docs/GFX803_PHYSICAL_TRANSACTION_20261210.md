@@ -1,0 +1,31 @@
+# Polaris native retirement transaction (G2/G3)
+
+## Source-grounded inventory, not a live ownership receipt
+
+Linux v7.3 `drivers/gpu/drm/amd/amdgpu/vi.c::vi_set_ip_blocks` registers the following path for Polaris10/11/12/VEGAM. The RX580 configuration, actual registered instances and active objects must be independently enumerated on the target before treating this as complete. Every row requires both exclusion of new publication and proof that previously issued accesses ceased; a fini return, idle-looking status, or cleared status.hw alone is not such proof.
+
+| Native owner or path | Backing and access obligations | State |
+|---|---|---|
+| VI common and powerplay SMU | PCI/platform, power/reset and firmware lifetimes | Actual power-domain coverage open |
+| GMC8.1 | VMID/PASID, GPUVM, GART, PT and translations | Fresh hardware translation completion open |
+| Tonga IH | Interrupt ring, writeback, deferred handlers and firmware writes | Independent owner and completion open |
+| GFX8 / KFD | graphics, compute, KIQ, HQD, MQD, rings, doorbells, IBs, fence/writeback | Several software seals/refusals; all-writer hardware exclusion open |
+| SDMA3.1 / TTM | copy/migration, direct and VM-less submissions, writeback, source/destination | Independent writer and backing closure open |
+| Optional VKMS or DC | display state, scanout, cursor, pin and imported BO lifetimes | Actual selected path and access cessation open |
+| UVD6.3 and VCE3.4 | firmware, command/feedback rings, media buffers, pending accesses | Independent cessation and backing closure open |
+| Cross-IP DRM/KFD/TTM/DMA/IOMMU | userptr pages, SG, IOVA, GTT/VRAM, dma-buf imports/peers, process/file/device lifetimes | Independent retention plus physical release authority open |
+
+Source anchors: Linux v7.3 vi.c, gmc_v8_0.c, tonga_ih.c, gfx_v8_0.c, sdma_v3_0.c, uvd_v6_0.c, vce_v3_0.c, display/amdgpu_dm/amdgpu_dm.c; variant registration must be joined to actual callbacks in the native build. Mandatory notifier and parent teardown paths cannot be solved with a refusal at an optional free alone.
+
+## Single transaction, not independent success flags
+
+1. Acquire real lifetime references to the exact reachable allocation/mapping graph, including shared components and backing independent of a destructible parent. Inventory every access producer against the same scope. Reject incomplete enumeration before granting a release authorization.
+2. Close publication and retain the seal across the transaction. Drain work and establish complete local cessation plus fresh translation completion, or qualified permanent local isolation. Do not infer this from software status.
+3. Independently exclude the complete requester set and establish relevant host-memory DMA cessation. Intel VT-d rev 3.1 §6.5.4 drain is restricted to the described remapped/system-memory traffic already queued in the root complex; peer traffic and ATS/device translation require separate coverage. The Linux QI wait and capability checks are a candidate boundary, not a qualified lifetime or timeout contract.
+4. Meet mandatory MMU notifier postconditions: secondary access must have ceased before return. Retaining a page is not itself cessation. If the actual callback cannot deliver that condition on failure, the mandatory path remains unsolved; do not claim safe release or use an unconditional wait as a bounded solution.
+5. Release actual DMA mappings, backing and identifiers only under a closed, same-generation receipt, in dependency order. No release on incomplete or stale proof. Terminal isolation covers the entire remaining declared device; it cannot authorize live reconstitution.
+6. Reconstitute separately under a fresh generation with new lifetime cookies, complete independent backing, and fresh admission evidence. No inherited readiness.
+
+The software model implements the transaction's closed-component receipt and reconstitution rules. It does not authenticate or acquire any physical premise. HMM page escrow, HWS refusal, software writer seals, and the existing host DMA isolation candidate are partial native ingredients, not a completed physical transaction. Current G0 still requires the exact donor and build; G1 still requires actual incident artifacts. The actual target topology and rail/requester coverage remain unmeasured. No runtime invocation, installation, reset or physical test is authorized by this document.
+
+References: https://github.com/torvalds/linux/blob/v7.3/drivers/gpu/drm/amd/amdgpu/vi.c ; https://docs.kernel.org/mm/hmm.html ; https://docs.kernel.org/power/pci.html ; Intel VT-d architecture specification rev 3.1 (June 2019), §6.5.4.

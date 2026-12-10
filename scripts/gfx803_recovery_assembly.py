@@ -298,7 +298,9 @@ class Assembly:
                 or keys & (self.retired_chain_history | self.retired_chains)
                 or any(not isinstance(k, str) or not k for k in keys)):
             return False
-        if any(not isinstance(v, Scope) for v in scopes.values()):
+        if any(not isinstance(v, Scope) or type(v.pasid) is not int or v.pasid < 0
+               or any(not isinstance(x, str) or not x for k, x in vars(v).items()
+                      if k != "pasid") for v in scopes.values()):
             return False
         # Identity cookies are distinct from physical ranges and PASID
         # numbers, which may be reused only after retirement.
@@ -313,7 +315,8 @@ class Assembly:
             refs = {k: frozenset(bindings[k]) for k in keys}
             if set(backing) != set().union(*refs.values()):
                 return False
-            if any(not isinstance(v, BackingRange) for v in backing.values()):
+            if any(not isinstance(v, BackingRange) or not isinstance(v.pool, str)
+                   for v in backing.values()):
                 return False
             owner = Owner(self.owner.boot, self.owner.device, gen)
             owner.released = self.owner.released | set(self.owner.records)
