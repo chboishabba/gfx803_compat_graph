@@ -12,6 +12,7 @@ from dataclasses import dataclass, replace
 class Batch:
     ticket: int
     failed: bool = False
+    faulted: bool = False
     writes: int = 1
     seen: bool = False
     closed: bool = False
@@ -46,9 +47,9 @@ class Ring:
         elif event == 'fault':
             # Conservative abstraction of IQE substitution: another
             # status write may remain possible; no semantic success.
-            if b.failed or b.seen:
+            if b.faulted or b.seen:
                 return self
-            b = replace(b, failed=True, writes=b.writes + 1)
+            b = replace(b, failed=True, faulted=True, writes=b.writes + 1)
         elif event == 'write' and b.writes:
             b = replace(b, writes=b.writes - 1, seen=True)
         elif event == 'last_wait_proof' and b.seen and not b.writes:
@@ -120,6 +121,8 @@ def main():
     assert len(t.batches) == 1
     s = Ring().submit().step(1, 'timeout')
     assert s.reclaim() == s and s.batches[0].writes == 1
+    s = s.step(1, 'fault').step(1, 'write')
+    assert s.batches[0].writes == 1 and s.reclaim() == s
     n, transitions = explore()
     print(f'{n} reachable states; {transitions} checked transitions; PASS')
     print('No hardware completion or bounded mandatory fallback established.')
