@@ -1,0 +1,128 @@
+Subject: [RFC CANDIDATE, NOT FOR DEPLOYMENT] VI KFD publication joins DRM unplug SRCU
+
+Protect the target device during KFD allocation, GPU mapping and import,
+including each operation's existing error unwind. Reuse DRM unplug SRCU
+rather than add a parallel parent lock. Does not cover peer source device,
+other publication paths, reset/suspend, or physical retirement. Lockdep
+and native acceptance outstanding.
+
+diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.c b/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.c
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.c
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.c
+@@ -27,7 +27,8 @@
+ #include <linux/sched/task.h>
+ #include <drm/ttm/ttm_tt.h>
+ 
+-#include <drm/drm_exec.h>
++#include <drm/drm_exec.h>
++#include <drm/drm_drv.h>
+ 
+ #include "amdgpu_object.h"
+ #include "amdgpu_gem.h"
+@@ -1918,7 +1919,7 @@
+ 	return available;
+ }
+ 
+-int amdgpu_amdkfd_gpuvm_alloc_memory_of_gpu(
++static int amdgpu_amdkfd_gpuvm_alloc_memory_of_gpu_inner(
+ 		struct amdgpu_device *adev, uint64_t va, uint64_t size,
+ 		void *drm_priv, struct kgd_mem **mem,
+ 		uint64_t *offset, uint32_t flags, bool criu_resume)
+@@ -2116,7 +2117,25 @@
+ 		kfree(sg);
+ 	}
+ 	return ret;
+-}
++}
++
++/* Join this VI publication entry to DRM unplug's existing SRCU.
++ * The inner operation may sleep; no physical retirement is inferred. */
++int amdgpu_amdkfd_gpuvm_alloc_memory_of_gpu(
++		struct amdgpu_device *adev, uint64_t va, uint64_t size,
++		void *drm_priv, struct kgd_mem **mem,
++		uint64_t *offset, uint32_t flags, bool criu_resume)
++{
++	int idx, ret;
++
++	if (adev->family != AMDGPU_FAMILY_VI)
++		return amdgpu_amdkfd_gpuvm_alloc_memory_of_gpu_inner(adev, va, size, drm_priv, mem, offset, flags, criu_resume);
++	if (!drm_dev_enter(adev_to_drm(adev), &idx))
++		return -ENODEV;
++	ret = amdgpu_amdkfd_gpuvm_alloc_memory_of_gpu_inner(adev, va, size, drm_priv, mem, offset, flags, criu_resume);
++	drm_dev_exit(idx);
++	return ret;
++}
+ 
+ static int free_memory_of_gpu(struct amdgpu_device *adev, struct kgd_mem *mem,
+ 			      void *drm_priv, uint64_t *size, bool hws_scope)
+@@ -2314,7 +2333,7 @@
+ 	return free_memory_of_gpu(adev, mem, drm_priv, size, true);
+ }
+ 
+-int amdgpu_amdkfd_gpuvm_map_memory_to_gpu(
++static int amdgpu_amdkfd_gpuvm_map_memory_to_gpu_inner(
+ 		struct amdgpu_device *adev, struct kgd_mem *mem,
+ 		void *drm_priv)
+ {
+@@ -2429,7 +2448,24 @@
+ 	mutex_unlock(&mem->process_info->lock);
+ 	mutex_unlock(&mem->lock);
+ 	return ret;
+-}
++}
++
++/* Join this VI publication entry to DRM unplug's existing SRCU.
++ * The inner operation may sleep; no physical retirement is inferred. */
++int amdgpu_amdkfd_gpuvm_map_memory_to_gpu(
++		struct amdgpu_device *adev, struct kgd_mem *mem,
++		void *drm_priv)
++{
++	int idx, ret;
++
++	if (adev->family != AMDGPU_FAMILY_VI)
++		return amdgpu_amdkfd_gpuvm_map_memory_to_gpu_inner(adev, mem, drm_priv);
++	if (!drm_dev_enter(adev_to_drm(adev), &idx))
++		return -ENODEV;
++	ret = amdgpu_amdkfd_gpuvm_map_memory_to_gpu_inner(adev, mem, drm_priv);
++	drm_dev_exit(idx);
++	return ret;
++}
+ 
+ int amdgpu_amdkfd_gpuvm_dmaunmap_mem(struct kgd_mem *mem, void *drm_priv)
+ {
+@@ -2778,7 +2814,7 @@
+ 	return ret;
+ }
+ 
+-int amdgpu_amdkfd_gpuvm_import_dmabuf_fd(struct amdgpu_device *adev, int fd,
++static int amdgpu_amdkfd_gpuvm_import_dmabuf_fd_inner(struct amdgpu_device *adev, int fd,
+ 					 uint64_t va, void *drm_priv,
+ 					 struct kgd_mem **mem, uint64_t *size,
+ 					 uint64_t *mmap_offset)
+@@ -2811,7 +2847,25 @@
+ err_release_handle:
+ 	drm_gem_handle_delete(adev->kfd.client.file, handle);
+ 	return ret;
+-}
++}
++
++/* Join this VI publication entry to DRM unplug's existing SRCU.
++ * The inner operation may sleep; no physical retirement is inferred. */
++int amdgpu_amdkfd_gpuvm_import_dmabuf_fd(struct amdgpu_device *adev, int fd,
++					 uint64_t va, void *drm_priv,
++					 struct kgd_mem **mem, uint64_t *size,
++					 uint64_t *mmap_offset)
++{
++	int idx, ret;
++
++	if (adev->family != AMDGPU_FAMILY_VI)
++		return amdgpu_amdkfd_gpuvm_import_dmabuf_fd_inner(adev, fd, va, drm_priv, mem, size, mmap_offset);
++	if (!drm_dev_enter(adev_to_drm(adev), &idx))
++		return -ENODEV;
++	ret = amdgpu_amdkfd_gpuvm_import_dmabuf_fd_inner(adev, fd, va, drm_priv, mem, size, mmap_offset);
++	drm_dev_exit(idx);
++	return ret;
++}
+ 
+ int amdgpu_amdkfd_gpuvm_export_dmabuf(struct kgd_mem *mem,
+ 				      struct dma_buf **dma_buf)
