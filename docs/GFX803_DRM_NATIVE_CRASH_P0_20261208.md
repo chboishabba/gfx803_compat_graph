@@ -17,7 +17,7 @@
 | G3 ownership and MMU | HMM page and original mapped SG escrow candidates, partial native lifetimes, parent teardown open | One original-owner retirement transaction, exact backing and identifiers retained through G2; mandatory notifier/teardown fulfilled |
 | G4 restoration | Fresh-generation transaction in CPU assembly; native reconstruction unqualified | New coherent generation, no old retirement debt, independent admission and original workload acceptance |
 
-Current manifest: 31 isolated DRM candidates; 16 base Linux patches + 12 excluded joined physical qualification candidates; the new parent-fini RFC remains outside both profiles. Earlier full contextual replay is historical, not a current native build. The assembly/RADV receipt records 33/33 local tests (26 assembly, 7 resolver; 288 witness combinations inside one test). Latest parent-fini RFC: 10/10 standalone donor hunks, exact two-wrapper CPU fixture 112/112 (re-executed for this roadmap with cc -std=c11 -Wall -Wextra -Werror -pedantic; Git blob 6d6f9ce0ec1aa108acf35f1cd45b2dd8caaa6450; SHA-256 e1a37dca49c3f5a037fe3b7f98264825fddb176a19947431cb6e643a36cc097f). Fixture success is not native kernel concurrency or hardware evidence.
+Current manifest (Phase A+C checkpoint): 31 isolated DRM candidates; 16 base Linux patches + 13 excluded joined physical qualification candidates (29 joined total). The reconciled parent-fini candidate is in the excluded joined profile only; the original standalone RFC remains outside both profiles. Earlier full contextual replay is historical, not a current native build. The assembly/RADV receipt records 33/33 local tests (26 assembly, 7 resolver; 288 witness combinations inside one test). Latest parent-fini RFC: 10/10 standalone donor hunks, exact two-wrapper CPU fixture 112/112 (re-executed for this roadmap with cc -std=c11 -Wall -Wextra -Werror -pedantic; Git blob 6d6f9ce0ec1aa108acf35f1cd45b2dd8caaa6450; SHA-256 e1a37dca49c3f5a037fe3b7f98264825fddb176a19947431cb6e643a36cc097f). Fixture success is not native kernel concurrency or hardware evidence.
 
 ### Delivery phases (large integrated work packages)
 
@@ -80,6 +80,25 @@ E3. Produce exact deployment/rollback and admission decision only after the rele
 - For each phase, group related implementation and tests into one coherent change set; reuse existing owners and prior art, retain exact source and build provenance, and keep all work on PR #7. Per-function checks are internal tasks, not roadmap milestones. If a full cut is blocked, complete the independent deliverables available and record the specific missing input, affected acceptance criterion, and next unblock action.
 - Report at phase/package boundaries: phase, actual committed deliverables, integrated execution receipts, exact open exit criteria, blockers, and next package. No unqualified success percentages, no indefinite local negative-status expansion, no re-labeling fixture tests as native acceptance.
 - Freeze scope at G0–G4. A newly found defect belongs to the existing deliverable it blocks. Keep this section current and preserve detailed history and negative controls below. No GPU work or admission change implied by roadmap changes.
+
+### Phase A+C implementation checkpoint (10 December)
+
+See the [integrated physical transaction checkpoint](GFX803_PHYSICAL_TRANSACTION_20261210.md#phase-ac-integrated-delivery-checkpoint--10-december-2026) for the actual per-IP native release boundary inventory and exact executed receipts. Build stage, both build profiles and DRM linkage now bind full observed donor/staged tree identities and copied config; 12/12 full-tree fixture controls and two joined-patch tests passed locally (14/14 methods; 112 compiled wrapper scenarios within one test). The joined shutdown patch retains the previous GTT uncertainty latch and first error, with 30 preceding + 10 new exact hunks replayed over five affected reference files; normalized final patch passed actual git apply against synthetic preimages. Full profile staging and native compilation remain unexecuted. No native/hardware acceptance follows from these tests.
+
+| Deliverable | Reconciled status |
+|---|---|
+| A1 | Blocked: prior operator donor path unavailable locally; complete deployed source/config and ROCr donor absent; bc/flex/bison unavailable in container |
+| A2 | Affected-file source composition advanced; current 29-patch joined / 31-patch DRM full staging still open |
+| A3 | Full-tree build evidence integrated; actual native changed-object/link/ROCr build blocked |
+| A4 | New CPU fixtures executed; native KUnit/lock-order regression pending |
+| A5 | Historical donor path recovered; original incident artifacts remain open |
+| C1 | All registered Polaris IP finalizer classes source-mapped, actual runtime object/peer/accessor census and full publication seal open |
+| C2 | Joined parent status implemented; real non-destructive separation still open at KFD packet/queue release, forced fence completion and destructive display finalizer boundaries |
+| C3 | No positive target whole-device physical mechanism qualified; live/terminal routes conditional on actual local and independent host cessation |
+| C4 | Existing page/SG escrow retained; IOVA/domain, GTT/VRAM/PT and mandatory notifier/release closure open |
+| C5 | Joined candidate staged in compile-only manifest; integrated transaction build and physical acceptance not achieved |
+
+Keep A+C as the current delivery package. The next native implementation must address C1-C4 together at original leaf owners; do not substitute another status check or move whole destructive finalizers earlier. Do not promote until complete source/build and independent hardware criteria are met. Prior operator 14-patch build and prior source replay are historical. No GPU commands, CI, installation or readmission performed.
 
 ### Current priority and blockers
 
