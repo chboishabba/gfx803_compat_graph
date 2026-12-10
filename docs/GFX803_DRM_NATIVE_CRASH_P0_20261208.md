@@ -1,6 +1,98 @@
 # GFX803 P0: DRM native crash, PASID lifetime and retirement (8 December 2026)
 
-## Consolidated terminal programme — 9 December 2026
+## Authoritative delivery roadmap — 10 December 2026
+
+**Planning baseline:** PR #7, head 1a263053ad3adff4de8837484e93b9b15d381c34 before this roadmap update. Preserve the original incident and per-patch evidence below. This is the single terminal planning ledger for the native crash/recovery programme; the [physical transaction specification](GFX803_PHYSICAL_TRANSACTION_20261210.md) owns the detailed G2/G3 invariant. The previous terminal programme is retained below as historical context. No new independent P0s for local fixes.
+
+**Goal:** stable original native RX580/gfx803 ROCm and Vulkan workloads, safe containment of failed generations, and positively qualified fresh-generation restoration where the actual platform supports it. Distinguish successful normal execution, safe host containment, operator cold-power recovery, and display-preserving same-boot recovery. None implies the next. Preserve the original LILA performance target (sustained >=900 tok/s on the matched workload) and native Fourier/RADV acceptance, without changing workload, precision or execution backend to claim a pass.
+
+### Current evidence and terminal gate ledger
+
+| Gate | Current position | Terminal deliverable |
+|---|---|---|
+| G0 native build | Source/fixture qualification, no complete exact native build | Reproducible exact donor/config, separately composed Linux profiles, changed objects, kernel/module linkage, configured native regressions, corresponding ROCr build |
+| G1a ROCr/KFD prevention | Queue/fence/ownership candidates, historical successes; original causal attribution and current repair acceptance open | Original incident evidence join, integrated causal repair, native regression and matched original workload |
+| G1b RADV prevention | Offline exact-ELF/debug resolver; original artifact/callee and shader identity unresolved | Exact incident attribution, actual compiler correction, native pipeline and numerical regression |
+| G2 physical retirement | Partial publication seals and negative evidence; positive local and host witnesses open | Complete access scope, generation-specific cessation/translation or qualified terminal isolation, independent requester/DMA completion |
+| G3 ownership and MMU | HMM page and original mapped SG escrow candidates, partial native lifetimes, parent teardown open | One original-owner retirement transaction, exact backing and identifiers retained through G2; mandatory notifier/teardown fulfilled |
+| G4 restoration | Fresh-generation transaction in CPU assembly; native reconstruction unqualified | New coherent generation, no old retirement debt, independent admission and original workload acceptance |
+
+Current manifest: 31 isolated DRM candidates; 16 base Linux patches + 12 excluded joined physical qualification candidates; the new parent-fini RFC remains outside both profiles. Earlier full contextual replay is historical, not a current native build. The assembly/RADV receipt records 33/33 local tests (26 assembly, 7 resolver; 288 witness combinations inside one test). Latest parent-fini RFC: 10/10 standalone donor hunks, exact two-wrapper CPU fixture 112/112 (re-executed for this roadmap with cc -std=c11 -Wall -Wextra -Werror -pedantic; Git blob 6d6f9ce0ec1aa108acf35f1cd45b2dd8caaa6450; SHA-256 e1a37dca49c3f5a037fe3b7f98264825fddb176a19947431cb6e643a36cc097f). Fixture success is not native kernel concurrency or hardware evidence.
+
+### Delivery phases (large integrated work packages)
+
+These phases group the existing gates; they are not additional mandatory research milestones. Phase A is the build/evidence foundation. B and C can proceed in parallel once their inputs are available; C design and source integration can advance during A. D consumes the integrated results; E separates native restoration from final original-workload acceptance.
+
+| Phase | Gate mapping | Delivery package | Exit / acceptance |
+|---|---|---|---|
+| A — Exact build and evidence foundation | G0, G1 input | Frozen donor/config/provenance, composed profiles, actual changed-object build, linked kernel/modules/ROCr, native test receipts and incident artifact inventory | Exact source-to-binary identity; successful selected build and applicable native regressions; missing inputs explicitly blocked rather than replaced |
+| B — Integrated original-cause prevention | G1a, G1b | One KFD/ROCr corrective series and separate RADV compiler corrective series, each tied to original evidence | Original cause established or uncertainty explicitly retained; integrated native regressions, no functionality/precision substitution; hardware functional acceptance in D/E |
+| C — Complete native physical transaction | G2/G3 | One access/ownership graph and one integrated parent-lifecycle implementation with actual physical producer(s), mandatory MMU and release consumers | Complete native implementation and build/lock-order review; positive witness contract for actual scope; no early release or false success on failure; physical qualification reserved for D |
+| D — Dedicated hardware qualification | G0–G3 | Independently supervised recoverable test platform, platform capability receipt and complete native physical tests | Demonstrated supported cessation and owner lifetime contracts, bounded negative controls, no missing writer/requester or stale generation; unsupported modes remain blocked |
+| E — Restoration and original workload acceptance | G4 plus G1 | Native fresh-generation reconstruction, functional and sustained original workloads, controlled rollout | Exact accepted restoration scope, no inherited readiness, correct original workload outputs and sustained performance; explicit policy approval for any same-boot admission |
+
+### Phase A — One complete native build package (immediate critical dependency)
+
+Deliverables:
+- A1. Acquire complete exact target Linux donor and kernel config (upstream v7.3 reference alone is not the deployed CachyOS tree); pin ROCr donor/toolchain and RADV incident/build artifacts independently. Record source/config/compiler/build IDs. Preserve exact current known-good baseline separately. Container currently has only 6.12 header trees; full donor availability remains unresolved.
+- A2. Compose the current isolated DRM and joined Linux profiles separately against their intended donors, including explicit review of the new standalone parent-fini RFC before any staging. Resolve contextual overlap and cross-profile ownership; preserve negative/excluded controls. Verify exact postimages and record all changed-file/object identities.
+- A3. Execute existing scripts/gfx803_drm_qualification_build.py, scripts/gfx803_drm_qualification_link.py, scripts/gfx803_native_qualification_build.py in their actual applicable modes; Linux-only/objects-only isolates the kernel build from absent ROCr. Compile all directly changed C objects, then actual linkage and corresponding ROCr native targets. Use bounded, checkpointed local execution (90 s object phases; resumable link/build steps where longer necessary). No CI substitute, no install.
+- A4. Execute the applicable native regressions (including configured KUnit and relevant lock-order/concurrency controls), retain raw outcomes and source/binary identity. KUnit written vs executed, objects built vs linked, and ROCr built vs deployed remain distinct.
+- A5. Freeze incident artifact inventory: original ROCr/KFD call/queue/allocation/fence evidence, original Paper9 ELF and matching debug file, original pipeline/shader evidence. Missing historical evidence stays missing; an alternate reconstructed run is not the historical incident.
+
+Phase A is not complete until real native build receipts exist. Source composition alone cannot promote a patch.
+
+### Phase B — Close the two prevention lanes in substantial packages
+
+B1 (G1a): join original ROCr internal blit/queue/fence nonprogress and KFD lifetime/preemption/recovery evidence; settle first causal failure where retained evidence permits. Integrate the relevant existing queue ownership, publication, fence error propagation, reservation, HMM/SVM and native runtime candidates as one reviewed prevention change set; do not promote a speculative cause or conflate the earlier SVM race with a proved incident. Deliver native build plus regression package demonstrating preserved original allocation, synchronization and execution semantics.
+
+B2 (G1b): use the existing offline RADV incident resolver against exact original ELF, build ID, debug artifact and mapping; establish the actual failing compiler function/call and reason for its failure, and join the exact shader evidence where available. Deliver minimal causal compiler correction, matched shader/pipeline regression and numerical/precision equivalence. Keep KFD causality and RADV SIGSEGV attribution independent; no generic precision downgrade.
+
+B3: reconcile their shared downstream DRM/KFD containment only through C, not by assuming a successful prevention repair makes faulted teardown safe. Final normal and original workload evidence belongs to D/E; unresolved historical causality must remain visibly unresolved even if a prospective defect is repaired.
+
+### Phase C — Complete G2/G3 as one native owner transaction (main implementation package)
+
+C1 — Inventory and lifecycle closure. Complete actual registered Polaris IP and producer/accessor/owner graph (GFX/KFD, SDMA, GMC/GART/PT, IH, SMU/firmware, display and media, TTM/DRM/ROCr, peers/exporters and requester scope). Include async work, direct doorbells, queue updates, reset/suspend/remove, failed initialization and mandatory invalidation. Mark every publication and destructive entry, original owner, synchronization and lifetime; target-specific runtime inventory is an explicit D prerequisite. Finish the existing seals through outer callers and all lifecycle paths, including cross-device scope, without a new parallel authority.
+
+C2 — Split quiescence from destruction at the earliest real release boundary. Original remove -> unload -> fini_hw can force fence completion, tear down processes and clear mappings before the late PCI disable/pending check. Preserve existing native backing and truthful completion provenance during non-destructive quiescence; integrate the parent-fini error result through all relevant callers, not just logging at the void parent. Establish bounded failure disposition without treating early return from mandatory callbacks or indefinite process waits as a solution. Audit original helper side effects; no blind reordering of PCI disable before hardware-specific shutdown needing DMA/MMIO.
+
+C3 — Positive physical producer selection and implementation. Close local execution and fresh translation completion for live retirement, or establish independently supported permanent local isolation for terminal-only retirement. Separately establish complete host requester exclusion and outstanding DMA completion within the actual platform contract. Resolve capability and semantics from authoritative ASIC/platform evidence; integrate actual native producers and qualify their scope in D. Cached power state, register sample, successful reset, forced fence, host-only block or PCI pending bit alone is not a whole-device witness. If a mechanism lacks a supported proof on this platform, record that mode unavailable; do not fabricate a positive result or promote another negative latch as closure.
+
+C4 — Ownership and mandatory consumers. Retain the actual SG, IOVA/domain, GTT/VRAM/PT, firmware/queue and identifier chain until every relevant accessor has retired. Prefer existing-owner ordering where destruction is dominated by cessation/release; use reviewed independent lifetime extension only where required by actual parent lifetime. Cover all mandatory TTM/PCI/IOMMU and MMU notifier paths including failure, peer/exporter and invalidation; a nonblockable retry, retained page or indefinitely leaked mapping does not discharge the blockable/release contract. Consume same-scope, same-generation physical evidence before irreversible release, maintaining native accounting. If neither actual cessation nor a legal native lifetime path is available, the relevant mandatory path remains unresolved, not deployable.
+
+C5 — Integrated package acceptance. Join C1–C4 in one reviewed, buildable native patch series using original owners and existing recovery assembly acceptance rules. Native tests must exercise normal release and failure, incomplete inventories, stale generation, missing producer, races and lock ordering, and failed mandatory callbacks. Model evidence remains distinct from native implementation and observed physical qualification. Do not ship a partial transaction or count the isolated parent-fini RFC as physical closure.
+
+### Phase D — Qualify the actual platform before any recovery claim
+
+D1. Passive topology/capability inventory on a dedicated recoverable configuration; establish actual registered IPs, requesters, IOMMU/peer and power-domain scope, and independent observation/supervision. Cached sysfs reports are prerequisites only. Current target capability remains unmeasured.
+D2. Validate integrated builds and normal-workload regressions first. Validate generation-bound publication, backing retention and actual physical producers under independently supervised, bounded negative controls on suitable recoverable hardware; distinguish local, host, translation and mandatory-MMU outcomes. Missing observations or failed acceptance cannot authorize release or re-admission.
+D3. Deliver explicit scope matrix for live retirement, terminal isolation and host containment; mark any unsupported mode, including platform capability absent, separately. Dedicated test hardware and explicit safe operator authorization are prerequisites for active fault testing; do not arm known-wedging workloads on the sole display GPU. A cold boot/clean journal is not a proof of the prior faulted generation's physical teardown.
+
+### Phase E — Native restoration, performance and rollout
+
+E1. Implement native reconstruction on the existing G4 generation model: actual old-generation retirement (where live restoration is supported), fresh mappings/contexts/queues/firmware/allocator state, new lifetime IDs and independent admission evidence. Terminal isolation cannot authorize live reconstruction. Qualify reset/resume dependency ordering and no unowned debt; validate restore failure without falsely publishing readiness.
+E2. Run original native workloads under the accepted stack and conditions, verifying original correctness and full feature set: sustained RX580 LILA target >=900 tok/s, resident learning and coherent snapshot/resume equivalence; original Vulkan/RADV Fourier/pipeline numerical and precision acceptance; independently track stability, performance and recovery. Preserve the prior measurement receipts as baselines, not evidence of current patched-stack success. Use bounded, checkpointed runs and passive collectors; no deliberately destructive sole-display experiment.
+E3. Produce exact deployment/rollback and admission decision only after the relevant prior exit criteria. Report normal-operation stability, host containment/cold-power fallback, and display-preserving same-boot recovery separately. Same-boot recovery remains conditional on independently qualified native G2/G3 and G4. If unavailable, explicitly report that stronger deliverable as open/unsupported; do not redefine it as passed. No live lease clear, install, reset or automatic retry is authorized by this roadmap.
+
+### Execution policy — stop taking small bites
+
+- **Next cut is A + C**, not another isolated status-propagation patch. A's deliverable is a real integrated native build package; C's is the complete source-level owner transaction (including a defensible physical mechanism decision), not a succession of new independent RFCs. Advance B in parallel where its exact evidence is available. D/E are downstream conditional on actual qualification.
+- For each phase, group related implementation and tests into one coherent change set; reuse existing owners and prior art, retain exact source and build provenance, and keep all work on PR #7. Per-function checks are internal tasks, not roadmap milestones. If a full cut is blocked, complete the independent deliverables available and record the specific missing input, affected acceptance criterion, and next unblock action.
+- Report at phase/package boundaries: phase, actual committed deliverables, integrated execution receipts, exact open exit criteria, blockers, and next package. No unqualified success percentages, no indefinite local negative-status expansion, no re-labeling fixture tests as native acceptance.
+- Freeze scope at G0–G4. A newly found defect belongs to the existing deliverable it blocks. Keep this section current and preserve detailed history and negative controls below. No GPU work or admission change implied by roadmap changes.
+
+### Current priority and blockers
+
+1. A1–A4: complete exact source acquisition and integrated native compilation; current container donor availability is the immediate blocker. Continue offline composition where possible; no need to request a GPU run.
+2. C1–C5: concentrate on original-owner lifecycle split, complete producer graph and supported physical mechanism decision, then the same-generation release/MMU consumer. The strongest technical bottleneck is positive physical cessation under mandatory teardown, not an additional status check.
+3. B1/B2: finish original causality and actual prevention corrections as their exact artifacts become available. RADV original ELF/debug and exact shader/callee are still missing here.
+4. D/E: dedicated hardware, actual platform capability, native build and explicit operator authorization are prerequisites. No promised same-boot recovery absent these.
+
+**Definition of done:** all applicable G0–G4 exit criteria evidenced for the claimed mode and original workload; unsupported or unobserved stronger modes explicitly remain open. The roadmap does not authorize running, installation, reset or same-boot re-admission.
+
+### Historical planning baseline (9 December; superseded by delivery phases above)
+
+
 
 This section supersedes the accumulating per-patch frontier as the planning
 ledger, not the historical evidence below. Distinguish prevention, failure
