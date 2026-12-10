@@ -129,6 +129,14 @@ Original GFX8/SDMA3 ring invalidation follow-up uses an unconditional register c
 
 C3 local cessation, continuous isolation, complete host/peer drain, bounded mandatory fallback and C4 native integration remain open. Phase A donor/build blocked. No new native release code, hardware execution, deployment or readmission; joined 30-patch reference profile unchanged.
 
+### C3 producer checkpoint — completion storage and readback provenance
+
+Recovered AMD-authored CIK/SI/Cayman 2015 VM-flush prior art: the unconditional VM-register read is intentional latency for non-atomic invalidation; no Polaris-specific worst-case timing or whole-access completion proof established. Exact original Intel QI IQE recovery can copy a wait descriptor into the failed command slot, so observing a status write is not necessarily proof of the last write. Separate caller failure, storage retirement and actual invalidation success. Existing QI disable/re-enable/free and contiguous prefix reclaim are original owner boundaries. Intel VT-d rev 5.0 requires a quiesced queue (empty plus completed final wait) before ordinary disable; no device-local authority to reset the shared remapper established.
+
+Executed CPU-only storage ownership oracle (87c58b72; exact local/remote blob 0d15a092dccf8da844e057f8604595bd0d0450c5): 1,156 reachable states and 12,366 checked transitions at depth 10, including timeout followed by modeled fault substitution, multiple writes to status, prefix reclaim and stale ticket controls. Bounded abstract exploration, not a native QI patch or authenticated completion producer. Actual target BDF historically 0000:01:00.0 (Polaris10 initialization on 5 December), current board/remapper/rail report unavailable. No profile change, GPU execution or native build. See [C3 producer checkpoint](GFX803_PHYSICAL_TRANSACTION_20261210.md#c3-producer-checkpoint-qi-storage-retirement-readback-provenance-and-platform-identity).
+
+C3/C4 remain open. Next required substantive closure is native final-wait storage ownership with supported physical completion/bounds, actual board and peer scope, and Polaris-specific live semantics; no further synthetic receipt promotion or isolated status checks in lieu of those premises.
+
 ### Current priority and blockers
 
 1. A1–A4: complete exact source acquisition and integrated native compilation; current container donor availability is the immediate blocker. Continue offline composition where possible; no need to request a GPU run.
