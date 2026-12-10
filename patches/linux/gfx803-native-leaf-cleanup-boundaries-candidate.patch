@@ -1,0 +1,141 @@
+Subject: [EXCLUDED STRUCTURAL RFC] KFD/AMDGPU: isolate existing leaf cleanup consumers
+
+Extract legacy scheduler destruction and per-ring software finalization
+without changing guard, call order, locks, wait or release authorization.
+The HWS legacy unmap still releases its runlist. These helpers are not
+independent quiescence or physical retirement operations. Never deploy.
+
+diff --git a/drivers/gpu/drm/amd/amdkfd/kfd_device_queue_manager.c b/drivers/gpu/drm/amd/amdkfd/kfd_device_queue_manager.c
+--- a/drivers/gpu/drm/amd/amdkfd/kfd_device_queue_manager.c
++++ b/drivers/gpu/drm/amd/amdkfd/kfd_device_queue_manager.c
+@@ -2439,48 +2439,56 @@
+ 	return retval;
++}
++
++/* Legacy scheduler cleanup only; caller retains the DQM lock.
++ * This does not establish physical retirement or parent release authority.
++ */
++static void stop_cpsch_release_scheduler_locked(struct device_queue_manager *dqm)
++{
++	if (!dqm->dev->kfd->shared_resources.enable_mes)
++		pm_release_ib(&dqm->packet_mgr);
++
++	kfd_gtt_sa_free(dqm->dev, dqm->fence_mem);
++	if (!dqm->dev->kfd->shared_resources.enable_mes)
++		pm_uninit(&dqm->packet_mgr);
++	kfree(dqm->detect_hang_info);
++	dqm->detect_hang_info = NULL;
++	kfree(dqm->hung_db_array);
++	kfree(dqm->hqd_info);
+ }
+ 
+ static int stop_cpsch(struct device_queue_manager *dqm)
+ {
+ 	int ret = 0;
+ 
+ 	dqm_lock(dqm);
+ 	if (!dqm->sched_running) {
+ 		ret = READ_ONCE(dqm->dev->kfd->gtt_retirement_uncertain) ? -EIO : 0;
+ 		dqm_unlock(dqm);
+ 		return ret;
+ 	}
+ 
+ 	if (!dqm->dev->kfd->shared_resources.enable_mes)
+ 		ret = unmap_queues_cpsch(dqm, KFD_UNMAP_QUEUES_FILTER_ALL_QUEUES,
+ 								0, USE_DEFAULT_GRACE_PERIOD, false);
+ 	else
+ 		ret = remove_all_kfd_queues_mes(dqm);
+ 
+ 	dqm->sched_running = false;
+ 
+ 	/* The failed unmap may still reference the old HIQ/runlist/fence.
+ 	 * Keep the entire scheduler backing; no new start until isolation.
+ 	 */
+ 	if (READ_ONCE(dqm->dev->kfd->gtt_retirement_uncertain)) {
+ 		dqm_unlock(dqm);
+ 		return ret ? ret : -EIO;
+ 	}
+ 
+-	if (!dqm->dev->kfd->shared_resources.enable_mes)
+-		pm_release_ib(&dqm->packet_mgr);
+-
+-	kfd_gtt_sa_free(dqm->dev, dqm->fence_mem);
+-	if (!dqm->dev->kfd->shared_resources.enable_mes)
+-		pm_uninit(&dqm->packet_mgr);
+-	kfree(dqm->detect_hang_info);
+-	dqm->detect_hang_info = NULL;
+-	kfree(dqm->hung_db_array);
+-	kfree(dqm->hqd_info);
++	stop_cpsch_release_scheduler_locked(dqm);
+ 
+ 	dqm_unlock(dqm);
+ 
+ 	return ret;
+ }
+ 
+ static int create_kernel_queue_cpsch(struct device_queue_manager *dqm,
+ 					struct kernel_queue *kq,
+diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_fence.c b/drivers/gpu/drm/amd/amdgpu/amdgpu_fence.c
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu_fence.c
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_fence.c
+@@ -522,42 +522,49 @@
+ 	return !(adev->in_s0ix && is_gfx_power_domain);
++}
++
++/* Existing software completion and observation cleanup, not a physical receipt. */
++static void amdgpu_fence_ring_hw_fini_legacy(struct amdgpu_device *adev,
++					    struct amdgpu_ring *ring, int r)
++{
++	/* no need to trigger GPU reset as we are unloading */
++	if (r)
++		amdgpu_fence_driver_force_completion(ring, NULL);
++
++	if (!drm_dev_is_unplugged(adev_to_drm(adev)) &&
++	    ring->fence_drv.irq_src &&
++	    amdgpu_fence_need_ring_interrupt_restore(ring))
++		amdgpu_irq_put(adev, ring->fence_drv.irq_src,
++			       ring->fence_drv.irq_type);
++
++	timer_delete_sync(&ring->fence_drv.fallback_timer);
+ }
+ 
+ /**
+  * amdgpu_fence_driver_hw_fini - tear down the fence driver
+  * for all possible rings.
+  *
+  * @adev: amdgpu device pointer
+  *
+  * Tear down the fence driver for all possible rings (all asics).
+  */
+ void amdgpu_fence_driver_hw_fini(struct amdgpu_device *adev)
+ {
+ 	int i, r;
+ 
+ 	for (i = 0; i < AMDGPU_MAX_RINGS; i++) {
+ 		struct amdgpu_ring *ring = adev->rings[i];
+ 
+ 		if (!ring || !ring->fence_drv.initialized)
+ 			continue;
+ 
+ 		/* You can't wait for HW to signal if it's gone */
+ 		if (!drm_dev_is_unplugged(adev_to_drm(adev)))
+ 			r = amdgpu_fence_wait_empty(ring);
+ 		else
+ 			r = -ENODEV;
+-		/* no need to trigger GPU reset as we are unloading */
+-		if (r)
+-			amdgpu_fence_driver_force_completion(ring, NULL);
+-
+-		if (!drm_dev_is_unplugged(adev_to_drm(adev)) &&
+-		    ring->fence_drv.irq_src &&
+-		    amdgpu_fence_need_ring_interrupt_restore(ring))
+-			amdgpu_irq_put(adev, ring->fence_drv.irq_src,
+-				       ring->fence_drv.irq_type);
+-
+-		timer_delete_sync(&ring->fence_drv.fallback_timer);
++		amdgpu_fence_ring_hw_fini_legacy(adev, ring, r);
+ 	}
+ }
+ 
+ /* Will either stop and flush handlers for amdgpu interrupt or reanble it */
+ void amdgpu_fence_driver_isr_toggle(struct amdgpu_device *adev, bool stop)
