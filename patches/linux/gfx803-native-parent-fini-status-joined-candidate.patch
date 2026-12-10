@@ -1,0 +1,507 @@
+Subject: [EXCLUDED QUALIFICATION RFC] AMDGPU: compose native parent shutdown status with existing retention
+
+Joined Linux profile only. Retain the original KFD GTT retirement uncertainty
+latch on every failed stop, and carry the first failure through the parent.
+No release authorization or physical cessation claim. Mandatory void teardown
+still proceeds; never deploy this partial transaction. Based on existing
+standalone gfx803-native-parent-fini-status-candidate.patch.
+
+diff --git a/drivers/gpu/drm/amd/amdkfd/kfd_device.c b/drivers/gpu/drm/amd/amdkfd/kfd_device.c
+--- a/drivers/gpu/drm/amd/amdkfd/kfd_device.c
++++ b/drivers/gpu/drm/amd/amdkfd/kfd_device.c
+@@ -1078,24 +1078,28 @@
+-	return false;
+-}
+-
+-void kgd2kfd_suspend(struct kfd_dev *kfd, bool suspend_proc)
+-{
+-	struct kfd_node *node;
+-	int i, ret;
+-
+-	if (!kfd->init_complete)
+-		return;
+-
+-	if (suspend_proc)
+-		kgd2kfd_suspend_process(kfd);
+-
+-	for (i = 0; i < kfd->num_nodes; i++) {
+-		node = kfd->nodes[i];
+-		ret = node->dqm->ops.stop(node->dqm);
+-		if (ret)
+-			kfd_gtt_sa_retirement_uncertain(node, ret);
+-	}
+-}
+-
+-int kgd2kfd_resume(struct kfd_dev *kfd, bool resume_proc)
+-{
++	return false;
++}
++
++int kgd2kfd_suspend(struct kfd_dev *kfd, bool suspend_proc)
++{
++	struct kfd_node *node;
++	int i, ret, first = 0;
++
++	if (!kfd->init_complete)
++		return 0;
++
++	if (suspend_proc)
++		kgd2kfd_suspend_process(kfd);
++
++	for (i = 0; i < kfd->num_nodes; i++) {
++		node = kfd->nodes[i];
++		ret = node->dqm->ops.stop(node->dqm);
++		if (ret) {
++			kfd_gtt_sa_retirement_uncertain(node, ret);
++			if (!first)
++				first = ret;
++		}
++	}
++	return first;
++}
++
++int kgd2kfd_resume(struct kfd_dev *kfd, bool resume_proc)
++{
+diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd.c b/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd.c
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd.c
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd.c
+@@ -274,14 +274,13 @@
+-	kgd2kfd_teardown_processes(adev);
+-}
+-
+-void amdgpu_amdkfd_suspend(struct amdgpu_device *adev, bool suspend_proc)
+-{
+-	if (adev->kfd.dev) {
+-		if (adev->in_s0ix)
+-			kgd2kfd_stop_sched_all_nodes(adev->kfd.dev);
+-		else
+-			kgd2kfd_suspend(adev->kfd.dev, suspend_proc);
+-	}
+-}
+-
+-int amdgpu_amdkfd_resume(struct amdgpu_device *adev, bool resume_proc)
++	kgd2kfd_teardown_processes(adev);
++}
++
++int amdgpu_amdkfd_suspend(struct amdgpu_device *adev, bool suspend_proc)
++{
++	if (!adev->kfd.dev)
++		return 0;
++	if (adev->in_s0ix)
++		return kgd2kfd_stop_sched_all_nodes(adev->kfd.dev);
++	return kgd2kfd_suspend(adev->kfd.dev, suspend_proc);
++}
++
++int amdgpu_amdkfd_resume(struct amdgpu_device *adev, bool resume_proc)
+diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd.h b/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd.h
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd.h
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd.h
+@@ -165,7 +165,7 @@
+-void amdgpu_amdkfd_fini(void);
+-void amdgpu_amdkfd_teardown_processes(struct amdgpu_device *adev);
+-
+-void amdgpu_amdkfd_suspend(struct amdgpu_device *adev, bool suspend_proc);
+-int amdgpu_amdkfd_resume(struct amdgpu_device *adev, bool resume_proc);
+-void amdgpu_amdkfd_suspend_process(struct amdgpu_device *adev);
+-int amdgpu_amdkfd_resume_process(struct amdgpu_device *adev);
++void amdgpu_amdkfd_fini(void);
++void amdgpu_amdkfd_teardown_processes(struct amdgpu_device *adev);
++
++int amdgpu_amdkfd_suspend(struct amdgpu_device *adev, bool suspend_proc);
++int amdgpu_amdkfd_resume(struct amdgpu_device *adev, bool resume_proc);
++void amdgpu_amdkfd_suspend_process(struct amdgpu_device *adev);
++int amdgpu_amdkfd_resume_process(struct amdgpu_device *adev);
+@@ -442,7 +442,7 @@
+-bool kgd2kfd_device_init(struct kfd_dev *kfd,
+-			 const struct kgd2kfd_shared_resources *gpu_resources);
+-void kgd2kfd_device_exit(struct kfd_dev *kfd);
+-void kgd2kfd_suspend(struct kfd_dev *kfd, bool suspend_proc);
+-int kgd2kfd_resume(struct kfd_dev *kfd, bool resume_proc);
+-void kgd2kfd_suspend_process(struct kfd_dev *kfd);
+-int kgd2kfd_resume_process(struct kfd_dev *kfd);
++bool kgd2kfd_device_init(struct kfd_dev *kfd,
++			 const struct kgd2kfd_shared_resources *gpu_resources);
++void kgd2kfd_device_exit(struct kfd_dev *kfd);
++int kgd2kfd_suspend(struct kfd_dev *kfd, bool suspend_proc);
++int kgd2kfd_resume(struct kfd_dev *kfd, bool resume_proc);
++void kgd2kfd_suspend_process(struct kfd_dev *kfd);
++int kgd2kfd_resume_process(struct kfd_dev *kfd);
+@@ -496,8 +496,9 @@
+-{
+-}
+-
+-static inline void kgd2kfd_suspend(struct kfd_dev *kfd, bool suspend_proc)
+-{
+-}
+-
+-static inline int kgd2kfd_resume(struct kfd_dev *kfd, bool resume_proc)
++{
++}
++
++static inline int kgd2kfd_suspend(struct kfd_dev *kfd, bool suspend_proc)
++{
++	return 0;
++}
++
++static inline int kgd2kfd_resume(struct kfd_dev *kfd, bool resume_proc)
+diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_device.c b/drivers/gpu/drm/amd/amdgpu/amdgpu_device.c
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu_device.c
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_device.c
+@@ -2823,25 +2823,27 @@
+-	return 0;
+-}
+-
+-static void amdgpu_ip_block_hw_fini(struct amdgpu_ip_block *ip_block)
+-{
+-	struct amdgpu_device *adev = ip_block->adev;
+-	int r;
+-
+-	if (!ip_block->version->funcs->hw_fini) {
+-		dev_err(adev->dev, "hw_fini of IP block <%s> not defined\n",
+-			ip_block->version->funcs->name);
+-	} else {
+-		r = ip_block->version->funcs->hw_fini(ip_block);
+-		/* XXX handle errors */
+-		if (r) {
+-			dev_dbg(adev->dev,
+-				"hw_fini of IP block <%s> failed %d\n",
+-				ip_block->version->funcs->name, r);
+-		}
+-	}
+-
+-	ip_block->status.hw = false;
+-}
+-
+-/**
++	return 0;
++}
++
++static int amdgpu_ip_block_hw_fini(struct amdgpu_ip_block *ip_block)
++{
++	struct amdgpu_device *adev = ip_block->adev;
++	int r = -EOPNOTSUPP;
++
++	if (!ip_block->version->funcs->hw_fini) {
++		dev_err(adev->dev, "hw_fini of IP block <%s> not defined\n",
++			ip_block->version->funcs->name);
++	} else {
++		r = ip_block->version->funcs->hw_fini(ip_block);
++		/* XXX handle errors */
++		if (r) {
++			dev_dbg(adev->dev,
++				"hw_fini of IP block <%s> failed %d\n",
++				ip_block->version->funcs->name, r);
++		}
++	}
++
++	/* Software disposition, not physical cessation. */
++	ip_block->status.hw = false;
++	return r;
++}
++
++/**
+@@ -2851,21 +2853,21 @@
+- *
+- * For ASICs need to disable SMC first
+- */
+-static void amdgpu_device_smu_fini_early(struct amdgpu_device *adev)
+-{
+-	int i;
+-
+-	if (amdgpu_ip_version(adev, GC_HWIP, 0) > IP_VERSION(9, 0, 0))
+-		return;
+-
+-	for (i = 0; i < adev->num_ip_blocks; i++) {
+-		if (!adev->ip_blocks[i].status.hw)
+-			continue;
+-		if (adev->ip_blocks[i].version->type == AMD_IP_BLOCK_TYPE_SMC) {
+-			amdgpu_ip_block_hw_fini(&adev->ip_blocks[i]);
+-			break;
+-		}
+-	}
+-}
+-
+-static int amdgpu_device_ip_fini_early(struct amdgpu_device *adev)
++ *
++ * For ASICs need to disable SMC first
++ */
++static int amdgpu_device_smu_fini_early(struct amdgpu_device *adev)
++{
++	int i;
++
++	if (amdgpu_ip_version(adev, GC_HWIP, 0) > IP_VERSION(9, 0, 0))
++		return 0;
++
++	for (i = 0; i < adev->num_ip_blocks; i++) {
++		if (!adev->ip_blocks[i].status.hw)
++			continue;
++		if (adev->ip_blocks[i].version->type == AMD_IP_BLOCK_TYPE_SMC) {
++			return amdgpu_ip_block_hw_fini(&adev->ip_blocks[i]);
++		}
++	}
++	return 0;
++}
++
++static int amdgpu_device_ip_fini_early(struct amdgpu_device *adev)
+@@ -2872,59 +2874,69 @@
+-{
+-	int i, r;
+-
+-	for (i = 0; i < adev->num_ip_blocks; i++) {
+-		if (!adev->ip_blocks[i].version)
+-			continue;
+-		if (!adev->ip_blocks[i].version->funcs->early_fini)
+-			continue;
+-
+-		r = adev->ip_blocks[i].version->funcs->early_fini(&adev->ip_blocks[i]);
+-		if (r) {
+-			dev_dbg(adev->dev,
+-				"early_fini of IP block <%s> failed %d\n",
+-				adev->ip_blocks[i].version->funcs->name, r);
+-		}
+-	}
+-
+-	amdgpu_amdkfd_suspend(adev, true);
+-	amdgpu_amdkfd_teardown_processes(adev);
+-	amdgpu_userq_suspend(adev);
+-
+-	/* Workaround for ASICs need to disable SMC first */
+-	amdgpu_device_smu_fini_early(adev);
+-
+-	for (i = adev->num_ip_blocks - 1; i >= 0; i--) {
+-		if (!adev->ip_blocks[i].status.hw)
+-			continue;
+-
+-		amdgpu_ip_block_hw_fini(&adev->ip_blocks[i]);
+-	}
+-
+-	if (amdgpu_sriov_vf(adev)) {
+-		if (amdgpu_virt_release_full_gpu(adev, false))
+-			dev_err(adev->dev,
+-				"failed to release exclusive mode on fini\n");
+-	}
+-
+-	/*
+-	 * Driver reload on the APU can fail due to firmware validation because
+-	 * the PSP is always running, as it is shared across the whole SoC.
+-	 * This same issue does not occur on dGPU because it has a mechanism
+-	 * that checks whether the PSP is running. A solution for those issues
+-	 * in the APU is to trigger a GPU reset, but this should be done during
+-	 * the unload phase to avoid adding boot latency and screen flicker.
+-	 * GFX V11 has GC block as default off IP. Every time AMDGPU driver sends
+-	 * a request to PMFW to unload MP1, PMFW will put GC in reset and power down
+-	 * the voltage. Hence, skipping reset for APUs with GFX V11 or later.
+-	 */
+-	if ((adev->flags & AMD_IS_APU) && !adev->gmc.is_app_apu &&
+-		amdgpu_ip_version(adev, GC_HWIP, 0) < IP_VERSION(11, 0, 0)) {
+-		r = amdgpu_asic_reset(adev);
+-		if (r)
+-			dev_err(adev->dev, "asic reset on %s failed\n", __func__);
+-	}
+-
+-	return 0;
+-}
+-
+-/**
++{
++	int i, r, ret = 0;
++
++	for (i = 0; i < adev->num_ip_blocks; i++) {
++		if (!adev->ip_blocks[i].version)
++			continue;
++		if (!adev->ip_blocks[i].version->funcs->early_fini)
++			continue;
++
++		r = adev->ip_blocks[i].version->funcs->early_fini(&adev->ip_blocks[i]);
++		if (r) {
++			if (!ret)
++				ret = r;
++			dev_dbg(adev->dev,
++				"early_fini of IP block <%s> failed %d\n",
++				adev->ip_blocks[i].version->funcs->name, r);
++		}
++	}
++
++	r = amdgpu_amdkfd_suspend(adev, true);
++	if (r && !ret)
++		ret = r;
++	amdgpu_amdkfd_teardown_processes(adev);
++	r = amdgpu_userq_suspend(adev);
++	if (r && !ret)
++		ret = r;
++
++	/* Workaround for ASICs need to disable SMC first */
++	r = amdgpu_device_smu_fini_early(adev);
++	if (r && !ret)
++		ret = r;
++
++	for (i = adev->num_ip_blocks - 1; i >= 0; i--) {
++		if (!adev->ip_blocks[i].status.hw)
++			continue;
++
++		r = amdgpu_ip_block_hw_fini(&adev->ip_blocks[i]);
++		if (r && !ret)
++			ret = r;
++	}
++
++	if (amdgpu_sriov_vf(adev)) {
++		if (amdgpu_virt_release_full_gpu(adev, false))
++			dev_err(adev->dev,
++				"failed to release exclusive mode on fini\n");
++	}
++
++	/*
++	 * Driver reload on the APU can fail due to firmware validation because
++	 * the PSP is always running, as it is shared across the whole SoC.
++	 * This same issue does not occur on dGPU because it has a mechanism
++	 * that checks whether the PSP is running. A solution for those issues
++	 * in the APU is to trigger a GPU reset, but this should be done during
++	 * the unload phase to avoid adding boot latency and screen flicker.
++	 * GFX V11 has GC block as default off IP. Every time AMDGPU driver sends
++	 * a request to PMFW to unload MP1, PMFW will put GC in reset and power down
++	 * the voltage. Hence, skipping reset for APUs with GFX V11 or later.
++	 */
++	if ((adev->flags & AMD_IS_APU) && !adev->gmc.is_app_apu &&
++		amdgpu_ip_version(adev, GC_HWIP, 0) < IP_VERSION(11, 0, 0)) {
++		r = amdgpu_asic_reset(adev);
++		if (r)
++			dev_err(adev->dev, "asic reset on %s failed\n", __func__);
++	}
++
++	return ret;
++}
++
++/**
+@@ -4271,54 +4283,58 @@
+- */
+-void amdgpu_device_fini_hw(struct amdgpu_device *adev)
+-{
+-	dev_info(adev->dev, "finishing device.\n");
+-	flush_delayed_work(&adev->delayed_init_work);
+-
+-	if (adev->mman.initialized)
+-		drain_workqueue(adev->mman.bdev.wq);
+-
+-	adev->shutdown = true;
+-
+-	unregister_pm_notifier(&adev->pm_nb);
+-
+-	/* make sure IB test finished before entering exclusive mode
+-	 * to avoid preemption on IB test
+-	 */
+-	if (amdgpu_sriov_vf(adev)) {
+-		amdgpu_virt_request_full_gpu(adev, false);
+-		amdgpu_virt_fini_data_exchange(adev);
+-	}
+-
+-	amdgpu_device_set_pg_state(adev, AMD_PG_STATE_UNGATE);
+-	amdgpu_device_set_cg_state(adev, AMD_CG_STATE_UNGATE);
+-
+-	/* disable all interrupts */
+-	amdgpu_irq_disable_all(adev);
+-	if (adev->mode_info.mode_config_initialized) {
+-		if (!drm_drv_uses_atomic_modeset(adev_to_drm(adev)))
+-			drm_helper_force_disable_all(adev_to_drm(adev));
+-		else
+-			drm_atomic_helper_shutdown(adev_to_drm(adev));
+-	}
+-	amdgpu_fence_driver_hw_fini(adev);
+-
+-	amdgpu_device_sys_interface_fini(adev);
+-
+-	/* disable ras feature must before hw fini */
+-	amdgpu_ras_pre_fini(adev);
+-
+-	amdgpu_ttm_disable_buffer_funcs(adev);
+-
+-	/*
+-	 * device went through surprise hotplug; we need to destroy topology
+-	 * before ip_fini_early to prevent kfd locking refcount issues by calling
+-	 * amdgpu_amdkfd_suspend()
+-	 */
+-	if (pci_dev_is_disconnected(adev->pdev))
+-		amdgpu_amdkfd_device_fini_sw(adev);
+-
+-	amdgpu_coredump_fini(adev);
+-	amdgpu_device_ip_fini_early(adev);
+-
+-	amdgpu_irq_fini_hw(adev);
+-
++ */
++void amdgpu_device_fini_hw(struct amdgpu_device *adev)
++{
++	int r;
++
++	dev_info(adev->dev, "finishing device.\n");
++	flush_delayed_work(&adev->delayed_init_work);
++
++	if (adev->mman.initialized)
++		drain_workqueue(adev->mman.bdev.wq);
++
++	adev->shutdown = true;
++
++	unregister_pm_notifier(&adev->pm_nb);
++
++	/* make sure IB test finished before entering exclusive mode
++	 * to avoid preemption on IB test
++	 */
++	if (amdgpu_sriov_vf(adev)) {
++		amdgpu_virt_request_full_gpu(adev, false);
++		amdgpu_virt_fini_data_exchange(adev);
++	}
++
++	amdgpu_device_set_pg_state(adev, AMD_PG_STATE_UNGATE);
++	amdgpu_device_set_cg_state(adev, AMD_CG_STATE_UNGATE);
++
++	/* disable all interrupts */
++	amdgpu_irq_disable_all(adev);
++	if (adev->mode_info.mode_config_initialized) {
++		if (!drm_drv_uses_atomic_modeset(adev_to_drm(adev)))
++			drm_helper_force_disable_all(adev_to_drm(adev));
++		else
++			drm_atomic_helper_shutdown(adev_to_drm(adev));
++	}
++	amdgpu_fence_driver_hw_fini(adev);
++
++	amdgpu_device_sys_interface_fini(adev);
++
++	/* disable ras feature must before hw fini */
++	amdgpu_ras_pre_fini(adev);
++
++	amdgpu_ttm_disable_buffer_funcs(adev);
++
++	/*
++	 * device went through surprise hotplug; we need to destroy topology
++	 * before ip_fini_early to prevent kfd locking refcount issues by calling
++	 * amdgpu_amdkfd_suspend()
++	 */
++	if (pci_dev_is_disconnected(adev->pdev))
++		amdgpu_amdkfd_device_fini_sw(adev);
++
++	amdgpu_coredump_fini(adev);
++	r = amdgpu_device_ip_fini_early(adev);
++	if (r && adev->family == AMDGPU_FAMILY_VI)
++		dev_err(adev->dev, "early teardown failed: %d; physical retirement unqualified\n", r);
++
++	amdgpu_irq_fini_hw(adev);
++
+diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_drv.c b/drivers/gpu/drm/amd/amdgpu/amdgpu_drv.c
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu_drv.c
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_drv.c
+@@ -2579,7 +2579,9 @@
+-	 * StatusTransactions Pending bit.
+-	 */
+-	pci_disable_device(pdev);
+-	pci_wait_for_pending_transaction(pdev);
+-}
+-
+-static void
++	 * StatusTransactions Pending bit.
++	 */
++	pci_disable_device(pdev);
++	if (!pci_wait_for_pending_transaction(pdev) &&
++	    adev->family == AMDGPU_FAMILY_VI)
++		dev_err(&pdev->dev, "PCI pending transaction check failed after unload\n");
++}
++
++static void
