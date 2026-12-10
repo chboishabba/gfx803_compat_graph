@@ -44,3 +44,22 @@ The VI KFD allocation/map/import target entries now use existing DRM unplug SRCU
 Outer caller edge: kfd_chardev.c::{kfd_ioctl_alloc_memory_of_gpu,kfd_ioctl_import_dmabuf} installs IDR handles after the protected lower call; kfd_ioctl_map_memory_to_gpu performs final sync and per-target TLB flush outside it, and create_queue/acquire_vm are distinct publication sites. These must be included in the eventual whole-parent transaction; a local wrapper or global SRCU grace period alone does not cover them. Existing direct userspace doorbells and asynchronous GPU jobs also require independent hardware retirement. CPU-only control-flow fixture 24/24, no native acceptance.
 
 Outer VM acquisition, queue creation, allocation/import handle installation, and single-local-VI map through final sync/TLB flush are now covered by the same scoped candidate. This supersedes the earlier note that these selected outer operations were wholly outside the gate. Cross-device/import exporter, update-queue, mmap doorbells, asynchronous writers and mandatory parent teardown remain unqualified. The original void flush is not a fresh physical completion receipt.
+
+
+### Max-cut completion: mandatory lifetime domination, not an additional gate
+
+The minimum ownership obligation is uninterrupted validity of the exact allocation, DMA mapping, domain, allocator and identifier chain through qualified physical cessation and actual release. Independence from the destructible parent is needed wherever that parent can otherwise be destroyed first; an independently allocated parallel manager is not intrinsically required if every destructive entry is demonstrably dominated by cessation and release. Neither route currently closes the mandatory failure path. Choose the existing-parent ordering route first when supported by the original owner; do not transplant generic IOMMU or TTM ownership merely to satisfy an abstract ledger.
+
+| Existing obligation | Native closure and acceptance boundary |
+|---|---|
+| Whole-parent exclusion | Close the full registered IP and software producer inventory, including deferred work, direct userspace publication, imports/peers, and reset/suspend/remove. Validate native synchronization, unwind and bounded progress. The current outer map restriction is keyed to the source VI requester; it is not proof of every mapping targeting VI from a non-VI source. |
+| IOVA/domain lifetime | Prove actual DMA unmap and outstanding-transaction retirement precede irreversible domain/IOVA destruction, or provide an owner-supported lifetime extension through those events. Device, group, and SG object references alone do not establish this. |
+| GTT/VRAM/PT lifetime | Prove exact backing/translation and identifier ownership survives until the last physical accessor retires, including mandatory TTM and IP teardown; release in the original owner dependency order. |
+| Positive ASIC cessation | Bind completion evidence to the actual registered engine/requester and current generation. Neither an idle-looking register, software fence, reset return, SRCU grace period nor host-only blocking is sufficient for the complete local and host scope. |
+| Mandatory notifier | Prove the original secondary-access update before returning success, under both normal and mandatory failure circumstances. Nonblockable retry does not discharge a later blockable or release callback. Page retention is not an alternative to the required access exclusion. |
+
+The separately excluded VI USERPTR refusal control already exists; it may reduce the diagnostic workload but is not a repair of previously published mappings or other access paths. Do not promote it to the normal profile as a completion shortcut. The existing parent-unplug candidate is likewise scoped to the selected entries, not a generic parent lifetime proof.
+
+External API contracts: Linux HMM https://docs.kernel.org/mm/hmm.html ; DRM unplug https://docs.kernel.org/7.2/gpu/drm-internals.html ; PCI driver teardown https://docs.kernel.org/7.0/PCI/pci.html ; PCI error recovery https://docs.kernel.org/PCI/pci-error-recovery.html . These specify required behavior and recovery interfaces, not positive Polaris-specific cessation evidence.
+
+This checkpoint is a source/specification audit only. No native code, qualification status, physical receipt, or readmission is changed. G0 remains unexecuted without the exact donors; G2/G3 and G4 native acceptance remain open.
