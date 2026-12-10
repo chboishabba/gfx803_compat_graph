@@ -10,9 +10,9 @@ diff --git a/drivers/gpu/drm/amd/amdkfd/kfd_device.c b/drivers/gpu/drm/amd/amdkf
 --- a/drivers/gpu/drm/amd/amdkfd/kfd_device.c
 +++ b/drivers/gpu/drm/amd/amdkfd/kfd_device.c
 @@ -1078,24 +1078,28 @@
--	return false;
--}
--
+ 	return false;
+ }
+ 
 -void kgd2kfd_suspend(struct kfd_dev *kfd, bool suspend_proc)
 -{
 -	struct kfd_node *node;
@@ -30,13 +30,6 @@ diff --git a/drivers/gpu/drm/amd/amdkfd/kfd_device.c b/drivers/gpu/drm/amd/amdkf
 -		if (ret)
 -			kfd_gtt_sa_retirement_uncertain(node, ret);
 -	}
--}
--
--int kgd2kfd_resume(struct kfd_dev *kfd, bool resume_proc)
--{
-+	return false;
-+}
-+
 +int kgd2kfd_suspend(struct kfd_dev *kfd, bool suspend_proc)
 +{
 +	struct kfd_node *node;
@@ -58,17 +51,17 @@ diff --git a/drivers/gpu/drm/amd/amdkfd/kfd_device.c b/drivers/gpu/drm/amd/amdkf
 +		}
 +	}
 +	return first;
-+}
-+
-+int kgd2kfd_resume(struct kfd_dev *kfd, bool resume_proc)
-+{
+ }
+ 
+ int kgd2kfd_resume(struct kfd_dev *kfd, bool resume_proc)
+ {
 diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd.c b/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd.c
 --- a/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd.c
 +++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd.c
 @@ -274,14 +274,13 @@
--	kgd2kfd_teardown_processes(adev);
--}
--
+ 	kgd2kfd_teardown_processes(adev);
+ }
+ 
 -void amdgpu_amdkfd_suspend(struct amdgpu_device *adev, bool suspend_proc)
 -{
 -	if (adev->kfd.dev) {
@@ -77,12 +70,6 @@ diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd.c b/drivers/gpu/drm/amd/am
 -		else
 -			kgd2kfd_suspend(adev->kfd.dev, suspend_proc);
 -	}
--}
--
--int amdgpu_amdkfd_resume(struct amdgpu_device *adev, bool resume_proc)
-+	kgd2kfd_teardown_processes(adev);
-+}
-+
 +int amdgpu_amdkfd_suspend(struct amdgpu_device *adev, bool suspend_proc)
 +{
 +	if (!adev->kfd.dev)
@@ -90,67 +77,49 @@ diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd.c b/drivers/gpu/drm/amd/am
 +	if (adev->in_s0ix)
 +		return kgd2kfd_stop_sched_all_nodes(adev->kfd.dev);
 +	return kgd2kfd_suspend(adev->kfd.dev, suspend_proc);
-+}
-+
-+int amdgpu_amdkfd_resume(struct amdgpu_device *adev, bool resume_proc)
+ }
+ 
+ int amdgpu_amdkfd_resume(struct amdgpu_device *adev, bool resume_proc)
 diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd.h b/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd.h
 --- a/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd.h
 +++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd.h
 @@ -165,7 +165,7 @@
--void amdgpu_amdkfd_fini(void);
--void amdgpu_amdkfd_teardown_processes(struct amdgpu_device *adev);
--
+ void amdgpu_amdkfd_fini(void);
+ void amdgpu_amdkfd_teardown_processes(struct amdgpu_device *adev);
+ 
 -void amdgpu_amdkfd_suspend(struct amdgpu_device *adev, bool suspend_proc);
--int amdgpu_amdkfd_resume(struct amdgpu_device *adev, bool resume_proc);
--void amdgpu_amdkfd_suspend_process(struct amdgpu_device *adev);
--int amdgpu_amdkfd_resume_process(struct amdgpu_device *adev);
-+void amdgpu_amdkfd_fini(void);
-+void amdgpu_amdkfd_teardown_processes(struct amdgpu_device *adev);
-+
 +int amdgpu_amdkfd_suspend(struct amdgpu_device *adev, bool suspend_proc);
-+int amdgpu_amdkfd_resume(struct amdgpu_device *adev, bool resume_proc);
-+void amdgpu_amdkfd_suspend_process(struct amdgpu_device *adev);
-+int amdgpu_amdkfd_resume_process(struct amdgpu_device *adev);
+ int amdgpu_amdkfd_resume(struct amdgpu_device *adev, bool resume_proc);
+ void amdgpu_amdkfd_suspend_process(struct amdgpu_device *adev);
+ int amdgpu_amdkfd_resume_process(struct amdgpu_device *adev);
 @@ -442,7 +442,7 @@
--bool kgd2kfd_device_init(struct kfd_dev *kfd,
--			 const struct kgd2kfd_shared_resources *gpu_resources);
--void kgd2kfd_device_exit(struct kfd_dev *kfd);
+ bool kgd2kfd_device_init(struct kfd_dev *kfd,
+ 			 const struct kgd2kfd_shared_resources *gpu_resources);
+ void kgd2kfd_device_exit(struct kfd_dev *kfd);
 -void kgd2kfd_suspend(struct kfd_dev *kfd, bool suspend_proc);
--int kgd2kfd_resume(struct kfd_dev *kfd, bool resume_proc);
--void kgd2kfd_suspend_process(struct kfd_dev *kfd);
--int kgd2kfd_resume_process(struct kfd_dev *kfd);
-+bool kgd2kfd_device_init(struct kfd_dev *kfd,
-+			 const struct kgd2kfd_shared_resources *gpu_resources);
-+void kgd2kfd_device_exit(struct kfd_dev *kfd);
 +int kgd2kfd_suspend(struct kfd_dev *kfd, bool suspend_proc);
-+int kgd2kfd_resume(struct kfd_dev *kfd, bool resume_proc);
-+void kgd2kfd_suspend_process(struct kfd_dev *kfd);
-+int kgd2kfd_resume_process(struct kfd_dev *kfd);
+ int kgd2kfd_resume(struct kfd_dev *kfd, bool resume_proc);
+ void kgd2kfd_suspend_process(struct kfd_dev *kfd);
+ int kgd2kfd_resume_process(struct kfd_dev *kfd);
 @@ -496,8 +496,9 @@
--{
--}
--
+ {
+ }
+ 
 -static inline void kgd2kfd_suspend(struct kfd_dev *kfd, bool suspend_proc)
 -{
--}
--
--static inline int kgd2kfd_resume(struct kfd_dev *kfd, bool resume_proc)
-+{
-+}
-+
 +static inline int kgd2kfd_suspend(struct kfd_dev *kfd, bool suspend_proc)
 +{
 +	return 0;
-+}
-+
-+static inline int kgd2kfd_resume(struct kfd_dev *kfd, bool resume_proc)
+ }
+ 
+ static inline int kgd2kfd_resume(struct kfd_dev *kfd, bool resume_proc)
 diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_device.c b/drivers/gpu/drm/amd/amdgpu/amdgpu_device.c
 --- a/drivers/gpu/drm/amd/amdgpu/amdgpu_device.c
 +++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_device.c
 @@ -2823,25 +2823,27 @@
--	return 0;
--}
--
+ 	return 0;
+ }
+ 
 -static void amdgpu_ip_block_hw_fini(struct amdgpu_ip_block *ip_block)
 -{
 -	struct amdgpu_device *adev = ip_block->adev;
@@ -170,12 +139,6 @@ diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_device.c b/drivers/gpu/drm/amd/am
 -	}
 -
 -	ip_block->status.hw = false;
--}
--
--/**
-+	return 0;
-+}
-+
 +static int amdgpu_ip_block_hw_fini(struct amdgpu_ip_block *ip_block)
 +{
 +	struct amdgpu_device *adev = ip_block->adev;
@@ -197,13 +160,13 @@ diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_device.c b/drivers/gpu/drm/amd/am
 +	/* Software disposition, not physical cessation. */
 +	ip_block->status.hw = false;
 +	return r;
-+}
-+
-+/**
+ }
+ 
+ /**
 @@ -2851,21 +2853,21 @@
-- *
-- * For ASICs need to disable SMC first
-- */
+  *
+  * For ASICs need to disable SMC first
+  */
 -static void amdgpu_device_smu_fini_early(struct amdgpu_device *adev)
 -{
 -	int i;
@@ -219,12 +182,6 @@ diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_device.c b/drivers/gpu/drm/amd/am
 -			break;
 -		}
 -	}
--}
--
--static int amdgpu_device_ip_fini_early(struct amdgpu_device *adev)
-+ *
-+ * For ASICs need to disable SMC first
-+ */
 +static int amdgpu_device_smu_fini_early(struct amdgpu_device *adev)
 +{
 +	int i;
@@ -240,11 +197,11 @@ diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_device.c b/drivers/gpu/drm/amd/am
 +		}
 +	}
 +	return 0;
-+}
-+
-+static int amdgpu_device_ip_fini_early(struct amdgpu_device *adev)
+ }
+ 
+ static int amdgpu_device_ip_fini_early(struct amdgpu_device *adev)
 @@ -2872,59 +2874,69 @@
--{
+ {
 -	int i, r;
 -
 -	for (i = 0; i < adev->num_ip_blocks; i++) {
@@ -300,10 +257,6 @@ diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_device.c b/drivers/gpu/drm/amd/am
 -	}
 -
 -	return 0;
--}
--
--/**
-+{
 +	int i, r, ret = 0;
 +
 +	for (i = 0; i < adev->num_ip_blocks; i++) {
@@ -369,13 +322,13 @@ diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_device.c b/drivers/gpu/drm/amd/am
 +	}
 +
 +	return ret;
-+}
-+
-+/**
+ }
+ 
+ /**
 @@ -4271,54 +4283,58 @@
-- */
--void amdgpu_device_fini_hw(struct amdgpu_device *adev)
--{
+  */
+ void amdgpu_device_fini_hw(struct amdgpu_device *adev)
+ {
 -	dev_info(adev->dev, "finishing device.\n");
 -	flush_delayed_work(&adev->delayed_init_work);
 -
@@ -424,12 +377,6 @@ diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_device.c b/drivers/gpu/drm/amd/am
 -
 -	amdgpu_coredump_fini(adev);
 -	amdgpu_device_ip_fini_early(adev);
--
--	amdgpu_irq_fini_hw(adev);
--
-+ */
-+void amdgpu_device_fini_hw(struct amdgpu_device *adev)
-+{
 +	int r;
 +
 +	dev_info(adev->dev, "finishing device.\n");
@@ -482,26 +429,20 @@ diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_device.c b/drivers/gpu/drm/amd/am
 +	r = amdgpu_device_ip_fini_early(adev);
 +	if (r && adev->family == AMDGPU_FAMILY_VI)
 +		dev_err(adev->dev, "early teardown failed: %d; physical retirement unqualified\n", r);
-+
-+	amdgpu_irq_fini_hw(adev);
-+
+ 
+ 	amdgpu_irq_fini_hw(adev);
+ 
 diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_drv.c b/drivers/gpu/drm/amd/amdgpu/amdgpu_drv.c
 --- a/drivers/gpu/drm/amd/amdgpu/amdgpu_drv.c
 +++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_drv.c
 @@ -2579,7 +2579,9 @@
--	 * StatusTransactions Pending bit.
--	 */
--	pci_disable_device(pdev);
+ 	 * StatusTransactions Pending bit.
+ 	 */
+ 	pci_disable_device(pdev);
 -	pci_wait_for_pending_transaction(pdev);
--}
--
--static void
-+	 * StatusTransactions Pending bit.
-+	 */
-+	pci_disable_device(pdev);
 +	if (!pci_wait_for_pending_transaction(pdev) &&
 +	    adev->family == AMDGPU_FAMILY_VI)
 +		dev_err(&pdev->dev, "PCI pending transaction check failed after unload\n");
-+}
-+
-+static void
+ }
+ 
+ static void
