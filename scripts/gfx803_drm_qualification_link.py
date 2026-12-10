@@ -11,7 +11,7 @@ import json
 from pathlib import Path
 import shutil
 
-from gfx803_native_rfc_stage import ROOT, MANIFEST, digest
+from gfx803_native_rfc_stage import ROOT, MANIFEST, digest, verify_staged_tree
 from gfx803_native_qualification_build import checkpoint, run_phase
 from gfx803_drm_qualification_build import OBJECTS, validate_object_coverage
 
@@ -49,6 +49,8 @@ def validate(prior):
         path = ls / rel
         require(path.resolve() == path and ls in path.parents and digest(path) == sha,
                 "staged source changed: " + rel)
+    require(verify_staged_tree(ls, staged) == receipt.get("linux_full_tree_verified"),
+            "complete staged tree was not verified by the prior build")
     require(digest(kb / ".config") == receipt["effective_config_sha256"], "effective config changed")
     for rel, sha in receipt["artifacts"].items():
         path = kb / rel
