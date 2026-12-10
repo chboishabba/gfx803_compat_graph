@@ -57,4 +57,66 @@ class TopologyTest(unittest.TestCase):
             self.assertFalse(r['repeated_snapshot_equal'])
             self.assertFalse(r['candidate_topology_only'])
 
+    def add_iommu(self, cap=(1<<55)|(1<<54), ecap=2):
+        unit = self.root / 'devices/virtual/iommu/dmar0'
+        (unit / 'devices').mkdir(parents=True)
+        (unit / 'intel-iommu').mkdir()
+        (unit / 'devices' / self.bdf).symlink_to(self.dev)
+        (self.dev / 'iommu').symlink_to(unit)
+        (unit / 'intel-iommu/cap').write_text(f'{cap:x}\n')
+        (unit / 'intel-iommu/ecap').write_text(f'{ecap:x}\n')
+        return unit
+    def test_host_capability_no_power_requirement(self):
+        self.add_iommu()
+        (self.dev/'d3cold_allowed').unlink()
+        r=self.report()
+        self.assertTrue(r['host_capability_candidate_only'])
+        self.assertFalse(r['candidate_topology_only'])
+        self.assertFalse(r['host_dma_isolated'])
+        self.assertFalse(r['physical_retirement_certified'])
+    def test_missing_unit_refuses_host_capability(self):
+        self.assertFalse(self.report()['host_capability_candidate_only'])
+    def test_reverse_link_missing(self):
+        unit=self.add_iommu()
+        (unit/'devices'/self.bdf).unlink()
+        self.assertFalse(self.report()['host_capability_candidate_only'])
+    def test_each_capability_is_required(self):
+        unit=self.add_iommu()
+        for cap,ecap in ((1<<55,2),(1<<54,2),((1<<55)|(1<<54),0)):
+            (unit/'intel-iommu/cap').write_text(f'{cap:x}')
+            (unit/'intel-iommu/ecap').write_text(f'{ecap:x}')
+            self.assertFalse(self.report()['host_capability_candidate_only'])
+    def test_malformed_and_all_ones_are_unknown(self):
+        unit=self.add_iommu()
+        for bad in ('ffffffffffffffff','not-hex','10000000000000000'):
+            (unit/'intel-iommu/cap').write_text(bad)
+            r=self.report()
+            self.assertIsNone(r['functions'][self.bdf]['intel_iommu']['read_drain'])
+            self.assertFalse(r['host_capability_candidate_only'])
+    def test_capabilities_are_not_enablement(self):
+        self.add_iommu(ecap=2|4|(1<<29)|(1<<40)|(1<<43))
+        r=self.report(); c=r['functions'][self.bdf]['intel_iommu']
+        for k in ('device_iotlb_support','page_request_support','pasid_support','scalable_mode_support'):
+            self.assertTrue(c[k])
+        self.assertFalse(r['host_dma_isolated'])
+    def test_same_group_companion_refuses_host(self):
+        self.add_iommu()
+        self.add('0000:01:00.1')
+        self.assertFalse(self.report()['host_capability_candidate_only'])
+    def test_separate_group_companion_does_not_decide_host(self):
+        self.add_iommu()
+        other=self.add('0000:01:00.1')
+        group=self.root/'kernel/iommu_groups/8'; (group/'devices').mkdir(parents=True)
+        (group/'type').write_text('DMA\n')
+        (self.group/'devices/0000:01:00.1').unlink()
+        (other/'iommu_group').unlink(); (other/'iommu_group').symlink_to(group)
+        (group/'devices/0000:01:00.1').symlink_to(other)
+        r=self.report()
+        self.assertTrue(r['host_capability_candidate_only'])
+        self.assertFalse(r['candidate_topology_only'])
+        self.assertFalse(r['host_dma_isolated'])
+    def test_lazy_domain_refuses_host_even_with_caps(self):
+        self.add_iommu(); (self.group/'type').write_text('DMA-FQ\n')
+        self.assertFalse(self.report()['host_capability_candidate_only'])
+
 if __name__=='__main__': unittest.main()
