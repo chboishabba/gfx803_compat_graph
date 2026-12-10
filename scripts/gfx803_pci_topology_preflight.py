@@ -58,6 +58,59 @@ def intel_iommu_capabilities(dev, bdf):
                 scalable_mode_support=bit(ecap, 43))
 
 
+POWER_RESOURCE_GROUPS = ("D0", "D1", "D2", "D3hot", "wakeup")
+DMI_FIELDS = ("board_vendor", "board_name", "bios_version", "bios_date")
+
+
+def firmware_power_resources(sysroot, dev):
+    """Observe the kernel's exported ACPI resource links, never evaluate AML.
+
+    None means unavailable or incomplete, not absence of a firmware method.
+    Resource identities are topology, not electrical or wake-exclusion proof.
+    """
+    node = link(dev / "firmware_node")
+    if node is None or not Path(node).is_relative_to(sysroot):
+        return None
+    groups = {}
+    for state in POWER_RESOURCE_GROUPS:
+        directory = Path(node) / ("power_resources_" + state)
+        groups[state] = None
+        try:
+            entries = sorted(directory.iterdir())
+            if not entries or len(entries) > 64:
+                continue
+            targets = [link(entry) for entry in entries]
+            if all(target is not None and Path(target).is_relative_to(sysroot)
+                   for target in targets):
+                groups[state] = sorted(set(targets))
+        except OSError:
+            pass
+    return dict(node=node, resource_sets=groups)
+
+
+def platform_power_inventory(sysroot, bus, records):
+    """Include each companion function and enumerated upstream bridge."""
+    names = set(records)
+    for record in records.values():
+        names.update(record["upstream"] or [])
+    nodes = {name: firmware_power_resources(sysroot, bus / name)
+             for name in sorted(names)}
+    # Reverse relation identifies shared exported resources. Missing links
+    # are unknown: this is not an exhaustive ACPI dependency graph.
+    shared = {}
+    for name, node in nodes.items():
+        if node is None:
+            continue
+        for state, resources in node["resource_sets"].items():
+            for resource in resources or []:
+                shared.setdefault(resource, []).append([name, state])
+    return dict(dmi={field: value(sysroot / "class/dmi/id" / field)
+                     for field in DMI_FIELDS}, nodes=nodes,
+                resource_users=shared,
+                complete_power_coverage=False,
+                wake_exclusion_proven=False)
+
+
 def inventory(sysroot, bdf):
     if not BDF.fullmatch(bdf):
         raise ValueError("canonical lowercase PCI BDF required")
@@ -118,14 +171,15 @@ def inventory(sysroot, bdf):
     if t["path"] != resolved:
         reasons.append("PCI identity changed during snapshot")
     return dict(target=bdf, functions=records, blockers=reasons,
-                host_capability_blockers=host_reasons)
+                host_capability_blockers=host_reasons,
+                platform_power=platform_power_inventory(sysroot, bus, records))
 
 
 def snapshot(sysroot, bdf):
     first = inventory(sysroot, bdf)
     second = inventory(sysroot, bdf)
     stable = first == second
-    return dict(schema="gfx803.pci-topology-preflight.v2", **second,
+    return dict(schema="gfx803.pci-topology-preflight.v3", **second,
                 repeated_snapshot_equal=stable,
                 candidate_topology_only=stable and not second["blockers"],
                 host_capability_candidate_only=(stable and
@@ -138,6 +192,8 @@ def snapshot(sysroot, bdf):
                          "Cached CAP/ECAP bits are capability, not live enablement, bounded drain or isolation.",
                          "Host capability screening does not establish local power isolation or MMU completion.",
                          "Power state and D3cold policy are cached software values, not rail measurements.",
+                         "ACPI resource links are exported dependencies, not a complete rail graph or proof of power removal.",
+                         "Missing ACPI links do not establish absence of _PR3 or wake paths.",
                          "Equal snapshots do not exclude intervening topology changes."])
 
 
