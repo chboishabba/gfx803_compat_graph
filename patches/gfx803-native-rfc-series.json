@@ -61,7 +61,8 @@
       "gfx803-vi-reset-resume-disposition-candidate.patch",
       "gfx803-hws-unqualified-release-refusal-candidate.patch",
       "gfx803-hmm-mapped-sg-escrow-candidate.patch",
-      "gfx803-kfd-parent-unplug-publication-candidate.patch"
+      "gfx803-kfd-parent-unplug-publication-candidate.patch",
+      "gfx803-native-parent-fini-status-joined-candidate.patch"
     ],
     "qualification_patches": [
       "gfx803-tlb-fence-failure-consumer-rfc.patch",
@@ -75,7 +76,8 @@
       "gfx803-vi-reset-resume-disposition-candidate.patch",
       "gfx803-hws-unqualified-release-refusal-candidate.patch",
       "gfx803-hmm-mapped-sg-escrow-candidate.patch",
-      "gfx803-kfd-parent-unplug-publication-candidate.patch"
+      "gfx803-kfd-parent-unplug-publication-candidate.patch",
+      "gfx803-native-parent-fini-status-joined-candidate.patch"
     ],
     "drm_qualification_patches": [
       "gfx803-drm-pasid-close-order-candidate.patch",
@@ -161,7 +163,7 @@
     "GFX8 utility PM4 validates IB and reserves capacity before AQL publication; loader retains both allocations on cache invalidation failure. Postpublication completion and mutex acquisition remain unbounded; no reset or retry on uncertainty.",
     "Private AQL retirement barrier and performance require hardware validation.",
     "Do not clear blocked boot or use this as deploy-ready acceptance.",
-    "Compile-only profile includes seven excluded Linux candidates and FMM candidate; no deployment promotion.",
+    "Compile-only profile includes 13 excluded joined Linux candidates and FMM candidate; no deployment promotion.",
     "Scoped HWS retirement producer and actual TTM DMA-unmap/dirty-unpin consumer are source-only. No completed fault DMA isolation or physical device-parent containment; do not deploy.",
     "Terminal legacy Intel VT-d block/drain candidate invokes checked context and IOTLB read/write drain before PCI unload for known KFD failure. Requires strict translated singleton group without aliases/ATS/PASID; platform qualification and bounded QI failure handling pending. Does not authorize retained parent release: void PCI remove/devres still cannot abort safely, surprise removal and fault process cleanup remain unresolved.",
     "Terminal VM close is source-only; requires one local PDD, paid HWS publication debt, successful known fences, no retained PT error, and unchanged reset generation. Parent resource closure across failed quiesce and void PCI removal/devres is not implemented. Native qualification requires actual Intel IOMMU and IOMMU core compilation.",
@@ -173,6 +175,7 @@
     "HWS-only physical pin retirement remains non-authorizing. Excluded qualification containment gate refuses before terminal close/physical release; mandatory notifier semantics and removal remain open.",
     "Published physical USERPTR SG escrow retains the actual mapped SG and device reference; domain lifetime, GTT/VRAM/PT ownership, and mandatory notifier/parent teardown are unqualified. No mapped escrow release producer.",
     "KFD VI target allocation/map/import use DRM unplug SRCU for covered synchronous publication/unwind; peer source, other publishers, suspend/reset and lockdep remain unqualified. Not a device-wide seal.",
-    "Scoped VI ioctl outer publication joined to existing DRM unplug SRCU through VM acquisition, create queue, allocation/import handle publication and single-local mapping final TLB flush. No full parent seal, PDD lifetime proof, peer/exporter ownership, lockdep or physical completion."
+    "Scoped VI ioctl outer publication joined to existing DRM unplug SRCU through VM acquisition, create queue, allocation/import handle publication and single-local mapping final TLB flush. No full parent seal, PDD lifetime proof, peer/exporter ownership, lockdep or physical completion.",
+    "Joined parent fini candidate retains the existing KFD GTT uncertainty latch and propagates native shutdown status. It does not prevent destructive void parent teardown or qualify ordinary reset/suspend unwind; no physical cessation or release authority. Exact affected-file reference replay and synthetic git apply/CPU wrapper controls only."
   ]
 }
