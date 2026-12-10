@@ -8,7 +8,9 @@ must not modify its public underlying models behind its back.
 from copy import deepcopy
 from dataclasses import dataclass, field
 from gfx803_recovery_device import Device
-from gfx803_recovery_owner import Owner
+from gfx803_recovery_owner import Owner, BackingRange
+from gfx803_recovery_witness import Recovery, Scope
+from gfx803_recovery_generation import State
 
 @dataclass(frozen=True)
 class PhysicalScope:
@@ -85,11 +87,14 @@ class Assembly:
     inventory_epoch: int = 0
     retired_chains: set = field(default_factory=set, init=False)
     terminal_isolated: bool = field(default=False, init=False)
+    retired_chain_history: set = field(default_factory=set, init=False)
+    scope_history: set = field(default_factory=set, init=False)
 
     def __post_init__(self):
         self.chains_to_allocations = {k: frozenset(v) for k,v in self.chains_to_allocations.items()}
         self._check()
         self.inventory_verified = False
+        self.scope_history.update(self.device.snapshot().values())
 
     def _check(self):
         if not self.device.expected or set(self.chains_to_allocations) != set(self.device.expected):
@@ -129,6 +134,12 @@ class Assembly:
 
     def apply(self, chain, event):
         if self.terminal_isolated or chain in self.retired_chains:
+            return False
+        # Reset changes the observation generation, not ownership. Do not
+        # start new work over old-generation backing even if a chain's
+        # supplied software events appear to clear its quarantine.
+        if any(row.generation != self.owner.generation and not row.freed
+               for row in self.owner.records.values()):
             return False
         staged_device = deepcopy(self.device)
         staged_owner = deepcopy(self.owner)
@@ -230,6 +241,11 @@ class Assembly:
                                   self.owner.generation, self.inventory_epoch, closed, refs)
         if not physical_cut_matches(receipt.physical_witnesses, cut_scope):
             return False
+        terminal = physical_cut_terminal(receipt.physical_witnesses)
+        # Terminal requester block or permanent local isolation covers
+        # the entire remaining declared device, not a process component.
+        if terminal and selected != self.device.expected - self.retired_chains:
+            return False
         staged = deepcopy(self.owner)
         for a in refs:
             row = staged.records[a]
@@ -243,7 +259,7 @@ class Assembly:
                 return False
         self.owner = staged
         self.retired_chains.update(selected)
-        self.terminal_isolated |= physical_cut_terminal(receipt.physical_witnesses)
+        self.terminal_isolated |= terminal
         self._invalidate()
         return True
 
@@ -252,5 +268,72 @@ class Assembly:
             raise ValueError("terminally isolated device cannot be rebound")
         if chain in self.retired_chains:
             raise ValueError("retired chain requires fresh ownership inventory")
+        if any(row.generation != self.owner.generation and not row.freed
+               for row in self.owner.records.values()):
+            raise ValueError("old generation backing not retired")
         self.device.rebind(chain,scope)
+        self.scope_history.add(scope)
         self._invalidate()
+
+    def reconstitute(self, *, scopes, nodes, bindings, backing, seq):
+        """Install a fresh declared generation after complete live retirement.
+
+        All old allocation identities remain tombstoned. No previous gate
+        or observation is borrowed. The supplied graph and physical witnesses
+        are model premises, not authenticated native observations.
+        """
+        self._check()
+        if (self.terminal_isolated or self.device.faulted or self.owner.device_faulted
+                or self.retired_chains != set(self.device.expected)
+                or type(seq) is not int or seq <= self.device.last_seq):
+            return False
+        gen = self.owner.generation
+        if any(not row.freed or not row.retired or row.generation >= gen
+               for row in self.owner.records.values()):
+            return False
+        if not all(isinstance(x, dict) for x in (scopes, nodes, bindings, backing)):
+            return False
+        keys = set(scopes)
+        if (not keys or keys != set(nodes) or keys != set(bindings)
+                or keys & (self.retired_chain_history | self.retired_chains)
+                or any(not isinstance(k, str) or not k for k in keys)):
+            return False
+        if any(not isinstance(v, Scope) for v in scopes.values()):
+            return False
+        # Identity cookies are distinct from physical ranges and PASID
+        # numbers, which may be reused only after retirement.
+        history = self.scope_history | set(self.device.snapshot().values())
+        fields = ("vm", "queue", "bo", "backing", "mapping", "fence",
+                  "graphics_context", "compute_context")
+        for name in fields:
+            old = {getattr(v, name) for v in history}
+            if any(getattr(v, name) in old for v in scopes.values()):
+                return False
+        try:
+            refs = {k: frozenset(bindings[k]) for k in keys}
+            if set(backing) != set().union(*refs.values()):
+                return False
+            if any(not isinstance(v, BackingRange) for v in backing.values()):
+                return False
+            owner = Owner(self.owner.boot, self.owner.device, gen)
+            owner.released = self.owner.released | set(self.owner.records)
+            for allocation, interval in backing.items():
+                owner.register(allocation, backing=interval)
+            epoch = max(r.epoch for r in self.device.chains.values()) + 1
+            chains = {k: Recovery(scopes[k], state=State(gen), epoch=epoch,
+                                  nodes=tuple(nodes[k]), last_seq=seq)
+                      for k in keys}
+            device = Device(chains, frozenset(keys),
+                            inventory_epoch=self.device.inventory_epoch + 1,
+                            last_seq=seq)
+            candidate = Assembly(device, owner, refs)
+        except (ValueError, TypeError, AttributeError):
+            return False
+        self.retired_chain_history.update(self.retired_chains)
+        self.scope_history.update(history)
+        self.scope_history.update(scopes.values())
+        self.device, self.owner = candidate.device, candidate.owner
+        self.chains_to_allocations = candidate.chains_to_allocations
+        self.retired_chains.clear()
+        self._invalidate()
+        return True

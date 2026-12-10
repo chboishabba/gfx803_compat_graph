@@ -5,7 +5,7 @@ import unittest
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"scripts"))
 from gfx803_hiq_lifetime import Allocation
 from gfx803_recovery_device import Device
-from gfx803_recovery_owner import Owner
+from gfx803_recovery_owner import Owner, BackingRange
 from gfx803_recovery_witness import Scope,Recovery
 from gfx803_recovery_assembly import (Assembly, RetirementReceipt, PhysicalScope,
     PhysicalWitness, physical_cut_matches, physical_cut_terminal, _PHYSICAL_MECHANISMS)
@@ -179,9 +179,16 @@ class WeldTests(unittest.TestCase):
 
     def test_terminal_host_cut_is_not_reset_or_rebind(self):
         self.a.exposed(self.aa, hqd=True)
-        receipt = self.receipt()
+        partial = self.receipt()
+        terminal = tuple(replace(w, mechanism="terminal-requester-block-drain")
+                         if w.role == "host" else w for w in partial.physical_witnesses)
+        self.assertFalse(self.a.retire_transaction(replace(partial, physical_witnesses=terminal)))
+        receipt = self.receipt(chain=frozenset({"a","b"}),
+                               allocations=frozenset({self.aa,self.bb}))
         terminal = tuple(replace(w, mechanism="terminal-requester-block-drain")
                          if w.role == "host" else w for w in receipt.physical_witnesses)
+        # Both disconnected components must be covered by the whole-device
+        # terminal receipt; the closure of the union is still exact.
         self.assertTrue(self.a.retire_transaction(replace(receipt, physical_witnesses=terminal)))
         self.assertTrue(self.a.terminal_isolated)
         self.assertFalse(self.a.reset(100))
@@ -191,6 +198,79 @@ class WeldTests(unittest.TestCase):
             self.a.rebind("b", self.scopes["b"])
         with self.assertRaises(ValueError):
             self.a.exposed(self.bb)
+
+
+    def fresh_args(self):
+        scope = Scope("boot","gpu",7,"vm-new","q-new","bo-new","back-new",
+                      "pte-new","f-new","gfx-new","compute-new")
+        a = Allocation("boot","gpu",self.a.owner.generation,3,"mqd")
+        return dict(scopes={"c":scope}, nodes={"c":("new-node",)},
+                    bindings={"c":(a,)}, backing={a:BackingRange("vram",0,4096)},
+                    seq=100)
+
+    def test_reconstitution_requires_retirement_and_reset(self):
+        self.assertFalse(self.a.reconstitute(**self.fresh_args()))
+        self.a.exposed(self.aa,hqd=True)
+        self.assertTrue(self.a.reset(1))
+        self.seq = 1
+        self.assertFalse(self.send("a","hardware"))
+        with self.assertRaises(ValueError):
+            self.a.rebind("a",self.scopes["a"])
+        self.assertFalse(self.a.reconstitute(**self.fresh_args()))
+        self.assertTrue(self.a.retire_transaction(self.receipt()))
+        self.assertFalse(self.a.reconstitute(**self.fresh_args()))
+        self.assertTrue(self.a.retire_transaction(self.receipt(
+            chain="b", allocations=frozenset({self.bb}))))
+        old_epoch = self.a.inventory_epoch
+        args = self.fresh_args()
+        stale = dict(args, scopes={"c":replace(args["scopes"]["c"], vm="vm")})
+        self.assertFalse(self.a.reconstitute(**stale))
+        self.assertEqual(self.a.inventory_epoch,old_epoch)
+        self.assertTrue(self.a.reconstitute(**args))
+        self.assertEqual(self.a.owner.generation,1)
+        self.assertEqual(self.a.owner.released,{self.aa,self.bb})
+        self.assertEqual(self.a.device.expected,{"c"})
+        self.assertFalse(self.a.admitted())
+        self.assertTrue(self.verify())
+        self.assertFalse(self.a.admitted())
+        self.seq = 100
+        for k in ("hardware","start","writer_release","map_queue",
+                  "invalidation_complete","backing","mapping","fence",
+                  "kfd_resume","graphics","compute","admit"):
+            extra = {"node":"new-node"} if k in ("start","map_queue") else {}
+            self.assertTrue(self.send("c",k,**extra),k)
+        self.assertTrue(self.verify())
+        self.assertTrue(self.a.admitted())
+
+    def test_retire_before_reset_is_not_reconstitution(self):
+        receipt=self.receipt(chain=frozenset({"a","b"}),
+                             allocations=frozenset({self.aa,self.bb}))
+        self.assertTrue(self.a.retire_transaction(receipt))
+        self.assertFalse(self.a.reconstitute(**self.fresh_args()))
+
+    def test_terminal_cannot_reconstitute(self):
+        self.assertTrue(self.a.reset(1))
+        receipt=self.receipt(chain=frozenset({"a","b"}),
+                             allocations=frozenset({self.aa,self.bb}))
+        witnesses=tuple(replace(w,mechanism="permanent-local-inaccessibility")
+                        if w.role=="translation" else w
+                        for w in receipt.physical_witnesses)
+        self.assertTrue(self.a.retire_transaction(replace(receipt,physical_witnesses=witnesses)))
+        self.assertFalse(self.a.reconstitute(**self.fresh_args()))
+
+    def test_fresh_backing_inventory_atomic_refusal(self):
+        self.assertTrue(self.a.reset(1))
+        self.assertTrue(self.a.retire_transaction(self.receipt(
+            chain=frozenset({"a","b"}), allocations=frozenset({self.aa,self.bb}))))
+        args=self.fresh_args()
+        alloc=next(iter(args["backing"]))
+        second=Allocation("boot","gpu",1,4,"ib")
+        args["bindings"]["c"]=(alloc,second)
+        args["backing"][second]=BackingRange("vram",2048,8192)
+        epoch=self.a.inventory_epoch
+        self.assertFalse(self.a.reconstitute(**args))
+        self.assertEqual(self.a.inventory_epoch,epoch)
+        self.assertTrue(all(row.freed for row in self.a.owner.records.values()))
 
     def test_physical_cut_complete_route_and_identity(self):
         scope=PhysicalScope("boot","dev",0,1,4,frozenset({"a","b"}),frozenset({"p","q"}))
