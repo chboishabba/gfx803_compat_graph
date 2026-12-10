@@ -100,6 +100,12 @@ See the [integrated physical transaction checkpoint](GFX803_PHYSICAL_TRANSACTION
 
 Keep A+C as the current delivery package. The next native implementation must address C1-C4 together at original leaf owners; do not substitute another status check or move whole destructive finalizers earlier. Do not promote until complete source/build and independent hardware criteria are met. Prior operator 14-patch build and prior source replay are historical. No GPU commands, CI, installation or readmission performed.
 
+### Phase A+C follow-up — original HWS leaf boundary
+
+HWS source refactor separates preparation (existing unmap/query, checks, sequence update) from direct runlist release, retaining the original wrapper's DQM/reset-domain synchronization and existing release semantics. Exact candidate Git blob 25423145900e19c52bfd5343f9701d7c6e2ea97a reconstructed locally, synthetic git apply/postimage passed; 147456/147456 compiled stub equivalence combinations passed. Reproducible test committed. Candidate remains outside both qualification profiles, no independent caller or release authority. See [transaction checkpoint](GFX803_PHYSICAL_TRANSACTION_20261210.md#phase-ac-native-hws-queryrelease-separation-checkpoint) for precise source and test scope; full joined donor replay not established.
+
+A1/A3 remain blocked: actual target donor absent locally, GitHub DNS unavailable, required build tools incomplete. C2 structural HWS separation advanced; original stop/uninit, fence forced-completion and display atomic release paths remain open. C1/C3/C4/C5 exit criteria unchanged. No positive physical evidence or GPU execution. Do not promote this partial refactor or treat it as an independently callable preparation phase. No new milestone; continue A+C as one package.
+
 ### Current priority and blockers
 
 1. A1–A4: complete exact source acquisition and integrated native compilation; current container donor availability is the immediate blocker. Continue offline composition where possible; no need to request a GPU run.
