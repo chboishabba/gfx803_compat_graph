@@ -119,4 +119,57 @@ class TopologyTest(unittest.TestCase):
         self.add_iommu(); (self.group/'type').write_text('DMA-FQ\n')
         self.assertFalse(self.report()['host_capability_candidate_only'])
 
+    def add_firmware(self, dev, name, groups):
+        node = self.root / "devices/acpi" / name
+        node.mkdir(parents=True)
+        (dev / "firmware_node").symlink_to(node)
+        for state, resources in groups.items():
+            directory = node / ("power_resources_" + state)
+            directory.mkdir()
+            for resource in resources:
+                target = self.root / "devices/acpi/resources" / resource
+                target.mkdir(parents=True, exist_ok=True)
+                (directory / resource).symlink_to(target)
+        return node
+
+    def test_power_resource_join_companion_and_bridge(self):
+        companion = self.add('0000:01:00.1')
+        bridge = self.dev.parent
+        (self.bus / bridge.name).symlink_to(bridge)
+        self.add_firmware(self.dev, 'gpu', {'D0':['rail'], 'D3hot':['aux']})
+        self.add_firmware(companion, 'audio', {'D0':['rail'], 'wakeup':['aux']})
+        self.add_firmware(bridge, 'bridge', {'D0':['rail']})
+        r = self.report(); p = r['platform_power']
+        rail = str(self.root / 'devices/acpi/resources/rail')
+        self.assertEqual(p['resource_users'][rail],
+                         [[bridge.name,'D0'],[self.bdf,'D0'],['0000:01:00.1','D0']])
+        self.assertIsNone(p['nodes'][self.bdf]['resource_sets']['wakeup'])
+        self.assertFalse(p['complete_power_coverage'])
+        self.assertFalse(p['wake_exclusion_proven'])
+        self.assertFalse(r['local_power_isolated'])
+
+    def test_missing_power_group_is_unknown(self):
+        self.add_firmware(self.dev, 'gpu', {})
+        p = self.report()['platform_power']
+        self.assertTrue(all(x is None for x in p['nodes'][self.bdf]['resource_sets'].values()))
+        self.assertFalse(p['complete_power_coverage'])
+
+    def test_broken_resource_link_is_unknown_not_partial(self):
+        n = self.add_firmware(self.dev, 'gpu', {'D0':['rail']})
+        (n/'power_resources_D0/broken').symlink_to(self.root/'missing')
+        self.assertIsNone(self.report()['platform_power']['nodes'][self.bdf]['resource_sets']['D0'])
+
+    def test_board_identity_is_passive_metadata(self):
+        dmi = self.root/'class/dmi/id'; dmi.mkdir(parents=True)
+        (dmi/'board_name').write_text('Z270M MORTAR (MS-7A69)\n')
+        p = self.report()['platform_power']
+        self.assertEqual(p['dmi']['board_name'], 'Z270M MORTAR (MS-7A69)')
+        self.assertIsNone(p['dmi']['bios_version'])
+        self.assertFalse(p['wake_exclusion_proven'])
+
+    def test_external_firmware_link_is_unknown(self):
+        with tempfile.TemporaryDirectory() as outside:
+            (self.dev/'firmware_node').symlink_to(outside)
+            self.assertIsNone(self.report()['platform_power']['nodes'][self.bdf])
+
 if __name__=='__main__': unittest.main()
