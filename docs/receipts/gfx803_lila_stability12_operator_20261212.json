@@ -1,0 +1,153 @@
+{
+  "schema": "gfx803.lila.stability12-operator-report.v1",
+  "evidence_class": "operator-reported aggregates and rounded per-step values; raw local artifacts not independently retrieved",
+  "source_head": "294a2d8cc12c0d70277c97b678b5751a1ba6f6c3",
+  "core_head": "2fce981d1a8f872a94d898d766fd5b7e1d2663a0",
+  "boot_id": "84a41ff2-4eab-4a01-8df0-8360affdc1fc",
+  "plan_sha256": "bfff56d18240f9ace388fa88af0ad7a4d2faa0e1b8738caabda77152118a5daa",
+  "output": "/mnt/truenas/comet-net/experiments/x369_native_translation_20261126/step8_stability12_boot84a41ff2",
+  "prepare": {
+    "task": 10131,
+    "exit_returncode": 0,
+    "integrated_cpu_readiness_passed": true,
+    "gpu_children_started": 0
+  },
+  "run": {
+    "task": 10143,
+    "spv_model_passed": true,
+    "spv_local_passed": true,
+    "start": 8,
+    "end": 20,
+    "updates": 12,
+    "tokens": 48384,
+    "charged_seconds": 58.385,
+    "charged_tok_s_reported": 828.71,
+    "resident_tok_s_reported": 1158.42,
+    "setup_seconds": 13.291,
+    "close_seconds": 3.326,
+    "stability_execution_passed": true,
+    "memory_samples_complete": true,
+    "performance_passed": false,
+    "checkpoint_written": false,
+    "hip_synchronized": true,
+    "lease_status": "complete",
+    "group_exit_returncode": 0,
+    "workload_disposition": "performance_refused",
+    "kernel_rows": 0,
+    "kernel_fault_lines": []
+  },
+  "rounded_trace": [
+    {
+      "step": 9,
+      "charged_seconds": 16.875,
+      "source_guard_seconds": 2.11,
+      "vram_used_mib": 2672.9,
+      "gtt_used_mib": 337.2,
+      "hip_peak_mib": 349.8
+    },
+    {
+      "step": 10,
+      "charged_seconds": 3.315,
+      "source_guard_seconds": 1.933,
+      "vram_used_mib": 2726.3,
+      "gtt_used_mib": 337.2,
+      "hip_peak_mib": 417.6
+    },
+    {
+      "step": 11,
+      "charged_seconds": 3.137,
+      "source_guard_seconds": 1.663,
+      "vram_used_mib": 2737.6,
+      "gtt_used_mib": 337.2,
+      "hip_peak_mib": 349.8
+    },
+    {
+      "step": 12,
+      "charged_seconds": 3.269,
+      "source_guard_seconds": 1.831,
+      "vram_used_mib": 2809.5,
+      "gtt_used_mib": 339.2,
+      "hip_peak_mib": 485.6
+    },
+    {
+      "step": 13,
+      "charged_seconds": 3.158,
+      "source_guard_seconds": 1.678,
+      "vram_used_mib": 2785.8,
+      "gtt_used_mib": 337.2,
+      "hip_peak_mib": 349.8
+    },
+    {
+      "step": 14,
+      "charged_seconds": 3.118,
+      "source_guard_seconds": 1.686,
+      "vram_used_mib": 2814.3,
+      "gtt_used_mib": 337.2,
+      "hip_peak_mib": 417.6
+    },
+    {
+      "step": 15,
+      "charged_seconds": 3.393,
+      "source_guard_seconds": 1.783,
+      "vram_used_mib": 2772,
+      "gtt_used_mib": 337.2,
+      "hip_peak_mib": 349.8
+    },
+    {
+      "step": 16,
+      "charged_seconds": 6.217,
+      "source_guard_seconds": 1.836,
+      "vram_used_mib": 2787.1,
+      "gtt_used_mib": 337.2,
+      "hip_peak_mib": 349.8
+    },
+    {
+      "step": 17,
+      "charged_seconds": 3.128,
+      "source_guard_seconds": 1.675,
+      "vram_used_mib": 2797.7,
+      "gtt_used_mib": 339.2,
+      "hip_peak_mib": 349.8
+    },
+    {
+      "step": 18,
+      "charged_seconds": 3.082,
+      "source_guard_seconds": 1.679,
+      "vram_used_mib": 2793.6,
+      "gtt_used_mib": 339.2,
+      "hip_peak_mib": 417.6
+    },
+    {
+      "step": 19,
+      "charged_seconds": 3.114,
+      "source_guard_seconds": 1.668,
+      "vram_used_mib": 2802.1,
+      "gtt_used_mib": 337.2,
+      "hip_peak_mib": 349.8
+    },
+    {
+      "step": 20,
+      "charged_seconds": 6.578,
+      "source_guard_seconds": 1.785,
+      "vram_used_mib": 2798.1,
+      "gtt_used_mib": 337.2,
+      "hip_peak_mib": 485.6
+    }
+  ],
+  "inventory": {
+    "task": 10131,
+    "root": "/mnt/truenas/comet-net/experiments",
+    "payloads": 48,
+    "registered_runs": 43,
+    "logical_bytes": 7233655926,
+    "unique_inode_bytes": 7233655926,
+    "existing_hardlinks": 0,
+    "same_size_review_groups": 10,
+    "reported_errors": 0,
+    "deletion_authorized": false
+  },
+  "terminal_parity_paid": false,
+  "physical_retirement_certified": false,
+  "deployment_authorized": false,
+  "next": "Inspect retained step16 latency and whole-group wall clock; prefer reviewed checkpoint publication/resume and moderate next lifetime before longer campaigns. No GPU rerun or deletion authorized by this receipt."
+}
