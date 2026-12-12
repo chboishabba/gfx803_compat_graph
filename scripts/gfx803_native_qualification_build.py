@@ -183,7 +183,8 @@ def main():
         checkpoint(root, state)
         run_phase(root, state, "kernel-prepare", make + ["prepare"], a.phase_timeout)
         for target in objects:
-            run_phase(root, state, "obj-" + target.replace("/", "_"), make + [target],
+            make_target = ("drivers/gpu/drm/amd/amdgpu/../" + target[len("drivers/gpu/drm/amd/"):]) if (target.startswith("drivers/gpu/drm/amd/") and not target.startswith("drivers/gpu/drm/amd/amdgpu/")) else target
+            run_phase(root, state, "obj-" + target.replace("/", "_"), make + [make_target],
                       a.phase_timeout)
             artifact = kb / target
             if not artifact.is_file() or not artifact.stat().st_size:
