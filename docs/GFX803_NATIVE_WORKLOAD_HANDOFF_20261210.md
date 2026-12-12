@@ -44,3 +44,18 @@ python3 scripts/gfx803_joined_qualification_link.py \
 ```
 
 No promotion of profiles or safety claims. Next actual evidence: link receipt and any failure log, exact local patch/build-runner diff and raw original build receipt. Original workload recovery remains dependent on native and runtime qualification rather than new PM research.
+
+## Joined linkage result and independent ROCr build — 12 December 2026
+
+The [operator-reported linked receipt](receipts/gfx803_joined_operator_linkage_20261212.json) (d52c83d7f46bb6683968587d5806e4a9ff0319b3) records 26/26 unchanged objects, vmlinux and amdgpu.ko hashes, original receipt binding and effective config. The 3600 s module phase timeout was recovered with the existing in-place continuation at 7200 s; both phases passed in the final attempt. Do not rebuild or relocate the successful Linux output. This closes the reported joined native linkage sub-deliverable for CachyOS 7.3.0-2 with six local fixes. Raw original and link receipts and the 235-line local diff remain unavailable here (file:// workstation paths are not uploaded files); upstream reconciliation and exact deployed-source equivalence remain open.
+
+The independent [ROCr qualification build runner](../scripts/gfx803_rocr_qualification_build.py) (4194aa690df73a2fa4cc184cf1b7398365fce45b, blob cd7e08202ffd00cdf8941337dbdd992a37f0e992) reuses the existing ordered staging and build helpers, without making a Linux copy or invoking Kbuild. It builds hsakmt and hsa-runtime64, checks the CMake cache and complete staged source identity and records archive/ELF artifact digests; no install or GPU use. Local syntax check and four fixture tests passed (real minimal CMake targets using stubbed stage/receipt helpers, plus malformed archive, absent library and external symlink rejection; 0.706 s). Actual ROCr donor and compiler configuration not available here; this is not ROCr build evidence.
+
+Use the existing modified local checkout, the actual Schaka prerequisite-applied ROCr donor and its matching compiler/dependency CMake arguments. Fetch only the new runner without discarding local edits. Do not apply the Schaka prerequisites twice or introduce the excluded EOP retry/proceed or queue-size cap. Example:
+```bash
+python3 scripts/gfx803_rocr_qualification_build.py \
+  --rocr-source "$ROCR_SOURCE" \
+  --out "/var/tmp/gfx803_rocr_qual_$(date +%Y%m%d_%H%M%S)" \
+  --jobs 6 --phase-timeout 7200
+```
+Add required donor-specific --rocr-cmake-arg values from the existing build environment, not guessed defaults. Return the receipt and failing phase log if any. No GPU-bearing run, deployment, same-boot admission or native recovery claim. Original workload host readiness and applicable native regressions next; no further speculative PM patching.
