@@ -1,0 +1,53 @@
+{
+  "schema": "gfx803.lila.stability5m-partial-operator-report.v1",
+  "evidence_class": "operator report; raw local artifacts not independently retrieved",
+  "source_head": "055565a555f4017b0bb6499cecb813707f3a7d1e",
+  "boot_id": "84a41ff2-4eab-4a01-8df0-8360affdc1fc",
+  "plan_sha256": "0d2770e541458e0bacc1df66eda1234c3fd7490fe2e3c1d4af2794c9d2397e69",
+  "prepare": {
+    "task": 10173,
+    "passed": true
+  },
+  "run": {
+    "task": 10177,
+    "planned_updates": 88,
+    "completed_updates": 54,
+    "completed_step_range": [
+      9,
+      62
+    ],
+    "target_tokens": 217728,
+    "vulkan_submissions_reported": 7566,
+    "max_submit_seconds_reported": 0.04945,
+    "hip_peak_mib_range_reported": [
+      349.8,
+      417.6
+    ],
+    "hip_peak_reserved_bytes_reported": 578813952,
+    "first_refusal_step": 63,
+    "first_refusal": "exact registered baseline and committed banks",
+    "failed_predicate": "unknown",
+    "vulkan_handles_close_returned_reported": true,
+    "kernel_fault_lines": [],
+    "kernel_rows": 0,
+    "lease_status": "blocked",
+    "exit_returncode": 1,
+    "error_type": "ValueError",
+    "hip_pid": 519248,
+    "native_pid": 519582,
+    "leader_reaped": true,
+    "group_absent": true,
+    "terminal_checkpoint_published": false,
+    "stability_full_horizon_passed": false,
+    "physical_retirement_certified": false
+  },
+  "next": {
+    "offline_audit_commit": "7c00da154ede38b9888756bd58c344b86085f857",
+    "diagnostic_pr": 13,
+    "diagnostic_head": "b540da4dfa60b2cb6064f26cc4825e2f17a0a3bf",
+    "source_sealed": false,
+    "integrated_cpu_tests_executed": false,
+    "gpu_retry_authorized": false
+  },
+  "lease_modified": false
+}
