@@ -29,3 +29,18 @@ No GPU-bearing command is requested now. Admission needs current source/binary i
 ## Acceptance ordering
 
 Actual donor stage -> changed-object compile -> linked native kernel and ROCr artifacts -> relevant native regressions and identity review -> existing workload host readiness -> independently admitted original workload qualification. Stop at first missing prerequisite or failure and retain the receipt. No new abstract model required for this execution step.
+
+## Operator-reported joined build result and linkage continuation — 12 December 2026
+
+Operator reports local checkout /mnt/truenas/comet-net/gfx803_compat_graph_e8c9f45a based on 700f62cf, donor /var/tmp/linux_v73_donor/cachyos-7.3.0-2, successful 30/30 patch staging and 28/28 build phases including 26/26 objects (13 AMDGPU, 10 AMDKFD, one Polaris BACO, two IOMMU). Preserved prior /var/tmp/gfx803_joined_objects_20261210_212742/native-build-receipt.json; reported full tree SHA-256 88b8a2ed52e7404d886e55e494623f97b97b7a5a3b959b142d571d795c280bf4, 96049 files. Scope objects-only, no linkage, KUnit, ROCr build, deployment, GPU execution, physical acceptance or same-boot admission. Raw receipt and six locally edited files are not available in assistant runtime; the remote PR head before this round was still 700f62cf, so the reported fixes are not yet reconciled into the remote ordered patch bytes. Keep local modifications and export exact diff and raw receipt. This is operator-reported evidence for the stated donor, not verified deployed source identity.
+
+New [joined qualification link continuation](../scripts/gfx803_joined_qualification_link.py) (8f9aa3f6dd887e90fe7c6e35634bc6e2be6b4bec; blob c44e043a7d20e3cacf580222b1e4224c7b874eeb) reuses original stage and build directories and existing continuity helpers. Before and after the build it checks the original receipt, profile, ordered local patch hashes, complete stage identity, config, passed phase logs and original absolute build paths, all targeted ELF object hashes and the three object inventories. It records linked ELF artifacts and fresh attempt receipts separately. On timeout or changed object hashes do not overwrite original evidence; legitimate regenerated objects need separately recorded qualification, not acceptance as unchanged. Local Python syntax check and 10/10 filesystem-backed validator fixture tests with stubbed imported helpers passed; no actual make/link or donor replay in assistant runtime. Use the local modified checkout, not a clean remote checkout that lacks the operator's fixes. Preserve existing build tree and compiler environment; no installation, reboot or GPU access.
+
+```bash
+python3 scripts/gfx803_joined_qualification_link.py \
+  --prior /var/tmp/gfx803_joined_objects_20261210_212742 \
+  --out "/var/tmp/gfx803_joined_link_$(date +%Y%m%d_%H%M%S)" \
+  --jobs 2 --phase-timeout 90
+```
+
+No promotion of profiles or safety claims. Next actual evidence: link receipt and any failure log, exact local patch/build-runner diff and raw original build receipt. Original workload recovery remains dependent on native and runtime qualification rather than new PM research.
