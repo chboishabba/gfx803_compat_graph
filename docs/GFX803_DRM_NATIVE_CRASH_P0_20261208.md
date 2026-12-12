@@ -1,5 +1,84 @@
 # GFX803 P0: DRM native crash, PASID lifetime and retirement (8 December 2026)
 
+## Authoritative delivery roadmap — 12 December 2026 (controlling)
+
+Reconciled against PR #7 head ab5e04bd7fc1f96554c467a1c5fbff0826c4fc82, LILA PR #9 be88b5dd18be7a3be36ec7520c31d1d52d12621d, PR #10 294a2d8cc12c0d70277c97b678b5751a1ba6f6c3 and DASHICORE 2fce981d1a8f872a94d898d766fd5b7e1d2663a0. This section replaces the December 10 controlling status and execution priorities, not the preserved historical evidence below. Keep G0–G4 and A1–E3; no new independent P0s. Detailed physical invariants and original leaf owners remain in [physical transaction](GFX803_PHYSICAL_TRANSACTION_20261210.md).
+
+### Goal and current phase
+
+Stable original native RX580/gfx803 workloads, then qualified native prevention, safe fault containment and restoration within positively demonstrated platform scope. Preserve original math, precision, runtime identity and sustained >=900 tok/s LILA objective. Do not conflate normal operation, a clean software refusal, independent cold-power operational admission, terminal containment and live same-boot recovery.
+
+**Current phase: E2 operational qualification + A/D native integration readiness, with B/C/E1 physical resilience work remaining.** These are concurrent packages, not a claim that A through D are complete. Original workload operation need not wait for the stronger recovery theorem; native candidate rollout must satisfy its own prerequisites. The current successful operational stack is not the newly compiled repair candidate.
+
+### Evidence baseline (paid work; do not repeat without changed scope)
+
+- [Native raw receipts](receipts/gfx803_c1b_20261212/) integrated by 1f393f378f0d6e55c2d0c8c285b7e4e19adbb245: joined Linux 30/30 applied patches, 28/28 object build phases, 26/26 changed objects; actual linked kernel and modules with same effective config and preserved object inventory. Actual Schaka-prerequisite ROCr 15-patch build and linked artifacts passed. Reconciled nine patch changes on 89fb2d96a1f7866a6de38eb7aa35be0d66c2d3e0. Raw receipt identity checked; full local binary/tree/log bytes not independently retrieved. Separate 31-patch isolated DRM reference replay remains distinct from current actual donor qualification. Donor cachyos-7.3.0-2 does not prove exact deployed equivalence to 7.3.7-2-cachyos-bore. All deployment/physical authority flags remain false.
+- SMP DMA-BUF fence KUnit 13/13 PASS (historical separate DRM build, raw suite receipt); not joined candidate full-suite, lockdep or hardware acceptance. Preserve earlier reference and CPU fixture results; no repeated builds at identical scope.
+- Paper9 [exact ELF resolution](receipts/gfx803_c1b_20261212/radv_resolution_20261212_151351.json): original isolated RADV SHA and build ID match; seven points resolved only to stripped export fallback, no internal function/source line. Matching split debug not acquired through checked routes ([debug acquisition](receipts/gfx803_radv_debug_acquisition_20261212.json)). Actual cause, shader and causal repair remain open; no speculative compiler patch or destructive replay.
+- Original Gate F [historical receipt](https://github.com/chboishabba/LeechTransformer/blob/294a2d8cc12c0d70277c97b678b5751a1ba6f6c3/docs/receipts/x369_gate_f_ca603439_20261207/gate_f_step8_summary.json): 24 clean GPU children, six exact split/resume checks, step8 published at 943.827 tok/s; later step15 compute-ring timeout distinct. Checkpoint system, exact parity and existing retention owners are already implemented. Reuse them.
+- [Eight-update](receipts/gfx803_lila_performance_refusal_boot84a41ff2_20261212.json) and [twelve-update](receipts/gfx803_lila_stability12_operator_20261212.json) operator reports: independently admitted boot 84a41ff2; graphics+compute topology and separate HIP/Vulkan ownership, original B64/T63/tile16/parallel2 learning. Both preflights passed twice, both resident lifetimes crossed historical step15, 20 total updates executed in two separate runs (not one continuous 20-update campaign), no observed kernel GPU faults and complete leases. Latest 12-update plan bfff56d1, integrated CPU readiness PASS, 48384 tokens in 58.385 s charged, 1158.42 tok/s resident reported, 828.71 charged. 8-update resident 1142.45 tok/s. Both charged-floor refusals intentionally withheld checkpoint; not stability failures or checkpoint defects. No new terminal payload or current split parity. Raw local workload logs/receipts not independently retrieved.
+- Latest samples: VRAM 2672.9–2814.3 MiB, step12 onward 2772–2814.3 MiB; GTT 337.2–339.2 MiB; HIP peak349.8–485.6 MiB. No observed progressive exhaustion at this scope; no leak-free guarantee, post-close baseline or independently recorded display responsiveness. Detailed trace writeback cost remains unmeasured. Pipeline compilation not controlling (prior audit 0.0007 s across 13 creates).
+- Inventory 48 payloads, 43 registrations, 6.74 GiB; no errors reported, no existing hardlinks. Preserve original teacher, step8, exact parity/milestone and live evidence dependencies including source-reference.npz. No urgency to prune; no deletion authority.
+
+### Terminal gate status
+
+| Gate | Current disposition | Remaining exit |
+|---|---|---|
+| G0 native build | Joined Linux and ROCr selected qualification builds/link PASS; separate reference and historical SMP tests PASS | Exact target deployment provenance, remaining applicable profile/native regressions and rollback preparation |
+| G1a ROCr/KFD prevention | Existing native candidates compile; changed runtime route avoids reproduced failure within bounded scope | Qualify candidate prevention on actual target; retain uncertainty of initiating failure; no causal claim from workaround |
+| G1b RADV prevention | Exact ELF localization, original LILA route numerical baseline recovered | Exact failing compiler function/input where available, causally justified correction and original Fourier/pipeline numerical regression; unavailable evidence explicitly blocked |
+| G2 physical retirement | Partial native producer/accessor inventory, seals and host-containment candidates | Independent local-writer cessation, fresh translation completion or supported terminal isolation, complete host/peer requester drain |
+| G3 ownership/MMU | Native lifetime and escrow candidates; joined build evidence | Complete integrated original-owner transaction, exact backing/identifier lifetimes and mandatory notifier/teardown postconditions, actual same-generation G2 witness |
+| G4 restoration | CPU generation contract and native ordering candidates; cold-power operational admission working | Qualified fresh-generation reconstruction after demonstrated retirement, no inherited readiness or old debt; separately scoped same-boot authorization |
+
+### Deliverable ledger — exact scope and open exit
+
+| ID | Status / already delivered | Remaining deliverable |
+|---|---|---|
+| A1 | Partial: selected Linux donor/config, ROCr donor/prerequisites and exact RADV incident ELF identified | Exact deployed kernel/ROCr provenance and deployable target equivalence; debug source gap retained |
+| A2 | Joined 30 and ROCr 15 actual staging PASS; isolated DRM 31 reference replay PASS | Current isolated DRM actual donor profile only if selected for rollout; integrated final profile reconciliation as C changes, not redundant replays |
+| A3 | Joined 26/26 object builds and kernel/modules linkage; ROCr build/link PASS | Verify actual candidate binaries at deployment boundary; build only changed/target-specific scope |
+| A4 | Separate SMP fence 13/13 and existing CPU fixtures PASS | Applicable joined target native regression, lock/order/concurrency and lifecycle checks; no claim of full suite or actual hardware from historical KUnit |
+| A5 | Incident chronology/ELF and retained source evidence substantially recovered | Specific missing first-cause artifacts, internal RADV debug/shader and unresolved CCOB identity as needed; no destructive recreation |
+| B1 | Native prevention candidates implemented and compiled; current workload isolation demonstrated | Original-owner candidate qualification and observed native functional results; causal uncertainty documented |
+| B2 | Exact stripped ELF resolution and 26.2.5 route compatibility | Recover actual compiler input/function if available; matched Fourier/pipeline correctness and minimal causal fix only when supported |
+| B3 | Shared containment modeled/partly implemented | Consume C transaction, not independent patch programme |
+| C1 | Registered IP classes and publication candidates mapped | Complete actual accessor/owner/requester/peer and lifecycle census/seal at outer callers |
+| C2 | Parent status and HWS separation candidates | Real non-destructive quiescence before earliest KFD/fence/display release, bounded failure disposition |
+| C3 | HWS/readback/BACO/VT-d and upstream IQE prior art reviewed; physical mechanism unqualified | Actual board/ASIC-scoped local and translation completion, independent host/peer exclusion/drain or supported terminal isolation; unsupported routes explicitly excluded |
+| C4 | Page/SG escrow and native consumer candidates | Legal SG/IOVA/domain/GTT/VRAM/PT/firmware/queue/ID lifetimes, mandatory MMU HMM/SVM and parent release postconditions under C3 |
+| C5 | Joined candidate builds and assembly tests PASS at their scopes | Complete C1–C4 integrated transaction, native test and review; no partial physical promotion |
+| D1 | Actual platform and boot identities partly observed; independent passive observer works | Dedicated recoverable test configuration, exact target/candidate provenance, supported requester/power/capability inventory and rollback route |
+| D2 | Normal current-stack LILA observed twice; compiled candidate not installed | Controlled candidate normal-operation qualification first; physical negative tests only on suitable recoverable hardware after relevant safety criteria |
+| D3 | Scope distinctions defined | Evidence-backed supported-mode matrix; unqualified live/terminal/host modes clearly unavailable or open |
+| E1 | Cold boot admission functioning; fresh-generation contract modeled | Actual native reconstruction after old debt closure; safe failure disposition; no assumption of same-boot recovery |
+| E2 | Original B64 restored, 8 and 12 resident updates; historic checkpoint parity and current original step8 restore; resident rate >900 observed | Longer representative operation, current runtime checkpoint publication/resume regression via existing owners, separate production campaign rate and diagnostic rate, original Fourier/RADV acceptance on respective accepted stack |
+| E3 | Operational policy and historical fallback retained | Exact deployment/rollback, tested scope and explicit acceptance of selected candidate; no release or same-boot recovery claim by implication |
+
+### Phases and next work packages (ordered by current priority)
+
+| Priority / phase | Work package | Concrete exit |
+|---|---|---|
+| P0 E2a — current stack stability | Reopen retained 12-update stage log and observed/native receipts; attribute step16 6.217 s and actual whole-group wall time, compare fence latency, pre/post-close memory and display observation. Review next bounded 16-update resident profile (8→24), not 64; keep B64 and identical execution topology, existing numerical guards, independent observer and one-shot admission | CPU readiness and evidence-bound fresh plan first; if measured full wall-time envelope fits existing 90 s deadline with margin and live admission permits, separately consented execution. Exact update trace, clean group and zero observed faults, complete memory/latency evidence. Timeout/fault/refusal stops; no automatic retries. |
+| P0 E2b — representative campaign qualification | Separate diagnostic stability outcome, resident rate, charged restart rate, checkpoint/control/log costs and production campaign rate. Reuse existing checkpoint publication and parity owner in reviewed qualification, with diagnostic artifacts isolated from production promotion. Compact instrumentation comparison only after preserving required evidence | Current-stack save/reopen/resume regression using exact existing state/decision checks, actual campaign throughput with overhead reported separately, no change to historical 900 charged-floor receipts or unreviewed production threshold; no new checkpoint architecture |
+| P0 A4/D1 — selected native candidate readiness | Stop expanding unrelated candidate patches; reconcile already built Linux/ROCr identities with intended actual target, applicable native regressions and exact fallback/rollback. Review independent boot entry, known-good baseline and recovery access; keep potentially incomplete physical transaction out of operational deployment unless explicitly qualified | Auditable selected candidate, local source/config/ELF/module hashes, review of unresolved mandatory failure paths, tested rollback plan and explicit operator decision; no build repetition at unchanged scope or install authorization here |
+| P1 D2/E3 — controlled native candidate qualification | Once readiness criteria met, run normal workloads and exact regressions in recoverable environment, independently observe faults and compare to operational baseline; qualify original Fourier and LILA separately | Accepted candidate scope or precise refusal and rollback; deployment evidence distinct from current-stack evidence |
+| P1 B/C/D3 — actual physical fault containment | Complete original owner/accessor and release integration against actual supported mechanism, prioritize C3 positive local/translation/host cessation and C4 mandatory lifetime weld; resolve B cause only from evidence | Native transaction tests and qualified physical witnesses; no deliberate fault injection on sole display GPU; no fabricated whole-device retirement from reset return or quiet journal |
+| P2 E1 — stronger recovery | Once G2/G3 qualified for actual supported mode, reconstruct fresh native state and admit independently | Verified no old debt, correct generation, bounded failure disposition and original workloads; if live recovery unavailable, keep cold-power fallback explicitly scoped |
+
+No unconditional requirement to complete P1/P2 before normal current-stack qualification. No partial native patch promotion on the basis of a clean current-stack run. A next duration of 16 updates is a proposed engineering target, not an executed test or authorization: latest rounded model predicts 72.3 s charged excluding additional host work; 20 predicts 86.2 s and leaves inadequate presumed margin under 90 s. Use actual whole-group wall time before choosing. Do not raise the limit simply to get a pass. Do not immediately replay prior one-shot profile, loosen predecessor validation, clear leases, reset hardware or reboot merely for CPU work. If current lease no longer matches, stop and report the real admission blocker. 
+
+### Reporting and stop rules
+
+- Record each package as completed, partial, blocked or unqualified at its actual scope, with commit and receipt identity; no aggregate percentage or assumption that compilation equals deployment.
+- Proof/implementation/review before operator runs; local tests only, bounded supervision, preserved evidence and no CI substitution. Original source and formal invariant owners remain authoritative; no repeated checkpoint implementation or speculative status-latch architecture. 
+- Separate original stable workload from original initiating cause and secondary recovery failure. Lack of observed kernel faults does not prove display responsiveness or physical retirement. Cold power recovery is not proof of prior generation teardown.
+- Latest local raw workload receipts, actual current lease bytes and target binary bytes are not independently retrieved here. No new GPU execution, installation, reboot, lease mutation or checkpoint deletion in this roadmap update. Next immediate work is offline evidence and selected candidate readiness; provide a concrete operator command only after the reviewed implementation/test gate is ready.
+
+---
+
+## Historical roadmap and checkpoints (superseded status; retained evidence)
+
 ## Authoritative delivery roadmap — 10 December 2026
 
 **Reconciled planning baseline:** PR #7, audited head f88eab4ceec0ed84052f977c4150cbf7d24742f9, 10 December 2026. Current evidence and the following deliverable ledger supersede earlier status statements; dated checkpoints below are retained as historical evidence. Preserve the original incident and per-patch evidence below. This is the single terminal planning ledger for the native crash/recovery programme; the [physical transaction specification](GFX803_PHYSICAL_TRANSACTION_20261210.md) owns the detailed G2/G3 invariant. The previous terminal programme is retained below as historical context. No new independent P0s for local fixes.
