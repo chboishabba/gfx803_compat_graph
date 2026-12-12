@@ -1,0 +1,37 @@
+{
+  "schema": "gfx803.lila.runtime-environment-refusal.v1",
+  "evidence_class": "operator-reported refusal; exact source checks independently inspected",
+  "source_head": "be88b5dd18be7a3be36ec7520c31d1d52d12621d",
+  "core_head": "2fce981d1a8f872a94d898d766fd5b7e1d2663a0",
+  "boot_id": "08e9edb3-8686-4b94-8880-25f11377af74",
+  "plan_sha256": "0c3a81fce147cf3b2720a585b158ae50f1e09cb88fb2fa8ca0e767801d148029",
+  "phase": "spv_model",
+  "pid": 26440,
+  "stage": "hip.runtime_identity",
+  "exit_returncode": 1,
+  "error_type": "ValueError",
+  "error": "continuation runtime/execution/trainables",
+  "mismatches": {
+    "HSA_OVERRIDE_GFX_VERSION": {
+      "expected": "8.0.3",
+      "actual": null
+    },
+    "ROC_ENABLE_PRE_VEGA": {
+      "expected": "1",
+      "actual": null
+    }
+  },
+  "vulkan_submissions": 0,
+  "kernel_fault_lines": [],
+  "lease_status": "blocked",
+  "same_boot_requal_full_eligibility_verified": false,
+  "persistent_same_boot_requal_stage_accepted": false,
+  "preflight": {
+    "commit": "677c57020ac506457d48ded402e7ce2759b41144",
+    "blob": "36f36fbf5a8fb680d9aac8851d4992b6ab028246",
+    "local_fixture_cases_passed": 13,
+    "scope": "synthetic files, exact source blob, no GPU or live admission"
+  },
+  "physical_retirement_certified": false,
+  "deployment_authorized": false
+}
