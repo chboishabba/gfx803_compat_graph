@@ -162,7 +162,7 @@ diff --git a/projects/rocr-runtime/runtime/hsa-runtime/core/common/hsa_table_int
 +#include "core/inc/hsa_table_interface.h"
  
  static const HsaApiTable* hsaApiTable;
-@@ -74,5 +75,7 @@
+@@ -74,9 +75,13 @@
  
  hsa_status_t HSA_API
 -    hsa_system_get_info(hsa_system_info_t attribute, void* value) {
@@ -170,8 +170,6 @@ diff --git a/projects/rocr-runtime/runtime/hsa-runtime/core/common/hsa_table_int
 +  rocr::core::PublicApiRundown::Guard admission;
 +  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
    return coreApiTable->hsa_system_get_info_fn(attribute, value);
- }
-@@ -78,5 +81,7 @@
  }
  
 -hsa_status_t HSA_API hsa_extension_get_name(uint16_t extension, const char** name) {
@@ -297,7 +295,7 @@ diff --git a/projects/rocr-runtime/runtime/hsa-runtime/core/common/hsa_table_int
 +  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
    return coreApiTable->hsa_soft_queue_create_fn(region, size, type, features,
                                                 completion_signal, queue);
-@@ -171,5 +202,7 @@
+@@ -171,9 +202,13 @@
  }
  
 -hsa_status_t HSA_API hsa_queue_destroy(hsa_queue_t* queue) {
@@ -305,8 +303,6 @@ diff --git a/projects/rocr-runtime/runtime/hsa-runtime/core/common/hsa_table_int
 +  rocr::core::PublicApiRundown::Guard admission;
 +  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
    return coreApiTable->hsa_queue_destroy_fn(queue);
- }
-@@ -175,5 +208,7 @@
  }
  
 -hsa_status_t HSA_API hsa_queue_inactivate(hsa_queue_t* queue) {
@@ -324,7 +320,7 @@ diff --git a/projects/rocr-runtime/runtime/hsa-runtime/core/common/hsa_table_int
 +  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
    return coreApiTable->hsa_agent_iterate_regions_fn(agent, callback, data);
  }
-@@ -260,5 +297,7 @@
+@@ -260,13 +297,19 @@
  hsa_status_t HSA_API hsa_region_get_info(hsa_region_t region,
                                           hsa_region_info_t attribute,
 -                                         void* value) {
@@ -333,16 +329,12 @@ diff --git a/projects/rocr-runtime/runtime/hsa-runtime/core/common/hsa_table_int
 +  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
    return coreApiTable->hsa_region_get_info_fn(region, attribute, value);
  }
-@@ -264,5 +303,7 @@
- }
  
 -hsa_status_t HSA_API hsa_memory_register(void* address, size_t size) {
 +hsa_status_t HSA_API hsa_memory_register(void* address, size_t size) {
 +  rocr::core::PublicApiRundown::Guard admission;
 +  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
    return coreApiTable->hsa_memory_register_fn(address, size);
- }
-@@ -268,5 +309,7 @@
  }
  
 -hsa_status_t HSA_API hsa_memory_deregister(void* address, size_t size) {
@@ -351,7 +343,7 @@ diff --git a/projects/rocr-runtime/runtime/hsa-runtime/core/common/hsa_table_int
 +  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
    return coreApiTable->hsa_memory_deregister_fn(address, size);
  }
-@@ -273,5 +316,7 @@
+@@ -273,13 +316,19 @@
  
  hsa_status_t HSA_API
 -    hsa_memory_allocate(hsa_region_t region, size_t size, void** ptr) {
@@ -360,16 +352,12 @@ diff --git a/projects/rocr-runtime/runtime/hsa-runtime/core/common/hsa_table_int
 +  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
    return coreApiTable->hsa_memory_allocate_fn(region, size, ptr);
  }
-@@ -277,5 +322,7 @@
- }
  
 -hsa_status_t HSA_API hsa_memory_free(void* ptr) {
 +hsa_status_t HSA_API hsa_memory_free(void* ptr) {
 +  rocr::core::PublicApiRundown::Guard admission;
 +  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
    return coreApiTable->hsa_memory_free_fn(ptr);
- }
-@@ -281,5 +328,7 @@
  }
  
 -hsa_status_t HSA_API hsa_memory_copy(void* dst, const void* src, size_t size) {
@@ -1179,7 +1167,7 @@ diff --git a/projects/rocr-runtime/runtime/hsa-runtime/core/common/hsa_table_int
 +  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
    return amdExtTable->hsa_amd_vmem_address_reserve_fn(ptr, size, address, flags);
  }
-@@ -1282,5 +1509,7 @@
+@@ -1282,9 +1509,13 @@
  
  hsa_status_t HSA_API hsa_amd_vmem_address_reserve_align(void** ptr, size_t size, uint64_t address,
 -                                                  uint64_t alignment, uint64_t flags) {
@@ -1188,8 +1176,6 @@ diff --git a/projects/rocr-runtime/runtime/hsa-runtime/core/common/hsa_table_int
 +  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
    return amdExtTable->hsa_amd_vmem_address_reserve_align_fn(ptr, size, address, alignment, flags);
  }
-@@ -1286,5 +1515,7 @@
- }
  
 -hsa_status_t HSA_API hsa_amd_vmem_address_free(void* ptr, size_t size) {
 +hsa_status_t HSA_API hsa_amd_vmem_address_free(void* ptr, size_t size) {
@@ -1197,7 +1183,7 @@ diff --git a/projects/rocr-runtime/runtime/hsa-runtime/core/common/hsa_table_int
 +  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
    return amdExtTable->hsa_amd_vmem_address_free_fn(ptr, size);
  }
-@@ -1292,5 +1523,7 @@
+@@ -1292,9 +1523,13 @@
  hsa_status_t HSA_API hsa_amd_vmem_handle_create(hsa_amd_memory_pool_t pool, size_t size,
                                                  hsa_amd_memory_type_t type, uint64_t flags,
 -                                                hsa_amd_vmem_alloc_handle_t* memory_handle) {
@@ -1206,8 +1192,6 @@ diff --git a/projects/rocr-runtime/runtime/hsa-runtime/core/common/hsa_table_int
 +  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
    return amdExtTable->hsa_amd_vmem_handle_create_fn(pool, size, type, flags, memory_handle);
  }
-@@ -1296,5 +1529,7 @@
- }
  
 -hsa_status_t HSA_API hsa_amd_vmem_handle_release(hsa_amd_vmem_alloc_handle_t memory_handle) {
 +hsa_status_t HSA_API hsa_amd_vmem_handle_release(hsa_amd_vmem_alloc_handle_t memory_handle) {
@@ -1215,7 +1199,7 @@ diff --git a/projects/rocr-runtime/runtime/hsa-runtime/core/common/hsa_table_int
 +  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
    return amdExtTable->hsa_amd_vmem_handle_release_fn(memory_handle);
  }
-@@ -1301,5 +1536,7 @@
+@@ -1301,9 +1536,13 @@
  
  hsa_status_t HSA_API hsa_amd_vmem_map(void* va, size_t size, size_t in_offset,
 -                                      hsa_amd_vmem_alloc_handle_t memory_handle, uint64_t flags) {
@@ -1223,8 +1207,6 @@ diff --git a/projects/rocr-runtime/runtime/hsa-runtime/core/common/hsa_table_int
 +  rocr::core::PublicApiRundown::Guard admission;
 +  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
    return amdExtTable->hsa_amd_vmem_map_fn(va, size, in_offset, memory_handle, flags);
- }
-@@ -1305,5 +1542,7 @@
  }
  
 -hsa_status_t HSA_API hsa_amd_vmem_unmap(void* va, size_t size) {
@@ -1296,7 +1278,7 @@ diff --git a/projects/rocr-runtime/runtime/hsa-runtime/core/common/hsa_table_int
 +  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
    return amdExtTable->hsa_amd_vmem_import_fabric_handle_fn(fabric_handle, handle);
  }
-@@ -1349,5 +1602,7 @@
+@@ -1349,9 +1602,13 @@
  hsa_status_t HSA_API hsa_amd_vmem_get_alloc_properties_from_handle(
      hsa_amd_vmem_alloc_handle_t alloc_handle, hsa_amd_memory_pool_t* pool,
 -    hsa_amd_memory_type_t* type) {
@@ -1305,8 +1287,6 @@ diff --git a/projects/rocr-runtime/runtime/hsa-runtime/core/common/hsa_table_int
 +  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
    return amdExtTable->hsa_amd_vmem_get_alloc_properties_from_handle_fn(alloc_handle, pool, type);
  }
-@@ -1353,5 +1608,7 @@
- }
  
 -hsa_status_t HSA_API hsa_amd_agent_set_async_scratch_limit(hsa_agent_t agent, size_t threshold) {
 +hsa_status_t HSA_API hsa_amd_agent_set_async_scratch_limit(hsa_agent_t agent, size_t threshold) {
@@ -1314,7 +1294,7 @@ diff --git a/projects/rocr-runtime/runtime/hsa-runtime/core/common/hsa_table_int
 +  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
    return amdExtTable->hsa_amd_agent_set_async_scratch_limit_fn(agent, threshold);
  }
-@@ -1358,5 +1615,7 @@
+@@ -1358,9 +1615,13 @@
  
  hsa_status_t HSA_API hsa_amd_queue_get_info(hsa_queue_t* queue,
 -                                            hsa_queue_info_attribute_t attribute, void* value) {
@@ -1322,8 +1302,6 @@ diff --git a/projects/rocr-runtime/runtime/hsa-runtime/core/common/hsa_table_int
 +  rocr::core::PublicApiRundown::Guard admission;
 +  if (!admission) return HSA_STATUS_ERROR_NOT_INITIALIZED;
    return amdExtTable->hsa_amd_queue_get_info_fn(queue, attribute, value);
- }
-@@ -1362,5 +1621,7 @@
  }
  
 -hsa_status_t HSA_API hsa_amd_enable_logging(uint8_t* flags, void* file) {

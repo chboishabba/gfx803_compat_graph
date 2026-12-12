@@ -228,7 +228,7 @@ diff --git a/drivers/gpu/drm/amd/amdkfd/kfd_process.c b/drivers/gpu/drm/amd/amdk
 +	for (i = 0; i < p->n_pdds; i++)
 +		kfd_gtt_sa_retirement_uncertain(p->pdds[i]->dev, ret);
 +	pr_err("KFD: retaining failed process release pasid=%u rc=%d\n",
-+	       p->pasid, ret);
++	       p->n_pdds ? p->pdds[0]->pasid : 0, ret);
  }
 
 diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.c b/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.c

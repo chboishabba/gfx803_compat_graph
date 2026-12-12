@@ -485,7 +485,7 @@ diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.c b/drivers/gpu/drm/
  
  	ret = amdgpu_ttm_tt_get_user_pages(bo, range);
  	if (ret) {
-@@ -1136,14 +1158,31 @@
+@@ -1136,24 +1158,44 @@
  		amdgpu_bo_unreserve(bo);
  		goto release_out;
  	}
@@ -497,6 +497,16 @@ diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.c b/drivers/gpu/drm/
 -	if (ret)
 -		pr_err("%s: failed to validate BO\n", __func__);
 -	amdgpu_bo_unreserve(bo);
+-
+-release_out:
+-	amdgpu_hmm_range_free(range);
+-unregister_out:
+-	if (ret)
+-		amdgpu_hmm_unregister(bo);
+-out:
+-	mutex_unlock(&process_info->lock);
+-	return ret;
+-}
 +#if defined(CONFIG_HMM_MIRROR)
 +	if (physical_pin) {
 +		ret = amdgpu_ttm_kfd_pin_commit(bo, range, &prepared);
@@ -522,22 +532,7 @@ diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.c b/drivers/gpu/drm/
 +	if (ret)
 +		pr_err("%s: failed to validate BO\n", __func__);
 +	amdgpu_bo_unreserve(bo);
- 
- release_out:
- 	amdgpu_hmm_range_free(range);
-@@ -1145,15 +1184,18 @@
- 		pr_err("%s: failed to validate BO\n", __func__);
- 	amdgpu_bo_unreserve(bo);
- 
--release_out:
--	amdgpu_hmm_range_free(range);
--unregister_out:
--	if (ret)
--		amdgpu_hmm_unregister(bo);
--out:
--	mutex_unlock(&process_info->lock);
--	return ret;
--}
++
 +release_out:
 +	amdgpu_hmm_range_free(range);
 +unregister_out:

@@ -6,42 +6,22 @@ Does not repair early scheduler restart, allocation lifetime or SR-IOV.
 diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_device.c b/drivers/gpu/drm/amd/amdgpu/amdgpu_device.c
 --- a/drivers/gpu/drm/amd/amdgpu/amdgpu_device.c
 +++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_device.c
-@@ -5676,26 +5676,34 @@
+@@ -5723,16 +5723,23 @@ static int amdgpu_device_sched_resume(struct list_head *device_list,
+ 	return r;
+ }
+ 
 -static void amdgpu_device_gpu_resume(struct amdgpu_device *adev,
--			      struct list_head *device_list,
--			      bool   need_emergency_restart)
--{
--	struct amdgpu_device *tmp_adev = NULL;
--
--	list_for_each_entry(tmp_adev, device_list, reset_list) {
--		/* unlock kfd: SRIOV would do it separately */
++static int amdgpu_device_gpu_resume(struct amdgpu_device *adev,
+ 			      struct list_head *device_list,
+ 			      bool   need_emergency_restart)
+ {
+ 	struct amdgpu_device *tmp_adev = NULL;
++	int r = 0, ret;
+ 
+ 	list_for_each_entry(tmp_adev, device_list, reset_list) {
+ 		/* unlock kfd: SRIOV would do it separately */
 -		if (!need_emergency_restart && !amdgpu_sriov_vf(tmp_adev))
 -			amdgpu_amdkfd_post_reset(tmp_adev);
--
--		/* kfd_post_reset will do nothing if kfd device is not initialized,
--		 * need to bring up kfd here if it's not be initialized before
--		 */
--		if (!adev->kfd.init_complete)
--			amdgpu_amdkfd_device_init(adev);
--
--		if (tmp_adev->pcie_reset_ctx.audio_suspended)
--			amdgpu_device_resume_display_audio(tmp_adev);
--
--		amdgpu_device_unset_mp1_state(tmp_adev);
--
--		amdgpu_ras_set_error_query_ready(tmp_adev, true);
--
--	}
--}
-+static int amdgpu_device_gpu_resume(struct amdgpu_device *adev,
-+			      struct list_head *device_list,
-+			      bool   need_emergency_restart)
-+{
-+	struct amdgpu_device *tmp_adev = NULL;
-+	int r = 0, ret;
-+
-+	list_for_each_entry(tmp_adev, device_list, reset_list) {
-+		/* unlock kfd: SRIOV would do it separately */
 +		if (!need_emergency_restart && !amdgpu_sriov_vf(tmp_adev)) {
 +			ret = amdgpu_amdkfd_post_reset(tmp_adev);
 +			if (ret) {
@@ -50,25 +30,23 @@ diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_device.c b/drivers/gpu/drm/amd/am
 +					r = ret;
 +			}
 +		}
-+
-+		/* kfd_post_reset will do nothing if kfd device is not initialized,
-+		 * need to bring up kfd here if it's not be initialized before
-+		 */
-+		if (!adev->kfd.init_complete)
-+			amdgpu_amdkfd_device_init(adev);
-+
-+		if (tmp_adev->pcie_reset_ctx.audio_suspended)
-+			amdgpu_device_resume_display_audio(tmp_adev);
-+
-+		amdgpu_device_unset_mp1_state(tmp_adev);
-+
-+		amdgpu_ras_set_error_query_ready(tmp_adev, true);
-+
-+	}
+ 
+ 		/* kfd_post_reset will do nothing if kfd device is not initialized,
+ 		 * need to bring up kfd here if it's not be initialized before
+@@ -5748,6 +5755,7 @@ static void amdgpu_device_gpu_resume(struct amdgpu_device *adev,
+ 		amdgpu_ras_set_error_query_ready(tmp_adev, true);
+ 
+ 	}
 +	return r;
-+}
-@@ -5814,3 +5822,3 @@
+ }
+ 
+ 
+@@ -5862,7 +5870,7 @@ skip_hw_reset:
+ 	if (r)
+ 		goto reset_unlock;
  skip_sched_resume:
 -	amdgpu_device_gpu_resume(adev, &device_list, need_emergency_restart);
 +	r = amdgpu_device_gpu_resume(adev, &device_list, need_emergency_restart);
  reset_unlock:
+ 	amdgpu_device_recovery_put_reset_lock(adev, &device_list);
+ 	amdgpu_ras_post_reset(adev, &device_list);

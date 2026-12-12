@@ -26,7 +26,7 @@ diff --git a/projects/rocr-runtime/runtime/hsa-runtime/core/inc/amd_aql_queue.h 
 +  bool scratch_handler_registered_ = false;
 +  bool exception_handler_registered_ = false;
  
-   // Handle of agent, which queue is attached to
+   // Cached value of HsaNodeProperties.HSA_CAPABILITY.DoorbellType
 diff --git a/projects/rocr-runtime/runtime/hsa-runtime/core/runtime/amd_aql_queue.cpp b/projects/rocr-runtime/runtime/hsa-runtime/core/runtime/amd_aql_queue.cpp
 --- a/projects/rocr-runtime/runtime/hsa-runtime/core/runtime/amd_aql_queue.cpp
 +++ b/projects/rocr-runtime/runtime/hsa-runtime/core/runtime/amd_aql_queue.cpp
@@ -62,19 +62,15 @@ diff --git a/projects/rocr-runtime/runtime/hsa-runtime/core/runtime/amd_aql_queu
 +  try {
  
    amd_queue_.scratch_max_use_index = UINT64_MAX;
-@@ -318,7 +336,8 @@
+@@ -337,38 +355,44 @@
                                            0, DynamicQueueEventsHandler<false>,
                                            this) != HSA_STATUS_SUCCESS)
 -      throw AMD::hsa_exception(HSA_STATUS_ERROR_OUT_OF_RESOURCES,
 -                               "Queue event handler failed registration.\n");
--    if (AMD::hsa_amd_signal_async_handler(core::Signal::Convert(exception_signal_),
 +      throw AMD::hsa_exception(HSA_STATUS_ERROR_OUT_OF_RESOURCES,
 +                               "Queue event handler failed registration.\n");
 +    scratch_handler_registered_ = true;
-+    if (AMD::hsa_amd_signal_async_handler(core::Signal::Convert(exception_signal_),
-                                           HSA_SIGNAL_CONDITION_NE, 0, ExceptionHandler,
-                                           this) != HSA_STATUS_SUCCESS)
-@@ -323,7 +342,8 @@
+     if (AMD::hsa_amd_signal_async_handler(core::Signal::Convert(exception_signal_),
                                            HSA_SIGNAL_CONDITION_NE, 0, ExceptionHandler,
                                            this) != HSA_STATUS_SUCCESS)
 -      throw AMD::hsa_exception(HSA_STATUS_ERROR_OUT_OF_RESOURCES,
@@ -86,7 +82,7 @@ diff --git a/projects/rocr-runtime/runtime/hsa-runtime/core/runtime/amd_aql_queu
 +  } else {
      if (AMD::hsa_amd_signal_async_handler(amd_queue_.queue_inactive_signal, HSA_SIGNAL_CONDITION_NE,
                                            0, DynamicQueueEventsHandler<true>,
-@@ -331,13 +351,6 @@
+                                           this) != HSA_STATUS_SUCCESS)
        throw AMD::hsa_exception(HSA_STATUS_ERROR_OUT_OF_RESOURCES,
                                 "Queue event handler failed registration.\n");
 -    exceptionState = ERROR_HANDLER_DONE;
@@ -102,8 +98,6 @@ diff --git a/projects/rocr-runtime/runtime/hsa-runtime/core/runtime/amd_aql_queu
 +    scratch_handler_registered_ = true;
 +    exceptionState = ERROR_HANDLER_DONE;
 +  }
- 
-@@ -343,13 +356,24 @@
  
 -  // Set initial CU mask
 -  if (!core::Runtime::runtime_singleton_->flag().cu_mask_skip_init()) SetCUMasking(0, nullptr);

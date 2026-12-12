@@ -22,8 +22,8 @@ diff --git a/projects/rocr-runtime/runtime/hsa-runtime/core/inc/amd_aql_queue.h 
 +  bool retirement_prepared_ = false;
 +  bool retirement_failed_ = false;
  
-   // Handle of agent, which queue is attached to
-   GpuAgent* agent_;
+   // Cached value of HsaNodeProperties.HSA_CAPABILITY.DoorbellType
+   int doorbell_type_;
 diff --git a/projects/rocr-runtime/runtime/hsa-runtime/core/inc/amd_gpu_agent.h b/projects/rocr-runtime/runtime/hsa-runtime/core/inc/amd_gpu_agent.h
 --- a/projects/rocr-runtime/runtime/hsa-runtime/core/inc/amd_gpu_agent.h
 +++ b/projects/rocr-runtime/runtime/hsa-runtime/core/inc/amd_gpu_agent.h

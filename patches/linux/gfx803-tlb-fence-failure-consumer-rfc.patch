@@ -298,7 +298,8 @@ diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_vm.c b/drivers/gpu/drm/amd/amdgpu
  	amdgpu_vm_eviction_unlock(vm);
  	drm_dev_exit(idx);
  	return r;
-@@ -1717,31 +1776,38 @@
+@@ -1716,33 +1775,40 @@
+  */
 -int amdgpu_vm_flush_compute_tlb(struct amdgpu_device *adev,
 -				struct amdgpu_vm *vm,
 -				uint32_t flush_type,
@@ -368,6 +369,7 @@ diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_vm.c b/drivers/gpu/drm/amd/amdgpu
 +		atomic64_cmpxchg(&vm->kfd_last_flushed_seq, observed_seq, tlb_seq);
 +	return r;
 +}
+ 
 @@ -2606,7 +2672,9 @@
  	amdgpu_vm_bo_status_init(&vm->always_valid);
  	spin_lock_init(&vm->individual_lock);
@@ -382,7 +384,8 @@ diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_vm.c b/drivers/gpu/drm/amd/amdgpu
 diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_gmc.c b/drivers/gpu/drm/amd/amdgpu/amdgpu_gmc.c
 --- a/drivers/gpu/drm/amd/amdgpu/amdgpu_gmc.c
 +++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_gmc.c
-@@ -786,13 +786,13 @@
+@@ -785,15 +785,15 @@
+ 
 -	/*
 -	 * A GPU reset should flush all TLBs anyway, so no need to do
 -	 * this while one is ongoing.
@@ -409,6 +412,7 @@ diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_gmc.c b/drivers/gpu/drm/amd/amdgp
 +			r = adev->family == AMDGPU_FAMILY_VI ? -EOPNOTSUPP : 0;
 +			goto error_unlock_reset;
 +		}
+ 
 @@ -853,9 +853,11 @@
  			r = amdgpu_fence_wait_polling(ring, seq, MAX_KIQ_REG_WAIT);
  		}

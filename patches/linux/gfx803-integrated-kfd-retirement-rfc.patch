@@ -1006,7 +1006,7 @@ diff --git a/drivers/gpu/drm/amd/amdkfd/kfd_process.c b/drivers/gpu/drm/amd/amdk
 +			if (!uncertain)
 +				uncertain = r ? r : -EIO;
 +			dev_err(dev, "KFD retirement: process eviction uncertain, pasid=%u rc=%d\n",
-+				p->pasid, uncertain);
++				pdd->pasid, uncertain);
 +			continue;
 +		}
 +		if (r && r != -EIO) {
