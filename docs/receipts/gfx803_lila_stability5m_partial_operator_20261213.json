@@ -44,10 +44,64 @@
   "next": {
     "offline_audit_commit": "7c00da154ede38b9888756bd58c344b86085f857",
     "diagnostic_pr": 13,
-    "diagnostic_head": "b540da4dfa60b2cb6064f26cc4825e2f17a0a3bf",
+    "diagnostic_head": "7c4913d242167cdcaf44358c92105355330596d6",
     "source_sealed": false,
     "integrated_cpu_tests_executed": false,
-    "gpu_retry_authorized": false
+    "gpu_retry_authorized": false,
+    "failure_only_cpu_witness": true,
+    "failure_witness_max_bytes": 268435456
   },
-  "lease_modified": false
+  "lease_modified": false,
+  "offline_audit": {
+    "evidence_class": "operator-reported audit output; raw local logs not retrieved",
+    "log_sha256": "c099f09cb30b6c0036034508e4fd79747ada3ab5f2c9694ab0509a680608a326",
+    "lease_sha256": "133eaceaecfbf6dcd7e31f1d505d0a90d8d513bebe777ce6f42da9a38243e5bd",
+    "completed_updates": 54,
+    "prefix_charged_seconds": 198.069,
+    "setup_seconds": 13.667,
+    "active_learning_seconds_rounded": 184.402,
+    "resident_tokens_per_second_derived": 1180.724720990011,
+    "completed_native_evaluations": 112,
+    "incomplete_native_evaluation": false,
+    "max_logged_segment_fence_seconds": 0.049447,
+    "final_evaluation": {
+      "span_id": 8331,
+      "segments": 113,
+      "segment_range": [
+        0,
+        112
+      ],
+      "outcome": "end",
+      "max_segment_fence_seconds": 0.027477
+    },
+    "last_updates": [
+      {
+        "step": 59,
+        "accepted": true,
+        "parameter": "head.weight",
+        "seconds": 3.058
+      },
+      {
+        "step": 60,
+        "accepted": false,
+        "parameter": "blocks.11.moe.c3_residual_weight",
+        "seconds": 3.131
+      },
+      {
+        "step": 61,
+        "accepted": true,
+        "parameter": "head.weight",
+        "seconds": 3.152
+      },
+      {
+        "step": 62,
+        "accepted": false,
+        "parameter": "blocks.11.even_student.final.weight",
+        "seconds": 3.045
+      }
+    ],
+    "failed_conjunct": "unknown",
+    "gpu_executed": false,
+    "lease_modified": false
+  }
 }
