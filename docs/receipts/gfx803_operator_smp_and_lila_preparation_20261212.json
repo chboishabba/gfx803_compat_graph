@@ -1,0 +1,50 @@
+{
+  "schema": "gfx803.operator-native-regression-and-workload-preparation.v1",
+  "evidence_class": "operator-reported local execution; raw KTAP and LILA plan not retrieved",
+  "reconciled_patch_commit": "89fb2d96a1f7866a6de38eb7aa35be0d66c2d3e0",
+  "kunit": {
+    "candidate_pin": "54e1c0d35008ab63bb07b454df5019fffe62a495",
+    "source": "/mnt/truenas/comet-net/gfx803_drm_qual_build_54e1c0d3/linux-source",
+    "build": "/var/tmp/gfx803_dmabuf_kunit_smp",
+    "config": "/var/tmp/gfx803_dmabuf_smp.config",
+    "suite": "dma-buf-fence",
+    "smp": true,
+    "nr_cpus": 2,
+    "qemu_args": "-smp 2",
+    "passed": 13,
+    "skipped": 0,
+    "failed": 0,
+    "crashed": 0,
+    "seconds": 234.015,
+    "guest_seconds": 1.107,
+    "includes": [
+      "test_race_signal_callback",
+      "test_array_poll_status"
+    ],
+    "scope": "separate historical DRM source, minimal CPU guest, not current joined KFD profile",
+    "raw_json_sha256": null
+  },
+  "lila": {
+    "source_head": "ec5c9037f7150fbb7be63a0ff37ee260d6f19a9c",
+    "prepared_dir": "/mnt/truenas/comet-net/experiments/x369_native_translation_20261126/step8_bank_snap_ec5c9037_bfb15a46",
+    "original_checkpoint_sha256": "88e74c7ffd4cce3e9f1c40ac678fc123fc574cd90969b848137b9d09abbf1e52",
+    "reported_verified": [
+      "plan.json",
+      "initial-bank-snapshot.json",
+      "uninterrupted.json",
+      "split.json"
+    ],
+    "reported_hash_prefixes": {
+      "initial_bank_snapshot": "ec1019d5",
+      "uninterrupted": "147f023f",
+      "split": "f54bfbf8"
+    },
+    "gpu_children_started": 0,
+    "recreated": false
+  },
+  "deployment_authorized": false,
+  "gpu_executed": false,
+  "physical_retirement_certified": false,
+  "same_boot_admitted": false,
+  "lease_modified": false
+}
