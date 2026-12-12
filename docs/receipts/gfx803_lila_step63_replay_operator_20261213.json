@@ -93,7 +93,63 @@
   "next": {
     "cpu_orientation_audit_commit": "81d28cc5c3fa3376309a5f9292ba59ef5370dbf5",
     "executed": false,
-    "gpu_retry_authorized": false
+    "gpu_retry_authorized": false,
+    "selective_precision_reference": {
+      "head": "63fad05fbbb2fc3a09886277e1b810c6e5be22bc",
+      "blob": "5f025ef7780581142b94998366151d1cff55a41c",
+      "local_reference_checks": 3131,
+      "normal_and_optimized_passed": true,
+      "integrated_runtime_tested": false
+    }
   },
-  "physical_retirement_certified": false
+  "physical_retirement_certified": false,
+  "cpu_orientation_audit": {
+    "evidence_class": "operator-reported CPU audit, actual local tensors/receipt not independently retrieved",
+    "task": 10226,
+    "source_head": "81d28cc5c3fa3376309a5f9292ba59ef5370dbf5",
+    "passed": true,
+    "cpu_hip_ids_exact_all_12_layers": true,
+    "cpu_hip_signs_exact_all_12_layers": true,
+    "cpu_objective": 4.639681816101074,
+    "cpu_ce": 4.634023666381836,
+    "first_observed_discrepancy": {
+      "layer": 8,
+      "row": 30,
+      "site": 20,
+      "expert": 0,
+      "cpu_score": 1.1920928955078125e-7,
+      "cpu_exact_dot": 1.3472557496268384e-7,
+      "sum_abs_products": 4.701479,
+      "conditional_roundoff_bound": 0.00043047,
+      "strict_sign_margin": false
+    },
+    "subsequent_observations": [
+      {
+        "layer": 8,
+        "row": 30,
+        "site": 21,
+        "sign_discrepancy": true,
+        "strict_margin_on_cpu_operands_reported": true
+      },
+      {
+        "layer": 9,
+        "row": 30,
+        "site": 21,
+        "order_transposition": true,
+        "sign_discrepancy": false
+      },
+      {
+        "layer": 9,
+        "row": 30,
+        "site": 22,
+        "sign_discrepancy": true,
+        "strict_margin_on_cpu_operands_reported": true
+      }
+    ],
+    "actual_hip_native_operands_captured": false,
+    "physical_root_cause_proved": false,
+    "gpu_executed": false,
+    "lease_modified": false
+  },
+  "utilization_scope": "Screenshot was taken after execution; no workload utilization inference. Hardware capabilities only."
 }
