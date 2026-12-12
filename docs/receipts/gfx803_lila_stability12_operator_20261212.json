@@ -135,7 +135,6 @@
     }
   ],
   "inventory": {
-    "task": 10131,
     "root": "/mnt/truenas/comet-net/experiments",
     "payloads": 48,
     "registered_runs": 43,
