@@ -44,12 +44,27 @@
   "next": {
     "offline_audit_commit": "7c00da154ede38b9888756bd58c344b86085f857",
     "diagnostic_pr": 13,
-    "diagnostic_head": "7c4913d242167cdcaf44358c92105355330596d6",
-    "source_sealed": false,
+    "diagnostic_head": "99713001596a4b3826e7b618781f910a2946fa21",
+    "source_sealed": true,
     "integrated_cpu_tests_executed": false,
     "gpu_retry_authorized": false,
     "failure_only_cpu_witness": true,
-    "failure_witness_max_bytes": 268435456
+    "failure_witness_max_bytes": 268435456,
+    "cpu_regression_operator": {
+      "task": 10197,
+      "source_head": "7c4913d242167cdcaf44358c92105355330596d6",
+      "tests": 49,
+      "passed": 49,
+      "seconds": 0.704,
+      "gpu_executed": false,
+      "lease_modified": false
+    },
+    "supervisor_latch": {
+      "present": true,
+      "name": "supervisor-fault-882255f2764c43458b212149b0ed47bb.json",
+      "bytes_independently_retrieved": false
+    },
+    "fresh_cold_boot_required": true
   },
   "lease_modified": false,
   "offline_audit": {
