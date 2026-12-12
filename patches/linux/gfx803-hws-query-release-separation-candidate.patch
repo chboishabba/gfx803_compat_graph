@@ -1,0 +1,175 @@
+Subject: [EXCLUDED STRUCTURAL RFC] KFD: split HWS query preparation from runlist release
+
+Derived from exact HWS scope candidate postimage, not full current stack replay.
+Keep existing caller, lock order, early returns, errors and release order.
+The preparation helper is not an independently usable retirement operation;
+it performs existing query operations and hang handling. No new caller,
+physical authority, runtime admission or profile promotion.
+
+diff --git a/drivers/gpu/drm/amd/amdkfd/kfd_device_queue_manager.c b/drivers/gpu/drm/amd/amdkfd/kfd_device_queue_manager.c
+--- a/drivers/gpu/drm/amd/amdkfd/kfd_device_queue_manager.c
++++ b/drivers/gpu/drm/amd/amdkfd/kfd_device_queue_manager.c
+@@ -2958,125 +2958,146 @@
+  *   This is configured by setting CP_IQ_WAIT_TIME2.SCH_WAVE
+  *
+  */
+-static int unmap_queues_cpsch(struct device_queue_manager *dqm,
++/*
++ * Existing DQM and reset-domain locks must span preparation and release.
++ * A successful local query is not a whole-device physical receipt.
++ * Do not call preparation independently until parent publication and
++ * lifetime closure are qualified. The legacy caller remains unchanged.
++ */
++static int unmap_queues_cpsch_prepare_locked(struct device_queue_manager *dqm,
+ 				enum kfd_unmap_queues_filter filter,
+ 				uint32_t filter_param,
+ 				uint32_t grace_period,
+ 				bool reset)
+ {
+ 	struct device *dev = dqm->dev->adev->dev;
+ 	struct mqd_manager *mqd_mgr;
+ 	int retval;
+ 	bool vi = KFD_GC_VERSION(dqm->dev) >= IP_VERSION(8, 0, 0) &&
+ 		  KFD_GC_VERSION(dqm->dev) < IP_VERSION(9, 0, 0);
+ 	u64 query = KFD_FENCE_COMPLETED;
+ 
+-	/* A logical stop cannot supersede failed physical retirement. */
+-	if (READ_ONCE(dqm->dev->kfd->gtt_retirement_uncertain))
+-		return -EIO;
+-	if (!dqm->sched_running)
+-		return 0;
+-	if (!dqm->active_runlist)
+-		return 0;
+-	if (!down_read_trylock(&dqm->dev->adev->reset_domain->sem)) {
+-		kfd_gtt_sa_retirement_uncertain(dqm->dev, -EIO);
+-		return -EIO;
+-	}
+-
+ 	if (grace_period != USE_DEFAULT_GRACE_PERIOD) {
+ 		retval = pm_config_dequeue_wait_counts(&dqm->packet_mgr,
+ 				KFD_DEQUEUE_WAIT_SET_SCH_WAVE, grace_period);
+ 		if (retval)
+ 			goto out;
+ 	}
+ 
+ 	if (vi) {
+ 		if (dqm->hws_query_seq == U64_MAX) {
+ 			retval = -EOVERFLOW;
+ 			goto out;
+ 		}
+ 		query = ++dqm->hws_query_seq;
+ 	}
+ 
+ 	retval = pm_send_unmap_queue(&dqm->packet_mgr, filter, filter_param, reset);
+ 	if (retval)
+ 		goto out;
+ 
+ 	WRITE_ONCE(*dqm->fence_addr, vi ? 0 : KFD_FENCE_INIT);
+ 	mb();
+ 	retval = pm_send_query_status(&dqm->packet_mgr, dqm->fence_gpu_addr,
+ 				query);
+ 	if (retval) {
+ 		dev_err(dev, "Failed to submit KFD preemption query: %d\n", retval);
+ 		kfd_hws_hang(dqm);
+ 		goto out;
+ 	}
+ 
+ 	/* should be timed out */
+ 	retval = amdkfd_fence_wait_timeout(dqm, query,
+ 					   queue_preemption_timeout_ms);
+ 	if (retval) {
+ 		dev_err(dev, "The cp might be in an unrecoverable state due to an unsuccessful queues preemption\n");
+ 		kfd_hws_hang(dqm);
+ 		goto out;
+ 	}
+ 
+ 	/* In the current MEC firmware implementation, if compute queue
+ 	 * doesn't response to the preemption request in time, HIQ will
+ 	 * abandon the unmap request without returning any timeout error
+ 	 * to driver. Instead, MEC firmware will log the doorbell of the
+ 	 * unresponding compute queue to HIQ.MQD.queue_doorbell_id fields.
+ 	 * To make sure the queue unmap was successful, driver need to
+ 	 * check those fields
+ 	 */
+ 	mqd_mgr = dqm->mqd_mgrs[KFD_MQD_TYPE_HIQ];
+ 	dma_rmb();
+ 	if (mqd_mgr->check_preemption_failed(mqd_mgr,
+ 		    dqm->packet_mgr.priv_queue->queue->mqd)) {
+ 		/* A later reset cannot repair the proof for this old generation. */
+ 		if (vi || reset_queues_on_hws_hang(dqm, false))
+ 			goto reset_fail;
+ 	}
+ 
+ 	if (sdma_has_hang(dqm)) {
+ 		if (vi || reset_queues_on_hws_hang(dqm, true))
+ 			goto reset_fail;
+ 	}
+ 
+ 	/* We need to reset the grace period value for this device */
+ 	if (grace_period != USE_DEFAULT_GRACE_PERIOD) {
+ 		if (pm_config_dequeue_wait_counts(&dqm->packet_mgr,
+ 				KFD_DEQUEUE_WAIT_RESET, 0 /* unused */))
+ 			dev_err(dev, "Failed to reset grace period\n");
+ 	}
+ 
+ 	if (vi && (amdgpu_amdkfd_is_fed(dqm->dev->adev) ||
+ 		   amdgpu_in_reset(dqm->dev->adev) ||
+ 		   READ_ONCE(dqm->dev->kfd->gtt_retirement_uncertain))) {
+ 		retval = -EIO;
+ 		goto out;
+ 	}
+ 	if (vi && !reset &&
+ 	    (filter == KFD_UNMAP_QUEUES_FILTER_DYNAMIC_QUEUES ||
+ 	     filter == KFD_UNMAP_QUEUES_FILTER_ALL_QUEUES)) {
+ 		dqm->hws_retired_seq = query;
+ 		if (filter == KFD_UNMAP_QUEUES_FILTER_ALL_QUEUES)
+ 			dqm->hws_all_retired_seq = query;
+ 	}
+-	pm_release_ib(&dqm->packet_mgr);
+-	dqm->active_runlist = false;
++	return 0;
+ out:
+ 	if (retval)
+ 		kfd_gtt_sa_retirement_uncertain(dqm->dev, retval);
+-	up_read(&dqm->dev->adev->reset_domain->sem);
+ 	return retval;
+ 
+ reset_fail:
+ 	dqm->is_hws_hang = true;
+ 	kfd_hws_hang(dqm);
+-	up_read(&dqm->dev->adev->reset_domain->sem);
+ 	return -ETIME;
+ }
+ 
++static int unmap_queues_cpsch(struct device_queue_manager *dqm,
++				enum kfd_unmap_queues_filter filter,
++				uint32_t filter_param,
++				uint32_t grace_period,
++				bool reset)
++{
++	int retval;
++
++	/* A logical stop cannot supersede failed physical retirement. */
++	if (READ_ONCE(dqm->dev->kfd->gtt_retirement_uncertain))
++		return -EIO;
++	if (!dqm->sched_running)
++		return 0;
++	if (!dqm->active_runlist)
++		return 0;
++	if (!down_read_trylock(&dqm->dev->adev->reset_domain->sem)) {
++		kfd_gtt_sa_retirement_uncertain(dqm->dev, -EIO);
++		return -EIO;
++	}
++
++	retval = unmap_queues_cpsch_prepare_locked(dqm, filter, filter_param,
++						 grace_period, reset);
++	if (!retval) {
++		pm_release_ib(&dqm->packet_mgr);
++		dqm->active_runlist = false;
++	}
++	up_read(&dqm->dev->adev->reset_domain->sem);
++	return retval;
++}
++
+ /* only for compute queue */
+ static int reset_queues_cpsch(struct device_queue_manager *dqm, uint16_t pasid)

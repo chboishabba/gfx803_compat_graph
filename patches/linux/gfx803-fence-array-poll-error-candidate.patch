@@ -1,0 +1,103 @@
+Subject: [RFC, not for deployment] dma-fence-array: preserve child error in polling path
+
+Reuse original pending-error first-writer mechanism in the no-callback polling path. v7.3 arrays complete on all children. Include original KUnit suite regression. No change to fence signalling or resource release policy; concurrency and build qualification outstanding.
+
+diff --git a/drivers/dma-buf/dma-fence-array.c b/drivers/dma-buf/dma-fence-array.c
+--- a/drivers/dma-buf/dma-fence-array.c
++++ b/drivers/dma-buf/dma-fence-array.c
+@@ -126,10 +126,19 @@
+ 		return false;
+ 	}
+ 
+-	for (i = 0; i < array->num_fences; ++i) {
+-		if (dma_fence_is_signaled(array->fences[i]) && !--num_pending)
+-			goto signal;
+-	}
++	for (i = 0; i < array->num_fences; ++i) {
++		struct dma_fence *child = array->fences[i];
++
++		if (!dma_fence_is_signaled(child))
++			continue;
++		/* Pair the observed signal bit with the error published before
++		 * dma_fence_signal_timestamp_locked() sets that bit. Do not
++		 * acquire a child lock in the polling path. */
++		smp_rmb();
++		dma_fence_array_set_pending_error(array, READ_ONCE(child->error));
++		if (!--num_pending)
++			goto signal;
++	}
+ 	return false;
+ 
+ signal:
+diff --git a/drivers/dma-buf/st-dma-fence.c b/drivers/dma-buf/st-dma-fence.c
+--- a/drivers/dma-buf/st-dma-fence.c
++++ b/drivers/dma-buf/st-dma-fence.c
+@@ -6,7 +6,8 @@
+ 
+ #include <kunit/test.h>
+ #include <linux/delay.h>
+-#include <linux/dma-fence.h>
++#include <linux/dma-fence.h>
++#include <linux/dma-fence-array.h>
+ #include <linux/kernel.h>
+ #include <linux/kthread.h>
+ #include <linux/sched/signal.h>
+@@ -477,7 +478,47 @@
+ 	KUNIT_EXPECT_EQ(test, ret, 0);
+ }
+ 
+-static int dma_fence_suite_init(struct kunit_suite *suite)
++/* The no-callback polling path must preserve the child error too. */
++static void test_array_poll_status(struct kunit *test)
++{
++	struct dma_fence_array *array;
++	struct dma_fence **children;
++	int i, fail;
++
++	for (fail = -1; fail < 2; fail++) {
++		children = kcalloc(2, sizeof(*children), GFP_KERNEL);
++		KUNIT_ASSERT_NOT_NULL(test, children);
++		for (i = 0; i < 2; i++) {
++			children[i] = mock_fence();
++			if (!children[i]) {
++				while (i--)
++					dma_fence_put(children[i]);
++				kfree(children);
++				KUNIT_FAIL(test, "Failed to allocate child fence");
++				return;
++			}
++		}
++		array = dma_fence_array_create(2, children,
++					       dma_fence_context_alloc(1), 1);
++		if (!array) {
++			dma_fence_put(children[0]);
++			dma_fence_put(children[1]);
++			kfree(children);
++			KUNIT_FAIL(test, "Failed to allocate array");
++			return;
++		}
++		if (fail >= 0)
++			dma_fence_set_error(children[fail], -EIO);
++		dma_fence_signal(children[0]);
++		KUNIT_EXPECT_EQ(test, dma_fence_get_status(&array->base), 0);
++		dma_fence_signal(children[1]);
++		KUNIT_EXPECT_EQ(test, dma_fence_get_status(&array->base),
++				fail < 0 ? 1 : -EIO);
++		dma_fence_put(&array->base);
++	}
++}
++
++static int dma_fence_suite_init(struct kunit_suite *suite)
+ {
+ 	pr_info("sizeof(dma_fence)=%zu\n", sizeof(struct dma_fence));
+ 	return 0;
+@@ -491,7 +532,8 @@
+ 	KUNIT_CASE(test_rm_callback),
+ 	KUNIT_CASE(test_late_rm_callback),
+ 	KUNIT_CASE(test_status),
+-	KUNIT_CASE(test_error),
++	KUNIT_CASE(test_error),
++	KUNIT_CASE(test_array_poll_status),
+ 	KUNIT_CASE(test_wait),
+ 	KUNIT_CASE(test_wait_timeout),
+ 	KUNIT_CASE(test_stub),

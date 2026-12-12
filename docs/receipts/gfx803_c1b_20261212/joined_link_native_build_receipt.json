@@ -1,0 +1,82 @@
+{
+  "artifacts": {
+    "linux-build/drivers/gpu/drm/amd/amdgpu/amdgpu.ko": "ffe2b3c8e5c8fc51e5c65568f1fa76b631d8e64654fb780e1cc46b4c9db6af31",
+    "linux-build/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd.o": "510f41476dd9ab0fff861840514b48ed969bdd57f4717b3a8189edf0d5cb8dc3",
+    "linux-build/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gfx_v8.o": "8bca89b99c3bf78c3f419ee3cbede1b6da163224c49ecfaf5742de12efa91662",
+    "linux-build/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.o": "82216bbd26824d3fc40b18f0cef52d4a28aa1543a74f1e5e05446d5a479df2e2",
+    "linux-build/drivers/gpu/drm/amd/amdgpu/amdgpu_device.o": "6f28b90ab7550fba532362290df3c7cacfb60d812c8cd0e7721af4c8e71985ae",
+    "linux-build/drivers/gpu/drm/amd/amdgpu/amdgpu_drv.o": "acf19fa95c10207014a8b4a86059e0291fc9c3f43e1757933dbffc780c8ffa53",
+    "linux-build/drivers/gpu/drm/amd/amdgpu/amdgpu_gmc.o": "74690f9cfc245f739385c3c981c3b7cb6f517f6504fc1d820a89f0ee59e4c9f0",
+    "linux-build/drivers/gpu/drm/amd/amdgpu/amdgpu_hmm.o": "dff238c54edf4bfd03cc68bd6d0b761e9feead264b64141b59273f7e545547b2",
+    "linux-build/drivers/gpu/drm/amd/amdgpu/amdgpu_object.o": "41822a57e6be572456295899f1936f05bfee9f515129337730ff22adbb1dac0d",
+    "linux-build/drivers/gpu/drm/amd/amdgpu/amdgpu_sync.o": "0a5a4fe4a28b4ca9b2385647bc057dba28ccb90667398be4b937ca97fc328506",
+    "linux-build/drivers/gpu/drm/amd/amdgpu/amdgpu_ttm.o": "34046a6766d036bd293897f79eb97cdc624915b25007186b52d726169db85892",
+    "linux-build/drivers/gpu/drm/amd/amdgpu/amdgpu_vm.o": "3667a7ff3f4ceb3eab8a55aac92e50d17cd360fe4f9b013ced07f8e21d6180f7",
+    "linux-build/drivers/gpu/drm/amd/amdgpu/amdgpu_vm_tlb_fence.o": "9f0e4aed91d49c024d0c655b3b57c414bcffd070e848e73dcb441d0b2ceb1af0",
+    "linux-build/drivers/gpu/drm/amd/amdgpu/gfx_v8_0.o": "3787cbb45aabe4b94134c5e86d2a2a064eb40daf73c8f374362b0144703ce1d7",
+    "linux-build/drivers/gpu/drm/amd/amdkfd/kfd_chardev.o": "3399e8f3635ddbdc0a75308c90acc01fdbae86b91cf51488289716301239f9a2",
+    "linux-build/drivers/gpu/drm/amd/amdkfd/kfd_device.o": "e0b670c727e977712cddbd407f4c5358ff7a7206a7cee495592468f2bcb62a5a",
+    "linux-build/drivers/gpu/drm/amd/amdkfd/kfd_device_queue_manager.o": "f09aeb65124f4af50f44bfa070499e765355a592d5f2b0f0dc34ef7215fb23de",
+    "linux-build/drivers/gpu/drm/amd/amdkfd/kfd_doorbell.o": "9d1e7feb9ec432f6ee839d3dd0a9efab019eeebba400e228bd9d315b2fc98732",
+    "linux-build/drivers/gpu/drm/amd/amdkfd/kfd_kernel_queue.o": "16ead2ba6518e42caf8d0ce75fb86690a15f4156d2a03d28be08d57f1104be95",
+    "linux-build/drivers/gpu/drm/amd/amdkfd/kfd_packet_manager.o": "676752186dc2ce8066907b6cf931e33b9bc4de54b8c1dcbb1728c196fa583605",
+    "linux-build/drivers/gpu/drm/amd/amdkfd/kfd_process.o": "4366e59fd8f013da732f57351746d0be86432c00822ad6ad953275fcbd902eaa",
+    "linux-build/drivers/gpu/drm/amd/amdkfd/kfd_process_queue_manager.o": "ca1b1edb34a723dc3cd864f35158266519f7352e332980f61f838cbca0d16e7d",
+    "linux-build/drivers/gpu/drm/amd/amdkfd/kfd_queue.o": "ea242c6c270764e74c0373f74553122d8c3f24dca3b09e52778e9ffa4fa5bd7a",
+    "linux-build/drivers/gpu/drm/amd/amdkfd/kfd_svm.o": "2a6379c98db743325927b91472137b35c5258102eadcf42ebcaecf8f3c2eaaee",
+    "linux-build/drivers/gpu/drm/amd/pm/powerplay/hwmgr/polaris_baco.o": "8484fcf87e5ce9948cde9f0d422a6f8d4f2a2310be253e4474579f68c31ac8b6",
+    "linux-build/drivers/iommu/intel/iommu.o": "f504d3b9b1a51fc9b19dc89ca5ad6f399c84c2a41c9962c624100d731a97c86c",
+    "linux-build/drivers/iommu/iommu.o": "05551e8fb8704d997b835ca9288f0e966c6bf1beb30e49d7efb92e8aa348dad1",
+    "linux-build/vmlinux": "63c08853c3fa468399d8262fa0c31143978b52a2fd13bd9f0166f5f4d5f44475"
+  },
+  "build_pass": true,
+  "deployed_source_equivalence": false,
+  "deployment_authorized": false,
+  "effective_config_sha256": "5c28914dd5d3e9bdfdbf69c7daa028d2b5684d3647548fa98234813cbc73179e",
+  "gpu_executed": false,
+  "kernel_linked": true,
+  "kunit_executed": false,
+  "modules_linked": true,
+  "phases": [
+    {
+      "command": [
+        "make",
+        "-C",
+        "/var/tmp/gfx803_joined_objects_20261210_212742/linux-source",
+        "O=/var/tmp/gfx803_joined_objects_20261210_212742/linux-build",
+        "-j6",
+        "vmlinux"
+      ],
+      "log": "vmlinux.log",
+      "log_sha256": "aafc86a3bbef3dff6a64d6cff4c3f1364916b2e86dd6445e7fb8191debfd5ff8",
+      "phase": "vmlinux",
+      "returncode": 0,
+      "seconds": 23.454,
+      "status": "pass"
+    },
+    {
+      "command": [
+        "make",
+        "-C",
+        "/var/tmp/gfx803_joined_objects_20261210_212742/linux-source",
+        "O=/var/tmp/gfx803_joined_objects_20261210_212742/linux-build",
+        "-j6",
+        "modules"
+      ],
+      "log": "kernel-modules.log",
+      "log_sha256": "3f30613df62a22482be9248aa3dbc0f20d773373e0f5b49bdb533ac37563cefc",
+      "phase": "kernel-modules",
+      "returncode": 0,
+      "seconds": 666.388,
+      "status": "pass"
+    }
+  ],
+  "physical_retirement_certified": false,
+  "prior": "/var/tmp/gfx803_joined_objects_20261210_212742",
+  "prior_receipt_sha256": "ac4873f9be43bfaf72f3ef258f7f622a4d2dc4aea1824d69d293610934f295f5",
+  "profile": "joined-linux-link-only",
+  "rocr_build_pass": false,
+  "same_boot_admitted": false,
+  "schema": 1,
+  "scope": "linked artifacts only; no boot or KUnit execution"
+}

@@ -1,0 +1,308 @@
+Subject: [RFC CANDIDATE, NOT FOR DEPLOYMENT] VI: seal covered VM publication before terminal KFD PTE clear
+
+After the 28 existing isolated DRM/KFD candidates. Reuse the existing
+VM publication rwsem, with a notifier-owned nonblocking writer and a
+dedicated invalid-only PTE clear. Ordinary mapping and job admission
+remain closed. Generic DRM close revokes the special clear origin.
+The gate covers only the existing CPU publication readers, not every
+device writer. No physical completion or backing release is authorized.
+
+diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_vm.h b/drivers/gpu/drm/amd/amdgpu/amdgpu_vm.h
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu_vm.h
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_vm.h
+@@ -402,7 +402,8 @@
+ 	struct rw_semaphore	retirement_publish_sem;
+ 	bool			retirement_publish_closed;
+ 	/* Sticky VI KFD userptr invalidation; never a physical drain. */
+-	bool			retirement_kfd_userptr_blocked;
++	bool			retirement_kfd_userptr_blocked;
++	bool			retirement_kfd_sealed;
+ 
+ 	/* contains the page directory */
+ 	struct amdgpu_vm_bo_base     root;
+@@ -522,7 +523,10 @@
+ void amdgpu_vm_fini(struct amdgpu_device *adev, struct amdgpu_vm *vm);
+ int amdgpu_vm_retirement_enter(struct amdgpu_device *adev, struct amdgpu_vm *vm);
+ void amdgpu_vm_retirement_exit(struct amdgpu_device *adev, struct amdgpu_vm *vm);
+-void amdgpu_vm_retirement_seal(struct amdgpu_device *adev, struct amdgpu_vm *vm);
++void amdgpu_vm_retirement_seal(struct amdgpu_device *adev, struct amdgpu_vm *vm);
++int amdgpu_vm_retirement_tryseal_kfd(struct amdgpu_device *adev, struct amdgpu_vm *vm);
++int amdgpu_vm_retirement_clear_kfd(struct amdgpu_device *adev, struct amdgpu_vm *vm,
++				   uint64_t start, uint64_t last, struct dma_fence **fence);
+ int amdgpu_vm_lock_pd(struct amdgpu_vm *vm, struct drm_exec *exec,
+ 		      unsigned int num_fences);
+ int amdgpu_vm_lock_individual(struct amdgpu_vm *vm, struct drm_exec *exec,
+diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_vm.c b/drivers/gpu/drm/amd/amdgpu/amdgpu_vm.c
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu_vm.c
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_vm.c
+@@ -595,8 +595,9 @@
+ 	r = READ_ONCE(vm->tlb_retirement_error);
+ 	if (r)
+ 		return r;
+-	if (READ_ONCE(vm->retirement_publish_closed))
+-		return -ESHUTDOWN;
++	if (READ_ONCE(vm->retirement_publish_closed) ||
++	    READ_ONCE(vm->retirement_kfd_userptr_blocked))
++		return -ESHUTDOWN;
+ 	if (vm->generation != new_vm_generation) {
+ 		vm->generation = new_vm_generation;
+ 		amdgpu_vm_bo_reset_state_machine(vm);
+@@ -684,7 +685,8 @@
+ 
+ 	amdgpu_vm_eviction_lock(vm);
+ 	ret = !vm->evicting && !READ_ONCE(vm->tlb_retirement_error) &&
+-	      !READ_ONCE(vm->retirement_publish_closed);
++	      !READ_ONCE(vm->retirement_publish_closed) &&
++	      !READ_ONCE(vm->retirement_kfd_userptr_blocked);
+ 	amdgpu_vm_eviction_unlock(vm);
+ 
+ 	ret &= list_empty(&vm->kernel.evicted);
+@@ -1021,7 +1023,8 @@
+ 	if (!down_read_trylock(&vm->retirement_publish_sem))
+ 		return -EBUSY;
+ 	r = READ_ONCE(vm->tlb_retirement_error);
+-	if (!r && READ_ONCE(vm->retirement_publish_closed))
++	if (!r && (READ_ONCE(vm->retirement_publish_closed) ||
++		   READ_ONCE(vm->retirement_kfd_userptr_blocked)))
+ 		r = -ESHUTDOWN;
+ 	if (r)
+ 		up_read(&vm->retirement_publish_sem);
+@@ -1040,10 +1043,58 @@
+ 		return;
+ 	/* Called by DRM file close outside BO and VM eviction locks.
+ 	 * This writer lock has no deadline; not a bounded HW wait. */
+-	down_write(&vm->retirement_publish_sem);
+-	WRITE_ONCE(vm->retirement_publish_closed, true);
+-	up_write(&vm->retirement_publish_sem);
+-}
++	down_write(&vm->retirement_publish_sem);
++	WRITE_ONCE(vm->retirement_publish_closed, true);
++	WRITE_ONCE(vm->retirement_kfd_sealed, false);
++	up_write(&vm->retirement_publish_sem);
++}
++
++static int amdgpu_vm_retirement_kfd_enter(struct amdgpu_device *adev,
++					  struct amdgpu_vm *vm, bool sealed)
++{
++	int r;
++
++	if (adev->family != AMDGPU_FAMILY_VI || !vm->is_compute_context ||
++	    !vm->process_info)
++		return -EOPNOTSUPP;
++	lockdep_assert_held(&vm->process_info->notifier_lock);
++	if (!READ_ONCE(vm->retirement_kfd_userptr_blocked))
++		return -EPERM;
++	if (!down_write_trylock(&vm->retirement_publish_sem))
++		return -EBUSY;
++	r = READ_ONCE(vm->tlb_retirement_error);
++	if (!r && READ_ONCE(vm->retirement_publish_closed) &&
++	    !READ_ONCE(vm->retirement_kfd_sealed))
++		r = -ESHUTDOWN;
++	if (!r && sealed && (!READ_ONCE(vm->retirement_publish_closed) ||
++			     !READ_ONCE(vm->retirement_kfd_sealed)))
++		r = -EPERM;
++	if (r)
++		up_write(&vm->retirement_publish_sem);
++	return r;
++}
++
++int amdgpu_vm_retirement_tryseal_kfd(struct amdgpu_device *adev,
++				    struct amdgpu_vm *vm)
++{
++	int r = amdgpu_vm_retirement_kfd_enter(adev, vm, false);
++
++	if (r)
++		return r;
++	WRITE_ONCE(vm->retirement_publish_closed, true);
++	WRITE_ONCE(vm->retirement_kfd_sealed, true);
++	up_write(&vm->retirement_publish_sem);
++	return 0;
++}
++
++static void amdgpu_vm_retirement_range_exit(struct amdgpu_device *adev,
++					     struct amdgpu_vm *vm, bool retirement)
++{
++	if (retirement)
++		up_write(&vm->retirement_publish_sem);
++	else
++		amdgpu_vm_retirement_exit(adev, vm);
++}
+ 
+ int amdgpu_vm_update_pdes(struct amdgpu_device *adev,
+ 			  struct amdgpu_vm *vm, bool immediate)
+@@ -1190,13 +1241,13 @@
+  * Returns:
+  * 0 for success, negative erro code for failure.
+  */
+-int amdgpu_vm_update_range(struct amdgpu_device *adev, struct amdgpu_vm *vm,
+-			   bool immediate, bool unlocked, bool flush_tlb,
+-			   bool allow_override, struct amdgpu_sync *sync,
+-			   uint64_t start, uint64_t last, uint64_t flags,
+-			   uint64_t offset, uint64_t vram_base,
+-			   struct ttm_resource *res, dma_addr_t *pages_addr,
+-			   struct dma_fence **fence)
++static int amdgpu_vm_update_range_common(struct amdgpu_device *adev, struct amdgpu_vm *vm,
++			   bool immediate, bool unlocked, bool flush_tlb,
++			   bool allow_override, struct amdgpu_sync *sync,
++			   uint64_t start, uint64_t last, uint64_t flags,
++			   uint64_t offset, uint64_t vram_base,
++			   struct ttm_resource *res, dma_addr_t *pages_addr,
++			   struct dma_fence **fence, bool retirement)
+ {
+ 	struct amdgpu_vm_tlb_seq_struct *tlb_cb;
+ 	struct amdgpu_vm_update_params params;
+@@ -1206,14 +1257,15 @@
+ 	if (!drm_dev_enter(adev_to_drm(adev), &idx))
+ 		return -ENODEV;
+ 
+-	r = amdgpu_vm_retirement_enter(adev, vm);
+-	if (r) {
+-		drm_dev_exit(idx);
+-		return r;
+-	}
+-	tlb_cb = kmalloc_obj(*tlb_cb);
+-	if (!tlb_cb) {
+-		amdgpu_vm_retirement_exit(adev, vm);
++	r = retirement ? amdgpu_vm_retirement_kfd_enter(adev, vm, true) :
++			 amdgpu_vm_retirement_enter(adev, vm);
++	if (r) {
++		drm_dev_exit(idx);
++		return r;
++	}
++	tlb_cb = kmalloc_obj(*tlb_cb);
++	if (!tlb_cb) {
++		amdgpu_vm_retirement_range_exit(adev, vm, retirement);
+ 		drm_dev_exit(idx);
+ 		return -ENOMEM;
+ 	}
+@@ -1237,9 +1289,18 @@
+ 	params.unlocked = unlocked;
+ 	params.needs_flush = flush_tlb;
+ 	params.override_pte = allow_override && adev->gmc.override_pte;
+-	INIT_LIST_HEAD(&params.tlb_flush_waitlist);
+-
+-	amdgpu_vm_eviction_lock(vm);
++	INIT_LIST_HEAD(&params.tlb_flush_waitlist);
++
++	if (retirement) {
++		if (!amdgpu_vm_eviction_trylock(vm)) {
++			kfree(tlb_cb);
++			amdgpu_vm_retirement_range_exit(adev, vm, true);
++			drm_dev_exit(idx);
++			return -EBUSY;
++		}
++	} else {
++		amdgpu_vm_eviction_lock(vm);
++	}
+ 	r = READ_ONCE(vm->tlb_retirement_error);
+ 	if (r)
+ 		goto error_free;
+@@ -1344,12 +1405,43 @@
+ 		if (!vm->tlb_retirement_error)
+ 			WRITE_ONCE(vm->tlb_retirement_error, r);
+ 	}
+-	kfree(tlb_cb);
+-	amdgpu_vm_eviction_unlock(vm);
+-	amdgpu_vm_retirement_exit(adev, vm);
+-	drm_dev_exit(idx);
+-	return r;
+-}
++	kfree(tlb_cb);
++	amdgpu_vm_eviction_unlock(vm);
++	amdgpu_vm_retirement_range_exit(adev, vm, retirement);
++	drm_dev_exit(idx);
++	return r;
++}
++
++int amdgpu_vm_update_range(struct amdgpu_device *adev, struct amdgpu_vm *vm,
++			   bool immediate, bool unlocked, bool flush_tlb,
++			   bool allow_override, struct amdgpu_sync *sync,
++			   uint64_t start, uint64_t last, uint64_t flags,
++			   uint64_t offset, uint64_t vram_base,
++			   struct ttm_resource *res, dma_addr_t *pages_addr,
++			   struct dma_fence **fence)
++{
++	return amdgpu_vm_update_range_common(adev, vm, immediate, unlocked,
++					     flush_tlb, allow_override, sync,
++					     start, last, flags, offset, vram_base,
++					     res, pages_addr, fence, false);
++}
++
++/* Only the terminal KFD notifier may clear a sealed VM. No mapping or
++ * release authority is conveyed; this still submits native PT work. */
++int amdgpu_vm_retirement_clear_kfd(struct amdgpu_device *adev,
++				   struct amdgpu_vm *vm, uint64_t start,
++				   uint64_t last, struct dma_fence **fence)
++{
++	uint64_t flags = adev->gmc.init_pte_flags;
++
++	if (!fence || start > last || last >= adev->vm_manager.max_pfn ||
++	    last - start + 1 > (U64_MAX >> AMDGPU_GPU_PAGE_SHIFT) ||
++	    (flags & (AMDGPU_PTE_VALID | AMDGPU_PTE_PRT_FLAG(adev))))
++		return -EINVAL;
++	return amdgpu_vm_update_range_common(adev, vm, false, true, true,
++					     false, NULL, start, last, flags,
++					     0, 0, NULL, NULL, fence, true);
++}
+ 
+ void amdgpu_vm_get_memory(struct amdgpu_vm *vm,
+ 			  struct amdgpu_mem_stats stats[__AMDGPU_PL_NUM])
+@@ -2440,7 +2532,8 @@
+ 
+ 	/* Failed translation/update is not an evictable live page table. */
+ 	if (READ_ONCE(bo_base->vm->tlb_retirement_error) ||
+-	    READ_ONCE(bo_base->vm->retirement_publish_closed))
++	    READ_ONCE(bo_base->vm->retirement_publish_closed) ||
++	    READ_ONCE(bo_base->vm->retirement_kfd_userptr_blocked))
+ 		return false;
+ 
+ 	/* Don't evict VM page tables while they are busy */
+@@ -2453,8 +2546,9 @@
+ 
+ 	/* Don't evict VM page tables while they are updated */
+ 	if (READ_ONCE(bo_base->vm->tlb_retirement_error) ||
+-	    READ_ONCE(bo_base->vm->retirement_publish_closed) ||
+-	    !dma_fence_is_signaled(bo_base->vm->last_unlocked)) {
++	    READ_ONCE(bo_base->vm->retirement_publish_closed) ||
++	    READ_ONCE(bo_base->vm->retirement_kfd_userptr_blocked) ||
++	    !dma_fence_is_signaled(bo_base->vm->last_unlocked)) {
+ 		amdgpu_vm_eviction_unlock(bo_base->vm);
+ 		return false;
+ 	}
+@@ -2781,7 +2875,8 @@
+ 	vm->tlb_retirement_error = 0;
+ 	init_rwsem(&vm->retirement_publish_sem);
+ 	vm->retirement_publish_closed = false;
+-	vm->retirement_kfd_userptr_blocked = false;
++	vm->retirement_kfd_userptr_blocked = false;
++	vm->retirement_kfd_sealed = false;
+ 	mutex_init(&vm->kfd_vi_tlb_flush_lock);
+ 	vm->kfd_vi_tlb_valid = false;
+ 	INIT_KFIFO(vm->faults);
+diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.c b/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.c
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.c
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.c
+@@ -2678,13 +2678,16 @@
+ 	last = start + (size >> AMDGPU_GPU_PAGE_SHIFT) - 1;
+ 	if (last < start)
+ 		return -EOVERFLOW;
+-	ret = vi_kfd_wait_published_cs(vm, mem->process_info, deadline);
+-	if (ret || time_after_eq(jiffies, deadline))
+-		return ret ? ret : -ETIMEDOUT;
+-	noreclaim = memalloc_noreclaim_save();
+-	ret = amdgpu_vm_update_range(adev, vm, false, true, true, false,
+-				     NULL, start, last, adev->gmc.init_pte_flags,
+-				     0, 0, NULL, NULL, &fence);
++	if (vm->process_info != mem->process_info)
++		return -EOPNOTSUPP;
++	ret = amdgpu_vm_retirement_tryseal_kfd(adev, vm);
++	if (ret)
++		return ret;
++	ret = vi_kfd_wait_published_cs(vm, mem->process_info, deadline);
++	if (ret || time_after_eq(jiffies, deadline))
++		return ret ? ret : -ETIMEDOUT;
++	noreclaim = memalloc_noreclaim_save();
++	ret = amdgpu_vm_retirement_clear_kfd(adev, vm, start, last, &fence);
+ 	memalloc_noreclaim_restore(noreclaim);
+ 	if (ret)
+ 		goto out;

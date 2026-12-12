@@ -1,0 +1,29 @@
+{
+  "date": "2026-12-10",
+  "basis": "0e88149d4369a5514a024a708ef98f2059a4612e",
+  "scope": "Exact repository Python sources and two checked-in suites, local CPU execution; not native driver build or hardware proof",
+  "command": "python -m unittest discover -s tests -v",
+  "tests": 33,
+  "passed": 33,
+  "failed": 0,
+  "elapsed_seconds": 0.104,
+  "assembly_tests": 26,
+  "radv_tests": 7,
+  "physical_witness_combinations_within_one_test": 288,
+  "git_blob_sha1": {
+    "scripts/gfx803_recovery_assembly.py": "8ae34746c68a3831dafe9827c8be5a1a26771c51",
+    "tests/test_gfx803_recovery_assembly.py": "d6911e7b50b9c41a33e8d6d2cda56a8f2945fd5c",
+    "scripts/gfx803_hiq_lifetime.py": "cd006ec2a84543d820ba1d130846a8cda5ef2361",
+    "scripts/gfx803_recovery_device.py": "01941191d17ca842c2a4388f72294c66657207a4",
+    "scripts/gfx803_recovery_generation.py": "e2d341b83ee8c37406f6128c57ca564953d0e6b1",
+    "scripts/gfx803_recovery_owner.py": "236067f40768f9407756e8de0fe2c82cd692c33a",
+    "scripts/gfx803_recovery_witness.py": "148cbdffd71e483e4ea2df9cc0a60fdb66ba0835",
+    "scripts/gfx803_radv_incident_resolve.py": "75a275c75095017a043dc72f4dcf60f7d676e478",
+    "tests/test_gfx803_radv_incident_resolve.py": "1d1c544ee87e1064f71685548990e078c5d877df"
+  },
+  "native_build": false,
+  "hardware_execution": false,
+  "physical_qualification": false,
+  "full_repository_suite": false,
+  "deployment": false
+}

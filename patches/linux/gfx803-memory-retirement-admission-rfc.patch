@@ -1,0 +1,262 @@
+diff --git a/drivers/gpu/drm/amd/amdkfd/kfd_priv.h b/drivers/gpu/drm/amd/amdkfd/kfd_priv.h
+--- a/drivers/gpu/drm/amd/amdkfd/kfd_priv.h
++++ b/drivers/gpu/drm/amd/amdkfd/kfd_priv.h
+@@ -937,7 +937,9 @@
+ 	spinlock_t			deferred_list_lock;
+ 	/* Serialize XNACK-off SVM invalidation until queue quiesce finishes. */
+ 	struct mutex			evict_lock;
+-	atomic_t			evicted_ranges;
++	atomic_t			evicted_ranges;
++	/* First failed SVM quiesce/resume is terminal for this process. */
++	atomic_t			quiesce_error;
+ 	atomic_t			drain_pagefaults;
+ 	struct delayed_work		restore_work;
+ 	DECLARE_BITMAP(bitmap_supported, MAX_GPU_INSTANCE);
+diff --git a/drivers/gpu/drm/amd/amdkfd/kfd_svm.c b/drivers/gpu/drm/amd/amdkfd/kfd_svm.c
+--- a/drivers/gpu/drm/amd/amdkfd/kfd_svm.c
++++ b/drivers/gpu/drm/amd/amdkfd/kfd_svm.c
+@@ -1946,10 +1946,10 @@
+ 
+ 	svms = container_of(dwork, struct svm_range_list, restore_work);
+ 	evicted_ranges = atomic_read(&svms->evicted_ranges);
+-	if (!evicted_ranges)
+-		return;
+-
+-	pr_debug("restore svm ranges\n");
++	if (!evicted_ranges || atomic_read(&svms->quiesce_error))
++		return;
++
++	pr_debug("restore svm ranges\n");
+ 
+ 	p = container_of(svms, struct kfd_process, svms);
+ 	process_info = p->kgd_process_info;
+@@ -1965,10 +1965,14 @@
+ 	svm_range_list_lock_and_flush_work(svms, mm);
+ 	mutex_lock(&svms->lock);
+ 
+-	evicted_ranges = atomic_read(&svms->evicted_ranges);
+-
+-	list_for_each_entry(prange, &svms->list, list) {
+-		invalid = atomic_read(&prange->invalid);
++	evicted_ranges = atomic_read(&svms->evicted_ranges);
++	if (atomic_read(&svms->quiesce_error))
++		goto out_reschedule;
++
++	list_for_each_entry(prange, &svms->list, list) {
++		if (atomic_read(&svms->quiesce_error))
++			goto out_reschedule;
++		invalid = atomic_read(&prange->invalid);
+ 		if (!invalid)
+ 			continue;
+ 
+@@ -1995,7 +1999,9 @@
+ 			goto out_reschedule;
+ 	}
+ 
+-	if (atomic_cmpxchg(&svms->evicted_ranges, evicted_ranges, 0) !=
++	if (atomic_read(&svms->quiesce_error))
++		goto out_reschedule;
++	if (atomic_cmpxchg(&svms->evicted_ranges, evicted_ranges, 0) !=
+ 	    evicted_ranges)
+ 		goto out_reschedule;
+ 
+@@ -2006,10 +2012,12 @@
+ 		/* No recovery from this failure. Probably the CP is
+ 		 * hanging. No point trying again.
+ 		 */
+-		pr_debug("failed %d to resume KFD\n", r);
+-	}
+-
+-	pr_debug("restore svm ranges successfully\n");
++		atomic_cmpxchg(&svms->quiesce_error, 0, r);
++		pr_err("failed %d to resume KFD; SVM restore disabled\n", r);
++		goto out_reschedule;
++	}
++
++	pr_debug("restore svm ranges successfully\n");
+ 
+ out_reschedule:
+ 	mutex_unlock(&svms->lock);
+@@ -2017,8 +2025,8 @@
+ 	mutex_unlock(&process_info->lock);
+ 
+ 	/* If validation failed, reschedule another attempt */
+-	if (evicted_ranges) {
+-		pr_debug("reschedule to restore svm range\n");
++	if (evicted_ranges && !atomic_read(&svms->quiesce_error)) {
++		pr_debug("reschedule to restore svm range\n");
+ 		queue_delayed_work(system_freezable_wq, &svms->restore_work,
+ 			msecs_to_jiffies(AMDGPU_SVM_RANGE_RESTORE_DELAY_MS));
+ 
+@@ -2085,16 +2093,25 @@
+ 		/* Concurrent MMU invalidations must not return before the first
+ 		 * queue quiesce finishes; the invalid PTEs are still GPU-visible.
+ 		 */
+-		mutex_lock(&svms->evict_lock);
+-		evicted_ranges = atomic_inc_return(&svms->evicted_ranges);
++		mutex_lock(&svms->evict_lock);
++		r = atomic_read(&svms->quiesce_error);
++		if (r) {
++			mutex_unlock(&svms->evict_lock);
++			return r;
++		}
++		evicted_ranges = atomic_inc_return(&svms->evicted_ranges);
+ 		if (evicted_ranges == 1) {
+ 			pr_debug("evicting svms 0x%p range [0x%lx 0x%lx]\n",
+ 				 prange->svms, prange->start, prange->last);
+ 
+ 			/* First eviction, stop the queues */
+ 			r = kgd2kfd_quiesce_mm(mm, KFD_QUEUE_EVICTION_TRIGGER_SVM);
+-			if (r)
+-				pr_debug("failed to quiesce KFD\n");
++			if (r) {
++				atomic_cmpxchg(&svms->quiesce_error, 0, r);
++				pr_err("failed %d to quiesce KFD; SVM restore disabled\n", r);
++				mutex_unlock(&svms->evict_lock);
++				return r;
++			}
+ 
+ 			pr_debug("schedule to restore svm %p ranges\n", svms);
+ 			queue_delayed_work(system_freezable_wq, &svms->restore_work,
+@@ -2606,8 +2623,10 @@
+ 		pr_warn("Freeing queue vital buffer 0x%lx, queue evicted\n",
+ 			prange->start << PAGE_SHIFT);
+ 		r = kgd2kfd_quiesce_mm(mm, KFD_QUEUE_EVICTION_TRIGGER_SVM);
+-		if (r)
+-			pr_debug("failed %d to quiesce KFD queues\n", r);
++		if (r) {
++			atomic_cmpxchg(&prange->svms->quiesce_error, 0, r);
++			pr_err("failed %d to quiesce KFD queues; SVM restore disabled\n", r);
++		}
+ 	}
+ 
+ 	p = kfd_lookup_process_by_mm(mm);
+@@ -3387,8 +3406,9 @@
+ 	mutex_init(&svms->lock);
+ 	mutex_init(&svms->evict_lock);
+ 	INIT_LIST_HEAD(&svms->list);
+-	atomic_set(&svms->evicted_ranges, 0);
+-	atomic_set(&svms->drain_pagefaults, 0);
++	atomic_set(&svms->evicted_ranges, 0);
++	atomic_set(&svms->quiesce_error, 0);
++	atomic_set(&svms->drain_pagefaults, 0);
+ 	INIT_DELAYED_WORK(&svms->restore_work, svm_range_restore_work);
+ 	INIT_WORK(&svms->deferred_list_work, svm_range_deferred_list_work);
+ 	INIT_LIST_HEAD(&svms->deferred_range_list);
+diff --git a/drivers/gpu/drm/amd/amdkfd/kfd_chardev.c b/drivers/gpu/drm/amd/amdkfd/kfd_chardev.c
+--- a/drivers/gpu/drm/amd/amdkfd/kfd_chardev.c
++++ b/drivers/gpu/drm/amd/amdkfd/kfd_chardev.c
+@@ -1125,7 +1125,18 @@
+ 	return 0;
+ }
+ 
+-static int kfd_ioctl_alloc_memory_of_gpu(struct file *filep,
++/* Called with p->mutex held. This is admission, not a DMA fence. */
++static bool kfd_memory_retirement_uncertain(struct kfd_process *p)
++{
++	int i;
++
++	for (i = 0; i < p->n_pdds; i++)
++		if (READ_ONCE(p->pdds[i]->dev->kfd->gtt_retirement_uncertain))
++			return true;
++	return false;
++}
++
++static int kfd_ioctl_alloc_memory_of_gpu(struct file *filep,
+ 					struct kfd_process *p, void *data)
+ {
+ 	struct kfd_ioctl_alloc_memory_of_gpu_args *args = data;
+@@ -1181,9 +1192,13 @@
+ 	}
+ 
+ 	mutex_unlock(&p->svms.lock);
+-#endif
+-	mutex_lock(&p->mutex);
+-	pdd = kfd_process_device_data_by_id(p, args->gpu_id);
++#endif
++	mutex_lock(&p->mutex);
++	if (kfd_memory_retirement_uncertain(p)) {
++		err = -EIO;
++		goto err_pdd;
++	}
++	pdd = kfd_process_device_data_by_id(p, args->gpu_id);
+ 	if (!pdd) {
+ 		err = -EINVAL;
+ 		goto err_pdd;
+@@ -1284,9 +1299,13 @@
+ 	int ret;
+ 	uint64_t size = 0;
+ 
+-	mutex_lock(&p->mutex);
+-	/*
+-	 * Safeguard to prevent user space from freeing signal BO.
++	mutex_lock(&p->mutex);
++	if (kfd_memory_retirement_uncertain(p)) {
++		ret = -EIO;
++		goto err_unlock;
++	}
++	/*
++	 * Safeguard to prevent user space from freeing signal BO.
+ 	 * It will be freed at process termination.
+ 	 */
+ 	if (p->signal_handle && (p->signal_handle == args->handle)) {
+@@ -1353,11 +1372,15 @@
+ 	if (IS_ERR(devices_arr))
+ 		return PTR_ERR(devices_arr);
+ 
+-	mutex_lock(&p->mutex);
+-	pdd = kfd_process_device_data_by_id(p, GET_GPU_ID(args->handle));
+-	if (!pdd) {
+-		err = -EINVAL;
+-		goto get_process_device_data_failed;
++	mutex_lock(&p->mutex);
++	if (kfd_memory_retirement_uncertain(p)) {
++		err = -EIO;
++		goto get_process_device_data_failed;
++	}
++	pdd = kfd_process_device_data_by_id(p, GET_GPU_ID(args->handle));
++	if (!pdd) {
++		err = -EINVAL;
++		goto get_process_device_data_failed;
+ 	}
+ 	dev = pdd->dev;
+ 
+@@ -1462,11 +1485,15 @@
+ 	if (IS_ERR(devices_arr))
+ 		return PTR_ERR(devices_arr);
+ 
+-	mutex_lock(&p->mutex);
+-	pdd = kfd_process_device_data_by_id(p, GET_GPU_ID(args->handle));
+-	if (!pdd) {
+-		err = -EINVAL;
+-		goto bind_process_to_device_failed;
++	mutex_lock(&p->mutex);
++	if (kfd_memory_retirement_uncertain(p)) {
++		err = -EIO;
++		goto bind_process_to_device_failed;
++	}
++	pdd = kfd_process_device_data_by_id(p, GET_GPU_ID(args->handle));
++	if (!pdd) {
++		err = -EINVAL;
++		goto bind_process_to_device_failed;
+ 	}
+ 
+ 	mem = kfd_process_device_translate_handle(pdd,
+diff --git a/drivers/gpu/drm/amd/amdkfd/kfd_process_queue_manager.c b/drivers/gpu/drm/amd/amdkfd/kfd_process_queue_manager.c
+--- a/drivers/gpu/drm/amd/amdkfd/kfd_process_queue_manager.c
++++ b/drivers/gpu/drm/amd/amdkfd/kfd_process_queue_manager.c
+@@ -92,9 +92,11 @@
+ 	 * queue for creating a compute queue.
+ 	 */
+ 	termination_rc = dev->dqm->ops.process_termination(dev->dqm, &pdd->qpd);
+-	if (termination_rc)
+-		dev_err(dev->adev->dev, "KFD retirement: pasid=%u process termination failed: rc=%d; logical dequeue only, cleanup follows\n",
+-			pdd->pasid, termination_rc);
++	if (termination_rc) {
++		kfd_gtt_sa_retirement_uncertain(dev, termination_rc);
++		dev_err(dev->adev->dev, "KFD retirement: pasid=%u process termination failed: rc=%d; logical dequeue only, cleanup follows\n",
++			pdd->pasid, termination_rc);
++	}
+ 	if (dev->kfd->shared_resources.enable_mes && !!pdd->proc_ctx_gpu_addr &&
+ 	    down_read_trylock(&dev->adev->reset_domain->sem)) {
+ 		amdgpu_mes_flush_shader_debugger(dev->adev,

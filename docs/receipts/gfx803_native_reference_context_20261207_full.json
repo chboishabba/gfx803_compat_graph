@@ -1,0 +1,55 @@
+{
+  "schema": 1,
+  "date": "2026-12-07",
+  "source_head": "9f4df0146b030027141a696ae7c80b66be8d9ae0",
+  "method": "Connector-fetched pinned source, exact unique old-line match and hunk line-count verification, replayed in manifest order per touched file. Split disjoint file groups to respect connector call limits. No git apply or compiler invocation.",
+  "linux": {
+    "reference": "torvalds/linux:v7.3",
+    "active_patches": 15,
+    "active_hunks": 150,
+    "active_context_pass": 150,
+    "source_files": 20,
+    "groups": {
+      "amdkfd": 95,
+      "amdgpu": 55
+    },
+    "separate_candidates": {
+      "patches": 3,
+      "hunks": 20,
+      "context_pass": 20,
+      "hmm_pin": 3,
+      "process_release": 5,
+      "tlb": 12
+    }
+  },
+  "rocr": {
+    "reference": "ROCm/rocm-systems:2b22ab0195cc1461cd9abf3b969e9dd7c10af350",
+    "active_patches": 14,
+    "active_hunks": 287,
+    "active_context_pass": 287,
+    "source_files": 17,
+    "groups": {
+      "queue_agent_blit": 88,
+      "remaining_runtime_loader_thunk": 199
+    }
+  },
+  "qualification": {
+    "native_git_apply": false,
+    "native_build": false,
+    "exact_deployed_donor_equivalence": false,
+    "physical_retirement": false,
+    "gpu_executed": false,
+    "performance": false,
+    "admission_changed": false
+  },
+  "source_change": {
+    "commit": "6ffe57d3c57ba3fae22dc9af6b98d40c614157ca",
+    "persistent_userptr_classification_sites": 8,
+    "sticky_quiesce_resume_join_sites": 2
+  },
+  "blocking": [
+    "Physical USERPTR pins have no qualified native publication/release caller; no durable SG/IOVA/GART/VMID and parent isolation producer.",
+    "Full reference context replay is not a native build or proof of physical retirement.",
+    "No GPU launch authorized."
+  ]
+}

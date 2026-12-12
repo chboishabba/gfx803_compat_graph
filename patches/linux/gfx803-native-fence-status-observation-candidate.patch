@@ -1,0 +1,97 @@
+Subject: [RFC CANDIDATE, NOT FOR DEPLOYMENT] dma-fence: full-width first-signal status and scheduler cancellation evidence
+
+Preserve existing trace ABI. Observe status at the actual first signal under fence lock, and cancellation after pending-queue removal and dependency callbacks. No signalling semantics or recovery policy changes. Not sufficient for physical retirement without native ring provenance.
+
+diff --git a/include/trace/events/dma_fence.h b/include/trace/events/dma_fence.h
+--- a/include/trace/events/dma_fence.h
++++ b/include/trace/events/dma_fence.h
+@@ -102,7 +102,28 @@
+ 	TP_ARGS(fence)
+ );
+ 
+-DEFINE_EVENT(dma_fence, dma_fence_wait_start,
++/* Independent completion receipt: the original event classes truncate
++ * context and seqno to unsigned int and omit error. Keep their ABI.
++ * Called only on the first signal under the fence lock.
++ */
++TRACE_EVENT(dma_fence_retirement_status,
++	TP_PROTO(struct dma_fence *fence),
++	TP_ARGS(fence),
++	TP_STRUCT__entry(
++		__field(u64, context)
++		__field(u64, seqno)
++		__field(int, error)
++	),
++	TP_fast_assign(
++		__entry->context = fence->context;
++		__entry->seqno = fence->seqno;
++		__entry->error = fence->error;
++	),
++	TP_printk("fence=%llu:%llu error=%d",
++		  __entry->context, __entry->seqno, __entry->error)
++);
++
++DEFINE_EVENT(dma_fence, dma_fence_wait_start,
+ 
+ 	TP_PROTO(struct dma_fence *fence),
+ 
+diff --git a/drivers/dma-buf/dma-fence.c b/drivers/dma-buf/dma-fence.c
+--- a/drivers/dma-buf/dma-fence.c
++++ b/drivers/dma-buf/dma-fence.c
+@@ -363,7 +363,8 @@
+ 				      &fence->flags)))
+ 		return;
+ 
+-	trace_dma_fence_signaled(fence);
++	trace_dma_fence_signaled(fence);
++	trace_dma_fence_retirement_status(fence);
+ 
+ 	/*
+ 	 * When neither a release nor a wait operation is specified set the ops
+diff --git a/drivers/gpu/drm/scheduler/gpu_scheduler_trace.h b/drivers/gpu/drm/scheduler/gpu_scheduler_trace.h
+--- a/drivers/gpu/drm/scheduler/gpu_scheduler_trace.h
++++ b/drivers/gpu/drm/scheduler/gpu_scheduler_trace.h
+@@ -109,7 +109,27 @@
+ 		      __entry->fence_context, __entry->fence_seqno)
+ );
+ 
+-TRACE_EVENT(drm_sched_job_add_dep,
++/* The job was removed from the pending queue after entity_idle.
++ * Parent presence is recorded, not assumed from the cancellation errno.
++ */
++TRACE_EVENT(drm_sched_retirement_cancel,
++	TP_PROTO(struct drm_sched_fence *fence),
++	TP_ARGS(fence),
++	TP_STRUCT__entry(
++		__field(u64, context)
++		__field(u64, seqno)
++		__field(bool, parent_present)
++	),
++	TP_fast_assign(
++		__entry->context = fence->finished.context;
++		__entry->seqno = fence->finished.seqno;
++		__entry->parent_present = !!READ_ONCE(fence->parent);
++	),
++	TP_printk("fence=%llu:%llu parent_present=%d",
++		  __entry->context, __entry->seqno, __entry->parent_present)
++);
++
++TRACE_EVENT(drm_sched_job_add_dep,
+ 	TP_PROTO(struct drm_sched_job *sched_job, struct dma_fence *fence),
+ 	TP_ARGS(sched_job, fence),
+ 	TP_STRUCT__entry(
+diff --git a/drivers/gpu/drm/scheduler/sched_entity.c b/drivers/gpu/drm/scheduler/sched_entity.c
+--- a/drivers/gpu/drm/scheduler/sched_entity.c
++++ b/drivers/gpu/drm/scheduler/sched_entity.c
+@@ -274,8 +274,9 @@
+ 		dma_fence_put(f);
+ 	}
+ 
+-	drm_sched_fence_scheduled(job->s_fence, NULL);
+-	drm_sched_fence_finished(job->s_fence, -ESRCH);
++	trace_drm_sched_retirement_cancel(job->s_fence);
++	drm_sched_fence_scheduled(job->s_fence, NULL);
++	drm_sched_fence_finished(job->s_fence, -ESRCH);
+ 	WARN_ON(job->s_fence->parent);
+ 	job->sched->ops->free_job(job);
+ }

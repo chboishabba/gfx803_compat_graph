@@ -1,0 +1,200 @@
+Subject: [RFC CANDIDATE, NOT FOR DEPLOYMENT] VI: join KFD userptr invalidation to DRM CS admission
+
+After gfx803-vi-cs-publication-seal-candidate.patch. Existing KFD attachment
+and is_mapped transitions now share process_info->notifier_lock with the
+actual MMU notifier. The VI notifier permanently blocks new shared-VM DRM
+CS via the same adev->notifier_lock used during native job publication.
+Mapping an already-invalid userptr records the same closure.
+This does NOT drain already committed CS, remove stale PTEs, verify TLB
+completion, contain physical backing through PCI removal, or authorize
+same-boot recovery. No unblock producer is qualified.
+Prior art: Yongqiang Sun, 8 December 2026,
+https://lore-kernel.gnuweeb.org/amd-gfx/20261208191127.1488382-1-Yongqiang.Sun@amd.com/
+
+diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_vm.h b/drivers/gpu/drm/amd/amdgpu/amdgpu_vm.h
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu_vm.h
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_vm.h
+@@ -399,5 +399,7 @@
+ 	struct rw_semaphore	retirement_publish_sem;
+ 	bool			retirement_publish_closed;
++	/* Sticky VI KFD userptr invalidation; never a physical drain. */
++	bool			retirement_kfd_userptr_blocked;
+ 
+ 	/* contains the page directory */
+ 	struct amdgpu_vm_bo_base     root;
+diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_vm.c b/drivers/gpu/drm/amd/amdgpu/amdgpu_vm.c
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu_vm.c
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_vm.c
+@@ -2699,5 +2699,6 @@
+ 	vm->tlb_retirement_error = 0;
+ 	init_rwsem(&vm->retirement_publish_sem);
+ 	vm->retirement_publish_closed = false;
++	vm->retirement_kfd_userptr_blocked = false;
+ 	INIT_KFIFO(vm->faults);
+ 	spin_lock_init(&vm->stats_lock);
+diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_cs.c b/drivers/gpu/drm/amd/amdgpu/amdgpu_cs.c
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu_cs.c
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_cs.c
+@@ -1348,5 +1348,14 @@
+ 		return r;
+ 	}
+ 
++	/* KFD's MMU notifier holds this same device notifier mutex when it
++	 * closes shared-VM DRM CS publication. No already-running job is
++	 * claimed retired by this check. */
++	if (p->adev->family == AMDGPU_FAMILY_VI &&
++	    READ_ONCE(vm->retirement_kfd_userptr_blocked)) {
++		amdgpu_vm_retirement_exit(p->adev, vm);
++		mutex_unlock(&p->adev->notifier_lock);
++		return -ESHUTDOWN;
++	}
+ 	p->fence = dma_fence_get(&leader->base.s_fence->finished);
+ 	drm_exec_for_each_locked_object(&p->exec, gobj) {
+diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.c b/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.c
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.c
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.c
+@@ -986,8 +986,11 @@
+ 		}
+ 		attachment[i]->va = va;
+ 		attachment[i]->pte_flags = get_pte_flags(adev, vm, mem);
+-		attachment[i]->adev = adev;
+-		list_add(&attachment[i]->list, &mem->attachments);
++		attachment[i]->adev = adev;
++		/* The notifier walks this list under the same lock. */
++		mutex_lock(&mem->process_info->notifier_lock);
++		list_add(&attachment[i]->list, &mem->attachments);
++		mutex_unlock(&mem->process_info->notifier_lock);
+ 
+ 		va += bo_size;
+ 	}
+@@ -1002,8 +1005,10 @@
+ 			(void)amdgpu_bo_reserve(bo[i], true);
+ 			if (--attachment[i]->bo_va->ref_count == 0)
+ 				amdgpu_vm_bo_del(adev, attachment[i]->bo_va);
+-			amdgpu_bo_unreserve(bo[i]);
+-			list_del(&attachment[i]->list);
++			amdgpu_bo_unreserve(bo[i]);
++			mutex_lock(&mem->process_info->notifier_lock);
++			list_del(&attachment[i]->list);
++			mutex_unlock(&mem->process_info->notifier_lock);
+ 		}
+ 		if (bo[i])
+ 			drm_gem_object_put(&bo[i]->tbo.base);
+@@ -1012,17 +1017,21 @@
+ 	return ret;
+ }
+ 
+-static void kfd_mem_detach(struct kfd_mem_attachment *attachment)
+-{
+-	struct amdgpu_bo *bo = attachment->bo_va->base.bo;
++static void kfd_mem_detach(struct kgd_mem *mem,
++			   struct kfd_mem_attachment *attachment)
++{
++	struct amdgpu_bo *bo = attachment->bo_va->base.bo;
+ 
+-	pr_debug("\t remove VA 0x%llx in entry %p\n",
+-			attachment->va, attachment);
+-	if (--attachment->bo_va->ref_count == 0)
++	pr_debug("\t remove VA 0x%llx in entry %p\n",
++			attachment->va, attachment);
++	/* Remove discoverability before freeing its VM/BO references. */
++	mutex_lock(&mem->process_info->notifier_lock);
++	list_del(&attachment->list);
++	mutex_unlock(&mem->process_info->notifier_lock);
++	if (--attachment->bo_va->ref_count == 0)
+ 		amdgpu_vm_bo_del(attachment->adev, attachment->bo_va);
+-	drm_gem_object_put(&bo->tbo.base);
+-	list_del(&attachment->list);
+-	kfree(attachment);
++	drm_gem_object_put(&bo->tbo.base);
++	kfree(attachment);
+ }
+ 
+ static void add_kgd_mem_to_kfd_bo_list(struct kgd_mem *mem,
+@@ -1968,7 +1977,7 @@
+ 	/* Remove from VM internal data structures */
+ 	list_for_each_entry_safe(entry, tmp, &mem->attachments, list) {
+ 		kfd_mem_dmaunmap_attachment(mem, entry);
+-		kfd_mem_detach(entry);
++		kfd_mem_detach(mem, entry);
+ 	}
+ 
+ 	ret = unreserve_bo_and_vms(&ctx, false, false);
+@@ -2110,8 +2119,17 @@
+ 			goto out_unreserve;
+ 		}
+ 
+-		entry->is_mapped = true;
+-		mem->mapped_to_gpu_memory++;
++		/* A notifier may have invalidated while this map programmed PTEs.
++		 * Never re-enable new VI DRM CS after that invalidation. */
++		mutex_lock(&mem->process_info->notifier_lock);
++		if (mem->invalid && adev->family == AMDGPU_FAMILY_VI) {
++			mutex_lock(&adev->notifier_lock);
++			WRITE_ONCE(avm->retirement_kfd_userptr_blocked, true);
++			mutex_unlock(&adev->notifier_lock);
++		}
++		entry->is_mapped = true;
++		mutex_unlock(&mem->process_info->notifier_lock);
++		mem->mapped_to_gpu_memory++;
+ 		pr_debug("\t INC mapping count %d\n",
+ 			 mem->mapped_to_gpu_memory);
+ 	}
+@@ -2199,9 +2217,11 @@
+ 		if (ret)
+ 			goto unreserve_out;
+ 
+-		entry->is_mapped = false;
+-
+-		mem->mapped_to_gpu_memory--;
++		mutex_lock(&mem->process_info->notifier_lock);
++		entry->is_mapped = false;
++		mutex_unlock(&mem->process_info->notifier_lock);
++
++		mem->mapped_to_gpu_memory--;
+ 		pr_debug("\t DEC mapping count %d\n",
+ 			 mem->mapped_to_gpu_memory);
+ 	}
+@@ -2517,10 +2537,11 @@
+ int amdgpu_amdkfd_evict_userptr(struct mmu_interval_notifier *mni,
+ 				unsigned long cur_seq, struct kgd_mem *mem)
+ {
+-	struct amdkfd_process_info *process_info = mem->process_info;
+-	int r = 0;
+-
+-	/* Do not process MMU notifications during CRIU restore until
++	struct amdkfd_process_info *process_info = mem->process_info;
++	struct kfd_mem_attachment *attachment;
++	int r = 0;
++
++	/* Do not process MMU notifications during CRIU restore until
+ 	 * KFD_CRIU_OP_RESUME IOCTL is received
+ 	 */
+ 	if (READ_ONCE(process_info->block_mmu_notifications))
+@@ -2529,8 +2550,24 @@
+ 	mutex_lock(&process_info->notifier_lock);
+ 	mmu_interval_set_seq(mni, cur_seq);
+ 
+-	mem->invalid++;
+-	if (++process_info->evicted_bos == 1) {
++	mem->invalid++;
++	/* Close new VI DRM CS under the very mutex that serializes its
++	 * scheduler publication. Existing GPU work is NOT physically drained. */
++	list_for_each_entry(attachment, &mem->attachments, list) {
++		struct amdgpu_device *adev = attachment->adev;
++		struct amdgpu_vm *vm;
++
++		if (!attachment->is_mapped || !attachment->bo_va ||
++		    adev->family != AMDGPU_FAMILY_VI)
++			continue;
++		vm = attachment->bo_va->base.vm;
++		if (!vm)
++			continue;
++		mutex_lock(&adev->notifier_lock);
++		WRITE_ONCE(vm->retirement_kfd_userptr_blocked, true);
++		mutex_unlock(&adev->notifier_lock);
++	}
++	if (++process_info->evicted_bos == 1) {
+ 		/* First eviction, stop the queues */
+ 		r = kgd2kfd_quiesce_mm(mni->mm,
+ 				       KFD_QUEUE_EVICTION_TRIGGER_USERPTR);

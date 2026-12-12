@@ -1,0 +1,42 @@
+Subject: [RFC CANDIDATE, NOT FOR DEPLOYMENT] drm/amdgpu: finalize drm_exec on KFD attachment lock failure
+
+Port exact reviewed upstream locking fix, Jesse Zhang (2026-11),
+e0a1404b34e0002f03f7979cdb791a9b5c3963f5, CVE-2026-99621.
+An interruptible PD/BO reservation failure previously jumped to unwind
+without drm_exec_fini(), keeping ww mutex state against a dead stack
+transaction. Use the upstream unlock label, without changing the
+already-finalized normal/attachment-allocation paths. Apply after the
+isolated VI userptr alias closure profile. No physical retirement claim.
+
+diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.c b/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.c
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.c
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.c
+@@ -971,13 +971,13 @@
+ 		drm_exec_until_all_locked(&exec) {
+ 			ret = amdgpu_vm_lock_pd(vm, &exec, 0);
+ 			drm_exec_retry_on_contention(&exec);
+ 			if (unlikely(ret))
+-				goto unwind;
++				goto unlock;
+ 			ret = drm_exec_lock_obj(&exec, &bo[i]->tbo.base);
+ 			drm_exec_retry_on_contention(&exec);
+ 			if (unlikely(ret))
+-				goto unwind;
++				goto unlock;
+ 		}
+ 
+ 		bo_va = amdgpu_vm_bo_find(vm, bo[i]);
+ 		if (!bo_va)
+@@ -1004,9 +1004,11 @@
+ 	}
+ 
+ 	return 0;
+ 
+-unwind:
++unlock:
++	drm_exec_fini(&exec);
++unwind:
+ 	for (; i >= 0; i--) {
+ 		if (!attachment[i])
+ 			continue;
+ 		if (attachment[i]->bo_va) {

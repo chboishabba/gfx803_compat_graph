@@ -1,0 +1,101 @@
+Subject: [RFC] ROCr: reserve AQL capacity before publishing a write index
+
+Pinned Schaka ROCr donor 2b22ab0195cc1461cd9abf3b969e9dd7c10af350,
+after gfx803-schaka-blit-kernarg-retirement-rfc.patch. Use a bounded CAS
+reservation, never abandon a published reservation, and cancel the private
+slot only before a successful reservation. No physical retirement inference.
+
+diff --git a/projects/rocr-runtime/runtime/hsa-runtime/core/inc/amd_blit_kernel.h b/projects/rocr-runtime/runtime/hsa-runtime/core/inc/amd_blit_kernel.h
+--- a/projects/rocr-runtime/runtime/hsa-runtime/core/inc/amd_blit_kernel.h
++++ b/projects/rocr-runtime/runtime/hsa-runtime/core/inc/amd_blit_kernel.h
+@@ -161,5 +161,5 @@
+   /// Reserve a slot in the queue buffer. The call will wait until the queue
+   /// buffer has a room.
+-  uint64_t AcquireWriteIndex(uint32_t num_packet);
++  bool TryAcquireWriteIndex(uint32_t num_packet, uint64_t& write_index);
+ 
+   /// Update the queue doorbell register with ::write_index. This
+@@ -171,5 +171,6 @@
+                      uint32_t grid_size_x, hsa_signal_t completion_signal);
+ 
+-  KernelArgs* ObtainAsyncKernelCopyArg(hsa_signal_t& retirement);
++  KernelArgs* ObtainAsyncKernelCopyArg(hsa_signal_t& retirement);
++  void CancelUnpublishedArg(hsa_signal_t retirement);
+   void PublishBarrier(uint64_t index, hsa_barrier_and_packet_t packet, uint16_t header);
+   void PublishRetirement(uint64_t index, hsa_signal_t retirement);
+diff --git a/projects/rocr-runtime/runtime/hsa-runtime/core/runtime/amd_blit_kernel.cpp b/projects/rocr-runtime/runtime/hsa-runtime/core/runtime/amd_blit_kernel.cpp
+--- a/projects/rocr-runtime/runtime/hsa-runtime/core/runtime/amd_blit_kernel.cpp
++++ b/projects/rocr-runtime/runtime/hsa-runtime/core/runtime/amd_blit_kernel.cpp
+@@ -695,6 +695,9 @@
+   {
+     std::lock_guard<std::mutex> lock(reservation_lock_);
+-    write_index = AcquireWriteIndex(total_num_packet);
+-    RecordBlitHistory(size, write_index + total_num_packet - 1);
++    if (!TryAcquireWriteIndex(total_num_packet, write_index)) {
++      CancelUnpublishedArg(retirement);
++      return HSA_STATUS_ERROR_OUT_OF_RESOURCES;
++    }
++    RecordBlitHistory(size, write_index + total_num_packet - 1);
+   }
+ 
+@@ -863,6 +866,9 @@
+   {
+     std::lock_guard<std::mutex> lock(reservation_lock_);
+-    write_index = AcquireWriteIndex(2);
+-    RecordBlitHistory(fill_size, write_index + 1);
++    if (!TryAcquireWriteIndex(2, write_index)) {
++      CancelUnpublishedArg(retirement);
++      return HSA_STATUS_ERROR_OUT_OF_RESOURCES;
++    }
++    RecordBlitHistory(fill_size, write_index + 1);
+   }
+ 
+@@ -888,15 +894,23 @@
+ }
+ 
+-uint64_t BlitKernel::AcquireWriteIndex(uint32_t num_packet) {
+-  assert(queue_->public_handle()->size >= num_packet);
+-
+-  uint64_t write_index = queue_->AddWriteIndexAcqRel(num_packet);
+-
+-  while (write_index + num_packet - queue_->LoadReadIndexRelaxed() > queue_->public_handle()->size) {
+-    os::YieldThread();
+-  }
+-
+-  return write_index;
+-}
++bool BlitKernel::TryAcquireWriteIndex(uint32_t num_packet, uint64_t& write_index) {
++  const uint64_t capacity = queue_->public_handle()->size;
++  if (!num_packet || num_packet > capacity) return false;
++  const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(2);
++  do {
++    const uint64_t w = queue_->LoadWriteIndexAcquire();
++    const uint64_t r = queue_->LoadReadIndexAcquire();
++    // The read snapshot can be newer than w when another producer wins.
++    // Reject rollover rather than infer an ambiguous generation.
++    if (w > UINT64_MAX - num_packet) return false;
++    if (r <= w && w - r <= capacity - num_packet &&
++        queue_->CasWriteIndexAcqRel(w, w + num_packet) == w) {
++      write_index = w;
++      return true;  // Caller must publish every reserved packet.
++    }
++    os::YieldThread();
++  } while (std::chrono::steady_clock::now() < deadline);
++  return false;  // No reservation was made by this caller.
++}
+ 
+ void BlitKernel::ReleaseWriteIndex(uint64_t write_index, uint32_t num_packet) {
+@@ -974,5 +988,12 @@
+ }
+ 
+-void BlitKernel::PublishBarrier(uint64_t index, hsa_barrier_and_packet_t packet,
++// Only legal before TryAcquireWriteIndex succeeds: no packet can name this signal.
++void BlitKernel::CancelUnpublishedArg(hsa_signal_t retirement) {
++  std::lock_guard<std::mutex> guard(kernarg_lock_);
++  auto* signal = core::Signal::Convert(retirement);
++  if (signal->IsValid()) signal->StoreRelease(0);
++}
++
++void BlitKernel::PublishBarrier(uint64_t index, hsa_barrier_and_packet_t packet,
+                                 uint16_t header) {
+   auto* ring = reinterpret_cast<hsa_barrier_and_packet_t*>(

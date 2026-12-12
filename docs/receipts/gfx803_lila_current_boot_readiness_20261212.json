@@ -1,0 +1,50 @@
+{
+  "schema": "gfx803.operator-persistent-current-boot-readiness.v1",
+  "evidence_class": "operator-reported local readiness; raw files not independently retrieved",
+  "source_head": "be88b5dd18be7a3be36ec7520c31d1d52d12621d",
+  "core_head": "2fce981d1a8f872a94d898d766fd5b7e1d2663a0",
+  "boot_id": "08e9edb3-8686-4b94-8880-25f11377af74",
+  "output": "/mnt/truenas/comet-net/experiments/x369_native_translation_20261126/step8_persistent_be88b5dd_2fce981d_boot08e9edb3",
+  "plan_sha256": "0c3a81fce147cf3b2720a585b158ae50f1e09cb88fb2fa8ca0e767801d148029",
+  "lease_state_sha256": "0635146f18598d279c03e2c75aeb966b9d94947839341639e1f289b2bf522092",
+  "historical_score_pid": 47013,
+  "steps": [
+    8,
+    12,
+    16
+  ],
+  "receipts": {
+    "persistent-shader-admission.json": "65e34dc2883c0ae9df8e5c5968b8a4b77781ebf343dbd192cca78e5b0067f772",
+    "source_gate_persistent.json": "9f041b459b48e3938c2495e5b828169554b5c64a8c785e6fff0431d52c02b02f",
+    "persistent-core-cache-tests.json": "0dcad668c472d1ee99fae1d5f04aaa24d2a132c2b27a7ba5d23485161917f531",
+    "persistent-readiness.json": "839eff3d0f6e9415d518c1463b96188574bf0a09bb050f986fd1163b4817527a"
+  },
+  "tests": {
+    "lila_modules": 15,
+    "lila_passed": 90,
+    "lila_seconds": 39.802,
+    "core_modules": 3,
+    "core_passed": 5,
+    "total_passed": 95,
+    "tracked_test_files": 251,
+    "shaders_validated": 17
+  },
+  "gpu_children_started": 0,
+  "release_admitted": false,
+  "physical_retirement_certified": false,
+  "deployment_authorized": false,
+  "next": {
+    "runner": "scripts/run_x369_step8_persistent.py",
+    "phases": [
+      "spv_model",
+      "spv_local",
+      "uninterrupted",
+      "split12",
+      "split16"
+    ],
+    "group_timeout_seconds": 90,
+    "minimum_tok_s": 900,
+    "explicit_operator_residual_risk_consent_required": true,
+    "stop_on_first_refusal": true
+  }
+}

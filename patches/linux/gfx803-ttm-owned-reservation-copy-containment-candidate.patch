@@ -1,0 +1,355 @@
+Subject: [RFC CANDIDATE, NOT FOR DEPLOYMENT] TTM: retain parent-owned PT backing across failed reservation snapshot
+
+Apply after gfx803-drm-root-init-owner-candidate.patch. Scope is parent-owned AMDGPU kernel page tables only. Defer before release_notify, preserve backing and actual reservation through OOM and bounded fence wait, consume a complete snapshot through existing release path. Terminal device removal, exceptional quarantine discharge, hardware translation and other drivers remain unqualified. No deployment.
+
+diff --git a/include/drm/ttm/ttm_bo.h b/include/drm/ttm/ttm_bo.h
+--- a/include/drm/ttm/ttm_bo.h
++++ b/include/drm/ttm/ttm_bo.h
+@@ -119,8 +119,13 @@
+ 	 */
+ 	struct ttm_resource *resource;
+ 	struct ttm_tt *ttm;
+-	bool deleted;
+-	struct ttm_lru_bulk_move *bulk_move;
++	bool deleted;
++	/* Opt-in: real shared reservation owner retained through destroy. */
++	bool retirement_parent_owned;
++	bool retirement_copy_pending;
++	int retirement_copy_error;
++	struct work_struct retirement_copy_work;
++	struct ttm_lru_bulk_move *bulk_move;
+ 	unsigned priority;
+ 	unsigned pin_count;
+ 
+@@ -411,11 +416,16 @@
+ 			  struct ttm_lru_bulk_move *bulk);
+ bool ttm_bo_eviction_valuable(struct ttm_buffer_object *bo,
+ 			      const struct ttm_place *place);
+-int ttm_bo_init_reserved(struct ttm_device *bdev, struct ttm_buffer_object *bo,
+-			 enum ttm_bo_type type, struct ttm_placement *placement,
+-			 uint32_t alignment, struct ttm_operation_ctx *ctx,
+-			 struct sg_table *sg, struct dma_resv *resv,
+-			 void (*destroy)(struct ttm_buffer_object *));
++int ttm_bo_init_reserved(struct ttm_device *bdev, struct ttm_buffer_object *bo,
++			 enum ttm_bo_type type, struct ttm_placement *placement,
++			 uint32_t alignment, struct ttm_operation_ctx *ctx,
++			 struct sg_table *sg, struct dma_resv *resv,
++			 void (*destroy)(struct ttm_buffer_object *));
++int ttm_bo_init_reserved_owned(struct ttm_device *bdev, struct ttm_buffer_object *bo,
++			 enum ttm_bo_type type, struct ttm_placement *placement,
++			 uint32_t alignment, struct ttm_operation_ctx *ctx,
++			 struct sg_table *sg, struct dma_resv *resv,
++			 void (*destroy)(struct ttm_buffer_object *));
+ int ttm_bo_init_validate(struct ttm_device *bdev, struct ttm_buffer_object *bo,
+ 			 enum ttm_bo_type type, struct ttm_placement *placement,
+ 			 uint32_t alignment, bool interruptible,
+diff --git a/drivers/gpu/drm/ttm/ttm_bo.c b/drivers/gpu/drm/ttm/ttm_bo.c
+--- a/drivers/gpu/drm/ttm/ttm_bo.c
++++ b/drivers/gpu/drm/ttm/ttm_bo.c
+@@ -216,7 +216,69 @@
+ 	return r;
+ }
+ 
+-static void ttm_bo_flush_all_fences(struct ttm_buffer_object *bo)
++/* OOM snapshot repair, not a physical retirement proof. The opted-in
++ * driver owns the shared reservation until the final BO destructor.
++ */
++static void ttm_bo_retirement_copy_work(struct work_struct *work)
++{
++	struct ttm_buffer_object *bo =
++		container_of(work, struct ttm_buffer_object, retirement_copy_work);
++	struct dma_resv *original = bo->base.resv;
++	long waited;
++	int ret;
++
++	/* The last-put caller may hold original. Acquire it in the worker.
++	 * Lock acquisition is ordinary ww-mutex semantics, not timed.
++	 */
++	ret = dma_resv_lock(original, NULL);
++	if (ret)
++		goto retain;
++	waited = dma_resv_wait_timeout(original, DMA_RESV_USAGE_BOOKKEEP,
++				       false, 30 * HZ);
++	if (waited <= 0) {
++		ret = waited < 0 ? (int)waited : -ETIMEDOUT;
++		goto unlock;
++	}
++	/* An idle locked source has no pending fences for the original
++	 * unlocked copy iterator to allocate. Preserve native transfer.
++	 */
++	ret = ttm_bo_individualize_resv(bo);
++unlock:
++	dma_resv_unlock(original);
++	if (ret)
++		goto retain;
++
++	/* Leave pending set until final kref reaches zero again. No LRU
++	 * exposure before ordinary release takes ownership of the BO. */
++	ttm_bo_put(bo);
++	return;
++
++retain:
++	/* Keep the worker reference and backing. Exceptional discharge and
++	 * terminal device containment remain unqualified. */
++	WRITE_ONCE(bo->retirement_copy_error, ret);
++	pr_err("retained BO after shared reservation copy failure: %d\n", ret);
++}
++
++static void ttm_bo_defer_retirement_copy(struct ttm_buffer_object *bo)
++{
++	struct ttm_device *bdev = bo->bdev;
++
++	spin_lock(&bdev->lru_lock);
++	if (bo->resource)
++		ttm_resource_del_bulk_move(bo->resource, bo);
++	WRITE_ONCE(bo->retirement_copy_pending, true);
++	WRITE_ONCE(bo->retirement_copy_error, 0);
++	if (bo->resource)
++		ttm_resource_move_to_lru_tail(bo->resource);
++	kref_init(&bo->kref);
++	spin_unlock(&bdev->lru_lock);
++
++	INIT_WORK(&bo->retirement_copy_work, ttm_bo_retirement_copy_work);
++	queue_work_node(bdev->pool.nid, bdev->wq, &bo->retirement_copy_work);
++}
++
++static void ttm_bo_flush_all_fences(struct ttm_buffer_object *bo)
+ {
+ 	struct dma_resv *resv = &bo->base._resv;
+ 	struct dma_resv_iter cursor;
+@@ -254,11 +316,25 @@
+ 	int ret;
+ 
+ 	WARN_ON_ONCE(bo->pin_count);
+-	WARN_ON_ONCE(bo->bulk_move);
+-
+-	if (!bo->deleted) {
+-		ret = ttm_bo_individualize_resv(bo);
+-		if (ret) {
++	WARN_ON_ONCE(bo->bulk_move);
++
++	if (READ_ONCE(bo->retirement_copy_pending)) {
++		/* Successful repair reaches final release with private resv.
++		 * Failure keeps its worker reference and cannot enter here. */
++		spin_lock(&bdev->lru_lock);
++		WRITE_ONCE(bo->retirement_copy_pending, false);
++		if (bo->resource)
++			ttm_resource_move_to_lru_tail(bo->resource);
++		spin_unlock(&bdev->lru_lock);
++	}
++
++	if (!bo->deleted) {
++		ret = ttm_bo_individualize_resv(bo);
++		if (ret && bo->retirement_parent_owned) {
++			ttm_bo_defer_retirement_copy(bo);
++			return;
++		}
++		if (ret) {
+ 			/* Last resort, if we fail to allocate memory for the
+ 			 * fences block for the BO to become idle
+ 			 */
+@@ -363,9 +439,11 @@
+ 	struct ttm_place hop;
+ 	int ret = 0;
+ 
+-	memset(&hop, 0, sizeof(hop));
+-
+-	dma_resv_assert_held(bo->base.resv);
++	memset(&hop, 0, sizeof(hop));
++
++	dma_resv_assert_held(bo->base.resv);
++	if (READ_ONCE(bo->retirement_copy_pending))
++		return -EBUSY;
+ 
+ 	placement.num_placement = 0;
+ 	bo->bdev->funcs->evict_flags(bo, &placement);
+@@ -467,10 +545,14 @@
+ 	ret = ttm_bo_reserve(bo, ctx->interruptible, ctx->no_wait_gpu, NULL);
+ 	if (ret)
+ 		goto out_no_lock;
+-	if (!bo->resource || bo->resource->mem_type != mem_type)
+-		goto out_bo_moved;
+-
+-	if (bo->deleted) {
++	if (!bo->resource || bo->resource->mem_type != mem_type)
++		goto out_bo_moved;
++	if (READ_ONCE(bo->retirement_copy_pending)) {
++		ret = -EBUSY;
++		goto out_bo_moved;
++	}
++
++	if (bo->deleted) {
+ 		ret = ttm_bo_wait_ctx(bo, ctx);
+ 		if (!ret)
+ 			ttm_bo_cleanup_memtype_use(bo);
+@@ -679,7 +761,9 @@
+ 	 * as "any placement": the TTM base implementation already does so via
+ 	 * ttm_resource_intersects().
+ 	 */
+-	if (bo->pin_count || !bo->bdev->funcs->eviction_valuable(bo, evict_walk->place))
++	if (READ_ONCE(bo->retirement_copy_pending))
++		return 0;
++	if (bo->pin_count || !bo->bdev->funcs->eviction_valuable(bo, evict_walk->place))
+ 		return 0;
+ 
+ 	if (bo->deleted) {
+@@ -1080,10 +1164,12 @@
+ 	bool force_space;
+ 	int ret;
+ 
+-	dma_resv_assert_held(bo->base.resv);
+-
+-	/*
+-	 * Remove the backing store if no placement is given.
++	dma_resv_assert_held(bo->base.resv);
++	if (READ_ONCE(bo->retirement_copy_pending))
++		return -EBUSY;
++
++	/*
++	 * Remove the backing store if no placement is given.
+ 	 */
+ 	if (!placement->num_placement)
+ 		return ttm_bo_pipeline_gutting(bo);
+@@ -1182,11 +1268,12 @@
+  * -EINVAL: Invalid placement flags.
+  * -ERESTARTSYS: Interrupted by signal while sleeping waiting for resources.
+  */
+-int ttm_bo_init_reserved(struct ttm_device *bdev, struct ttm_buffer_object *bo,
+-			 enum ttm_bo_type type, struct ttm_placement *placement,
+-			 uint32_t alignment, struct ttm_operation_ctx *ctx,
+-			 struct sg_table *sg, struct dma_resv *resv,
+-			 void (*destroy) (struct ttm_buffer_object *))
++static int ttm_bo_init_reserved_internal(struct ttm_device *bdev, struct ttm_buffer_object *bo,
++			 enum ttm_bo_type type, struct ttm_placement *placement,
++			 uint32_t alignment, struct ttm_operation_ctx *ctx,
++			 struct sg_table *sg, struct dma_resv *resv,
++			 void (*destroy) (struct ttm_buffer_object *),
++			 bool parent_owned)
+ {
+ 	int ret;
+ 
+@@ -1195,8 +1282,11 @@
+ 	bo->type = type;
+ 	bo->page_alignment = alignment;
+ 	bo->destroy = destroy;
+-	bo->pin_count = 0;
+-	bo->sg = sg;
++	bo->pin_count = 0;
++	bo->retirement_parent_owned = parent_owned;
++	bo->retirement_copy_pending = false;
++	bo->retirement_copy_error = 0;
++	bo->sg = sg;
+ 	bo->bulk_move = NULL;
+ 	if (resv)
+ 		bo->base.resv = resv;
+@@ -1237,7 +1327,29 @@
+ 	ttm_bo_put(bo);
+ 	return ret;
+ }
+-EXPORT_SYMBOL(ttm_bo_init_reserved);
++int ttm_bo_init_reserved(struct ttm_device *bdev, struct ttm_buffer_object *bo,
++			 enum ttm_bo_type type, struct ttm_placement *placement,
++			 uint32_t alignment, struct ttm_operation_ctx *ctx,
++			 struct sg_table *sg, struct dma_resv *resv,
++			 void (*destroy)(struct ttm_buffer_object *))
++{
++	return ttm_bo_init_reserved_internal(bdev, bo, type, placement,
++			alignment, ctx, sg, resv, destroy, false);
++}
++EXPORT_SYMBOL(ttm_bo_init_reserved);
++
++/* Caller guarantees real shared reservation ownership until destroy.
++ * Only the parent-owned AMDGPU kernel PT constructor opts in. */
++int ttm_bo_init_reserved_owned(struct ttm_device *bdev, struct ttm_buffer_object *bo,
++			 enum ttm_bo_type type, struct ttm_placement *placement,
++			 uint32_t alignment, struct ttm_operation_ctx *ctx,
++			 struct sg_table *sg, struct dma_resv *resv,
++			 void (*destroy)(struct ttm_buffer_object *))
++{
++	return ttm_bo_init_reserved_internal(bdev, bo, type, placement,
++			alignment, ctx, sg, resv, destroy, true);
++}
++EXPORT_SYMBOL_GPL(ttm_bo_init_reserved_owned);
+ 
+ /**
+  * ttm_bo_init_validate
+@@ -1324,10 +1436,13 @@
+  * Returns -EBUSY if wait timed outt, -ERESTARTSYS if interrupted by a signal or
+  * zero on success.
+  */
+-int ttm_bo_wait_ctx(struct ttm_buffer_object *bo, struct ttm_operation_ctx *ctx)
+-{
+-	long ret;
+-
++int ttm_bo_wait_ctx(struct ttm_buffer_object *bo, struct ttm_operation_ctx *ctx)
++{
++	long ret;
++
++	if (READ_ONCE(bo->retirement_copy_pending))
++		return -EBUSY;
++
+ 	if (ctx->no_wait_gpu) {
+ 		if (dma_resv_test_signaled(bo->base.resv,
+ 					   DMA_RESV_USAGE_BOOKKEEP))
+@@ -1376,7 +1491,8 @@
+ 	 * The driver may use the fact that we're moving from SYSTEM
+ 	 * as an indication that we're about to swap out.
+ 	 */
+-	if (bo->pin_count || !bdev->funcs->eviction_valuable(bo, &place)) {
++	if (READ_ONCE(bo->retirement_copy_pending) ||
++	    bo->pin_count || !bdev->funcs->eviction_valuable(bo, &place)) {
+ 		ret = -EBUSY;
+ 		goto out;
+ 	}
+diff --git a/drivers/gpu/drm/ttm/ttm_resource.c b/drivers/gpu/drm/ttm/ttm_resource.c
+--- a/drivers/gpu/drm/ttm/ttm_resource.c
++++ b/drivers/gpu/drm/ttm/ttm_resource.c
+@@ -273,7 +273,8 @@
+ 
+ static bool ttm_resource_unevictable(struct ttm_resource *res, struct ttm_buffer_object *bo)
+ {
+-	return bo->pin_count || ttm_resource_is_swapped(res, bo);
++	return READ_ONCE(bo->retirement_copy_pending) || bo->pin_count ||
++	       ttm_resource_is_swapped(res, bo);
+ }
+ 
+ /* Add the resource to a bulk move if the BO is configured for it */
+diff --git a/drivers/gpu/drm/ttm/ttm_bo_util.c b/drivers/gpu/drm/ttm/ttm_bo_util.c
+--- a/drivers/gpu/drm/ttm/ttm_bo_util.c
++++ b/drivers/gpu/drm/ttm/ttm_bo_util.c
+@@ -249,8 +249,12 @@
+ 
+ 	kref_init(&fbo->base.kref);
+ 	fbo->base.destroy = &ttm_transfered_destroy;
+-	fbo->base.pin_count = 0;
+-	if (bo->type != ttm_bo_type_sg)
++	fbo->base.pin_count = 0;
++	/* A placement-transfer object is not the original opted-in PT. */
++	fbo->base.retirement_parent_owned = false;
++	fbo->base.retirement_copy_pending = false;
++	fbo->base.retirement_copy_error = 0;
++	if (bo->type != ttm_bo_type_sg)
+ 		fbo->base.base.resv = &fbo->base.base._resv;
+ 
+ 	dma_resv_init(&fbo->base.base._resv);
+diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_object.c b/drivers/gpu/drm/amd/amdgpu/amdgpu_object.c
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu_object.c
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_object.c
+@@ -720,9 +720,14 @@
+ 	if (!bp->destroy)
+ 		bp->destroy = &amdgpu_bo_destroy;
+ 
+-	r = ttm_bo_init_reserved(&adev->mman.bdev, &bo->tbo, bp->type,
+-				 &bo->placement, page_align, &ctx,  NULL,
+-				 bp->resv, bp->destroy);
++	if (parent)
++		r = ttm_bo_init_reserved_owned(&adev->mman.bdev, &bo->tbo,
++				bp->type, &bo->placement, page_align, &ctx,
++				NULL, bp->resv, bp->destroy);
++	else
++		r = ttm_bo_init_reserved(&adev->mman.bdev, &bo->tbo, bp->type,
++				&bo->placement, page_align, &ctx, NULL,
++				bp->resv, bp->destroy);
+ 	if (unlikely(r != 0))
+ 		return r;
+ 

@@ -1,0 +1,67 @@
+{
+  "schema": 1,
+  "receipt_kind": "post-incident-preservation",
+  "recorded_on": "2026-12-05",
+  "incident": {
+    "host": "cachy-lambo",
+    "kernel_release": "7.3.0-2-cachyos-bore",
+    "device": "AMD Polaris / gfx803 display GPU",
+    "first_recorded_gpu_timeout": "2026-12-05T20:17:18+10:00",
+    "candidate_workload_process": {
+      "pid": 146751,
+      "executable": "python",
+      "module": "scripts.x369_geometric_p0",
+      "subcommand": "preflight",
+      "preflight_case": "spv_model",
+      "method": "adaptive_unified",
+      "objective": "ar",
+      "prefix": 32,
+      "rounds": 4,
+      "sigma": 0.001,
+      "eval_rows": 32,
+      "workers": 2,
+      "spec": "/mnt/truenas/comet-net/experiments/x369_native_translation_20261126/gate_f_spv_b64_832d1e5d_cold_idle/spv_adaptive.json"
+    }
+  },
+  "observed_timeline": [
+    "A comp_1.1.1 ring timeout was first recorded at 20:17:18+10:00.",
+    "The kernel then logged amdgpu_amdkfd_restore_userptr_worker: Failed to resume KFD.",
+    "KIQ test failure (-110) and KCQ disable failure followed during reset handling.",
+    "AMDGPU logged failure to suspend the candidate Python process, then performed a BACO reset, reported VRAM loss, and left the device wedged.",
+    "Further GFX-ring timeouts continued after reset handling began."
+  ],
+  "python_core_observation": {
+    "async_failure_thread": "rocr::core::Runtime::HwExceptionHandler",
+    "interpretation": "The retained core establishes a ROCr hardware exception after the reset sequence. It does not identify the initiating GPU dispatch."
+  },
+  "preserved_artifacts": {
+    "raw_artifact_directory": "/mnt/truenas/comet-net/experiments/gfx803_display_reset_20261205-201809",
+    "kernel_journal": {
+      "path": "kernel-last-12m.log",
+      "sha256": "858b0e26380e6df1d9d263bc1c8899ee416496b2b8b7bee0795a596b79d9540b"
+    },
+    "system_journal": {
+      "path": "system-last-12m.log",
+      "sha256": "264152f87407e460340096d57786ccb653b101e209cca02b2aee40290628186a"
+    },
+    "coredumpctl_metadata": {
+      "path": "process-146751-coredumpctl-info.txt",
+      "sha256": "5e5e6fee9a71804f65a07c2112116ed8bd295dafbcab2b041b3f812a571703ef"
+    },
+    "python_core": {
+      "path": "/var/lib/systemd/coredump/core.python.1000.6ad08eabb1c64eb5a0da1b81ea28237c.146751.1796465839000000.zst",
+      "bytes": 503853000,
+      "sha256": "3b5d06e886afe7469d0f8b4fa36803050114e684bdb98319ab9886f82403dc1d"
+    },
+    "amdgpu_devcoredump_inventory": {
+      "path": "amdgpu-devcoredump-paths.txt",
+      "sha256": "f16dd69b6f167c16da195fc81f8ca7fbf3afb8d2519f6e385699603a076c1d67"
+    }
+  },
+  "evidence_boundary": [
+    "This is a second x369-associated reset incident, not a controlled reproduction of the November TopK case.",
+    "The userptr-worker KFD resume failure is observed in the kernel journal after the first recorded compute-ring timeout; the journal does not establish it as the initiating cause.",
+    "The affected Python process was active and failed to suspend during recovery, but its first GPU dispatch, code object, queue state, PASID/VMID and allocation history were not captured.",
+    "Raw journals and cores remain outside Git due to size and sensitivity; this receipt binds their paths and hashes."
+  ]
+}

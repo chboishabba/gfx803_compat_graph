@@ -1,0 +1,40 @@
+{
+  "schema": 1,
+  "date": "2026-12-07",
+  "source_head": "0236aff73b245d48dfce5c739d926633ad551862",
+  "method": "Connector-fetched pinned source; per-file sequential replay of unified diff old lines at unique exact context matches, then replacement with new lines. No git apply, full checkout, compilation, driver install, or GPU operations. Linux candidates replayed separately after applicable active predecessors.",
+  "linux": {
+    "reference": "torvalds/linux:v7.3",
+    "active_patches": 14,
+    "active_hunks": 140,
+    "active_context_pass": 140,
+    "candidate_patches": 3,
+    "candidate_hunks": 14,
+    "candidate_context_pass": 14,
+    "all_hunk_line_counts_checked": true
+  },
+  "rocr": {
+    "reference": "ROCm/rocm-systems:2b22ab0195cc1461cd9abf3b969e9dd7c10af350",
+    "active_patches": 12,
+    "active_hunks": 282,
+    "active_context_pass": 282,
+    "source_files": 17,
+    "loader_context_disambiguation": "99e5c355adb2aac83750c85907c8b1e076c1fafd",
+    "donor_overlay_and_deployed_source_equivalence": false
+  },
+  "qualification": {
+    "native_git_apply": false,
+    "native_build": false,
+    "physical_retirement": false,
+    "performance": false,
+    "gpu_executed": false,
+    "admission_changed": false
+  },
+  "blocking": [
+    "No positive GFX8 physical completion and DMA isolation witness spanning queue, VM, cache, TTM and device lifetime.",
+    "HMM pin helper has no qualified native publication/release caller; restore workers cannot borrow current credentials.",
+    "Process release consumer lacks durable device/module ownership and MMU release disposition.",
+    "TTM USERPTR unbind calls DMA unmap before GART invalidation; void GART invalidation can skip on reset/unplug; VM update error can still enter PT free.",
+    "Raw/direct ROCr and thunk clients and already admitted races remain outside qualified rundown."
+  ]
+}

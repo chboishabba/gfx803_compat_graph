@@ -1,0 +1,16 @@
+{
+  "schema": "gfx803.native-backing-source.v1",
+  "parent": "28f133bfbeab02005ec9150bdec686271b9dfca5",
+  "reference": "torvalds/linux:v7.3",
+  "donor_blobs": {
+    "drivers/gpu/drm/amd/amdgpu/amdgpu_trace.h": "fcd4cf2f4cd887e115f7f73bad9d008aee7b38e7",
+    "drivers/gpu/drm/amd/amdgpu/amdgpu_object.h": "ff11a09034997ea36edf7c0d583a89b3c1388692",
+    "drivers/gpu/drm/amd/amdgpu/amdgpu_object.c": "1b6c32a177fb6a7c4a40f61062c52402bf3072bf",
+    "drivers/gpu/drm/amd/amdgpu/amdgpu_vm_pt.c": "e43a60d09808288a3620ec7417c5b5d4c609ea1d",
+    "drivers/gpu/drm/amd/amdgpu/amdgpu_ttm.c": "83968886c29a644c734f87dcccb6bd2e8b7a94f3"
+  },
+  "hunks": 15,
+  "scope": "exact anchor/context generation only",
+  "compiled": false,
+  "physical_retirement_certified": false
+}

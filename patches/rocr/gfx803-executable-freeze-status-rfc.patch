@@ -1,0 +1,36 @@
+Subject: [RFC ONLY] ROCr: propagate executable segment freeze failure
+
+Reference rocm-systems 7da43026e4f2ef7600433c38c820732f7a205d22, executable.cpp blob 0fbb4a038f49f7425a63970c0ec4d07a7686a8e1.
+A returned false from Segment::Freeze must not publish FROZEN success.
+Does not fix a non-returning copy, prove retirement, or make retry/cleanup
+of a partially frozen executable safe. Exact staged source and caller
+lifetime audit required before promotion.
+
+diff --git a/projects/rocr-runtime/runtime/hsa-runtime/loader/executable.cpp b/projects/rocr-runtime/runtime/hsa-runtime/loader/executable.cpp
+--- a/projects/rocr-runtime/runtime/hsa-runtime/loader/executable.cpp
++++ b/projects/rocr-runtime/runtime/hsa-runtime/loader/executable.cpp
+@@ -2246,22 +2246,22 @@
+ hsa_status_t ExecutableImpl::Freeze(const char *options) {
+   amd::hsa::common::WriterLockGuard<amd::hsa::common::ReaderWriterLock> writer_lock(rw_lock_);
+   if (HSA_EXECUTABLE_STATE_FROZEN == state_) {
+     return HSA_STATUS_ERROR_FROZEN_EXECUTABLE;
+   }
+ 
+   for (auto &lco : loaded_code_objects) {
+     for (auto &ls : lco->LoadedSegments()) {
+-      ls->Freeze();
++      if (!ls->Freeze()) return HSA_STATUS_ERROR;
+     }
+   }
+ 
+   // Trampoline pools are not part of any LoadedCodeObject's segment list
+   // (that must stay size==1 for v2+); freeze them explicitly so their host->device
+   // DMA and code-cache invalidation happen alongside the code segments.
+   for (auto& ts : trampoline_segments_) {
+-    ts->Freeze();
++    if (!ts->Freeze()) return HSA_STATUS_ERROR;
+   }
+ 
+   state_ = HSA_EXECUTABLE_STATE_FROZEN;
+   return HSA_STATUS_SUCCESS;
+ }

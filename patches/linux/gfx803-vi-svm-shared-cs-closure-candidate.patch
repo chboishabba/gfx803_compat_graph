@@ -1,0 +1,89 @@
+Subject: [RFC CANDIDATE, NOT FOR DEPLOYMENT] VI SVM: seal shared DRM and KFD publication before MMU range eviction
+
+After gfx803-kfd-checked-tlb-dma-unmap-candidate.patch. On SVM MMU
+invalidation, permanently close all of the process's bound VI
+compute VMs for DRM CS admission under the existing device notifier
+mutex and KFD process-wide queue admission under the same writer.
+Refuse SVM revalidation and the restore worker. Preserve original
+PTE/unmap paths and report their errors; do not claim that they
+establish GPU TLB completion or memory release. The bounded SVM
+scope is deliberately conservative for partially mapped ranges.
+No unblock, parent release or same-boot recovery authority.
+
+diff --git a/drivers/gpu/drm/amd/amdkfd/kfd_svm.c b/drivers/gpu/drm/amd/amdkfd/kfd_svm.c
+--- a/drivers/gpu/drm/amd/amdkfd/kfd_svm.c
++++ b/drivers/gpu/drm/amd/amdkfd/kfd_svm.c
+@@ -1723,7 +1723,11 @@
+ 	int32_t idx;
+ 	int r = 0;
+ 
+-	ctx = kzalloc_obj(struct svm_validate_context);
++	/* Close new SVM GPU PTE publication before allocating resources. */
++	p = container_of(prange->svms, struct kfd_process, svms);
++	if (amdgpu_amdkfd_gpuvm_userptr_halted(p->kgd_process_info))
++		return -ESHUTDOWN;
++	ctx = kzalloc_obj(struct svm_validate_context);
+ 	if (!ctx)
+ 		return -ENOMEM;
+ 	ctx->process = container_of(prange->svms, struct kfd_process, svms);
+@@ -1955,8 +1959,11 @@
+ 
+ 	pr_debug("restore svm ranges\n");
+ 
+-	p = container_of(svms, struct kfd_process, svms);
+-	process_info = p->kgd_process_info;
++	p = container_of(svms, struct kfd_process, svms);
++	process_info = p->kgd_process_info;
++	/* Sticky VI SVM debt: do not retry restoration or resume queues. */
++	if (amdgpu_amdkfd_gpuvm_userptr_halted(process_info))
++		return;
+ 
+ 	/* Keep mm reference when svm_range_validate_and_map ranges */
+ 	mm = get_task_mm(p->lead_thread);
+@@ -2047,6 +2054,35 @@
+  * restart to ensure to get the latest CPU pages mapping to GPU, then start
+  * the queues.
+  */
++/* The SVM MMU notifier cannot treat an unmapped software range as a
++ * completed VI GPU translation retirement. Close shared DRM CS under
++ * the exact device notifier mutex used for native job publication.
++ */
++static void svm_range_vi_halt_shared_vm(struct kfd_process *p)
++{
++	struct amdkfd_process_info *info = p->kgd_process_info;
++	int i;
++
++	if (!info)
++		return;
++	for (i = 0; i < p->n_pdds; ++i) {
++		struct kfd_process_device *pdd = p->pdds[i];
++		struct amdgpu_device *adev;
++		struct amdgpu_vm *vm;
++
++		if (!pdd || !pdd->drm_priv)
++			continue;
++		adev = pdd->dev->adev;
++		if (adev->family != AMDGPU_FAMILY_VI)
++			continue;
++		vm = drm_priv_to_vm(pdd->drm_priv);
++		mutex_lock(&adev->notifier_lock);
++		WRITE_ONCE(info->retirement_userptr_halted, true);
++		WRITE_ONCE(vm->retirement_kfd_userptr_blocked, true);
++		mutex_unlock(&adev->notifier_lock);
++	}
++}
++
+ static int
+ svm_range_evict(struct svm_range *prange, struct mm_struct *mm,
+ 		unsigned long start, unsigned long last,
+@@ -2057,7 +2093,9 @@
+ 	struct kfd_process *p;
+ 	int r = 0;
+ 
+-	p = container_of(svms, struct kfd_process, svms);
++	p = container_of(svms, struct kfd_process, svms);
++	/* SVM can also publish translations independently of KFD userptr. */
++	svm_range_vi_halt_shared_vm(p);
+ 
+ 	pr_debug("invalidate svms 0x%p prange [0x%lx 0x%lx] [0x%lx 0x%lx]\n",
+ 		 svms, prange->start, prange->last, start, last);
