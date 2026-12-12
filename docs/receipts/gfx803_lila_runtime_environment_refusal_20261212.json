@@ -33,5 +33,16 @@
     "scope": "synthetic files, exact source blob, no GPU or live admission"
   },
   "physical_retirement_certified": false,
-  "deployment_authorized": false
+  "deployment_authorized": false,
+  "operator_corrected_environment": {
+    "passed": true,
+    "mismatches": {},
+    "plan_sha256": "0c3a81fce147cf3b2720a585b158ae50f1e09cb88fb2fa8ca0e767801d148029",
+    "parent_registration_sha256": "a4da577206ad8945982dcd8b72804bed852615dffb87ab61ea4a800d1767f1a8",
+    "scope": "environment and kernel only; no runtime initialization or admission",
+    "gpu_executed": false,
+    "lease_modified": false,
+    "evidence_class": "operator-reported preflight output"
+  },
+  "next": "Preserve failed attempt and blocked lease evidence; fresh independent cold-boot admission, fresh persistent plan using unchanged original inputs, then recheck exact launch environment. No same-boot override or automatic retry."
 }
