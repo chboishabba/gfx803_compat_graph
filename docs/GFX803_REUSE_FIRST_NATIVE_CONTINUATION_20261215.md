@@ -130,3 +130,7 @@ native recovery gates, full Schaka benchmark or production 900-token/s
 contract. Future workload receipts should extend this existing fan-in
 using typed source-owned acceptance schemas, not infer API support from
 application names.
+
+## CPU testing phase
+
+[Local CPU test receipt](receipts/gfx803_reuse_first_cpu_20261215.json): 12/12 component graph tests, 6/6 shim recipe tests and 13/13 independent operator-observation fixture checks passed. Mirrored Python source/test files match their committed Git blob identities. Schaka's actual original recipe matches its pinned Git blob, and the path-relocated original passes POSIX shell syntax checking. These are not the full coverage-report integration suite or Nix evaluation/build. The Nix wrapper now limits imported library search paths to the original build and loader audit; Nix Python evidence tools run outside that scope. This Nix-only adjustment remains unevaluated. No hardware execution or published artifact modification.
