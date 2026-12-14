@@ -32,7 +32,7 @@ class PinnedComponentGraphTests(unittest.TestCase):
         latest = dict(PINS, ROCM_LIBRARIES_REF="b" * 40)
         rebuild = impacted_components(PINS, latest)
         self.assertEqual(rebuild, [
-            "rocblas", "miopen", "rocsolver", "migraphx", "pytorch",
+            "rocblas", "miopen", "rocsolver", "sgemm-shim", "migraphx", "pytorch",
             "torchvision", "torchaudio", "ort", "vllm", "final",
         ])
         self.assertNotIn("rocr-clr", rebuild)
@@ -47,6 +47,21 @@ class PinnedComponentGraphTests(unittest.TestCase):
         latest = dict(PINS, TRITON_REF="b" * 40)
         self.assertEqual(impacted_components(PINS, latest),
                          ["triton", "final"])
+
+    def test_shim_source_change_rebuilds_shim_and_final_only(self):
+        self.assertEqual(impacted_components(PINS, PINS, changed_components=("sgemm-shim",)),
+                         ["sgemm-shim", "final"])
+
+    def test_base_change_rebuilds_all_in_topological_order(self):
+        self.assertEqual(impacted_components(PINS, PINS, base_changed=True), list(COMPONENTS))
+        seen = set()
+        for name, entry in COMPONENTS.items():
+            self.assertTrue(set(entry["needs"]) <= seen)
+            seen.add(name)
+
+    def test_unknown_recipe_refused(self):
+        with self.assertRaises(ValueError):
+            impacted_components(PINS, PINS, changed_components=("unknown",))
 
     def test_cannot_invent_build_or_reproducibility_receipt(self):
         m = source_manifest(PINS, "c" * 40)

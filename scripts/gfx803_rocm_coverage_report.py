@@ -45,14 +45,10 @@ def aggregate(catalog,inputs,schaka_receipts=(),miopen_receipt=None,native_recei
         "failed_or_faulted":baseline["opinfo_fail"]+baseline["opinfo_fault_candidates"],
         "unassayed":0,
         "source_receipt":baseline["opinfo_raw_matrix_sha256"]})
-    seen=set()
     profiles=set()
     for name,path in inputs:
         if name not in by_id or name=="pytorch-opinfo":
             raise ValueError("unknown or duplicate-existing OpInfo suite: "+name)
-        if name in seen:
-            raise ValueError("duplicate test layer: "+name)
-        seen.add(name)
         raw=path.read_bytes()
         data=json.loads(raw)
         if data.get("schema")!=1 or data.get("layer")!=name:

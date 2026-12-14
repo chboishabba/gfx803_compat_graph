@@ -25,21 +25,24 @@ PIN_SOURCES = {
 SHA = re.compile(r"^[0-9a-f]{40}$")
 # Ordered topologically, matching Schaka's component-level source pipeline.
 COMPONENTS = {
-    "rocr-clr": {"pins": ["ROCM_SYSTEMS_REF"], "needs": []},
-    "rocblas": {"pins": ["ROCM_LIBRARIES_REF"], "needs": ["rocr-clr"]},
-    "miopen": {"pins": ["ROCM_LIBRARIES_REF"], "needs": ["rocr-clr"]},
-    "rocsolver": {"pins": ["ROCM_LIBRARIES_REF"], "needs": ["rocblas"]},
-    "migraphx": {"pins": ["MIGRAPHX_REF"], "needs": ["rocblas", "miopen", "rocsolver"]},
-    "pytorch": {"pins": ["PYTORCH_REF"], "needs": ["migraphx"]},
+    "python-base": {"pins": [], "needs": []},
+    "rocr-clr": {"pins": ["ROCM_SYSTEMS_REF"], "needs": ["python-base"]},
+    "rocblas": {"pins": ["ROCM_LIBRARIES_REF"], "needs": ["python-base", "rocr-clr"]},
+    "miopen": {"pins": ["ROCM_LIBRARIES_REF"], "needs": ["python-base", "rocr-clr"]},
+    "rocsolver": {"pins": ["ROCM_LIBRARIES_REF"], "needs": ["python-base", "rocblas"]},
+    "sgemm-shim": {"pins": [], "needs": ["rocblas"]},
+    "migraphx": {"pins": ["MIGRAPHX_REF"], "needs": ["python-base", "rocblas", "miopen", "rocsolver"]},
+    "pytorch": {"pins": ["PYTORCH_REF"], "needs": ["python-base", "migraphx"]},
     "torchvision": {"pins": ["TORCHVISION_REF"], "needs": ["pytorch"]},
     "torchaudio": {"pins": ["TORCHAUDIO_REF"], "needs": ["pytorch"]},
-    "ort": {"pins": ["ORT_VERSION"], "needs": ["migraphx"]},
-    "triton": {"pins": ["TRITON_REF"], "needs": []},
-    "vllm": {"pins": [], "needs": ["pytorch"]},
+    "ort": {"pins": ["ORT_VERSION"], "needs": ["python-base", "migraphx"]},
+    "triton": {"pins": ["TRITON_REF"], "needs": ["python-base"]},
+    "vllm": {"pins": [], "needs": ["python-base", "pytorch"]},
     "final": {"pins": [], "needs": [
-        "rocr-clr", "rocblas", "miopen", "rocsolver", "migraphx",
-        "pytorch", "torchvision", "torchaudio", "ort", "triton", "vllm"]},
+        "python-base", "rocr-clr", "miopen", "rocsolver", "sgemm-shim",
+        "migraphx", "pytorch", "torchvision", "torchaudio", "ort", "triton", "vllm"]},
 }
+
 
 
 def parse_pins(stamped: str) -> dict[str, str]:
@@ -63,11 +66,16 @@ def parse_pins(stamped: str) -> dict[str, str]:
     return result
 
 
-def impacted_components(old: dict[str, str], new: dict[str, str]) -> list[str]:
+def impacted_components(old: dict[str, str], new: dict[str, str], *,
+                        changed_components=(), base_changed=False) -> list[str]:
     if set(old) != set(PIN_SOURCES) or set(new) != set(PIN_SOURCES):
         raise ValueError("impact planning requires complete pin dictionaries")
     changed = {k for k in PIN_SOURCES if old[k] != new[k]}
-    affected = set()
+    affected = set(changed_components)
+    if not affected <= set(COMPONENTS):
+        raise ValueError("unknown changed build recipe")
+    if base_changed:
+        affected.add("python-base")
     for name, details in COMPONENTS.items():
         if changed.intersection(details["pins"]):
             affected.add(name)
@@ -109,10 +117,19 @@ def main() -> int:
     provenance = candidate.get("provenance") or {}
     pins = parse_pins(provenance.get("published_component_pins"))
     manifest = source_manifest(pins, candidate["upstream_revision"])
+    # A final image digest is NOT the base compiler/OS image digest.
+    # Existing import schema does not attest the historical base digest.
+    manifest["base_image_digest"] = None
     if args.compare:
         prev = json.loads(Path(args.compare).read_text())
         old = {key: obj["rev"] for key, obj in prev["sources"].items()}
-        manifest["invalidated_components"] = impacted_components(old, pins)
+        manifest["invalidated_components"] = impacted_components(
+            old, pins, base_changed=(prev.get("source_revision") != manifest["source_revision"]
+                or prev.get("base_image_digest") != manifest.get("base_image_digest")
+                or manifest.get("base_image_digest") is None))
+        manifest["invalidation_scope"] = (
+            "conservative full graph if base digest or Schaka recipe revision is unbound/changed; "
+            "exact recipe-local diff not yet acquired")
     target = Path(args.out)
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n")
