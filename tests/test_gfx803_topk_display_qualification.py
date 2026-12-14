@@ -12,10 +12,15 @@ import gfx803_topk_display_qualification as q
 
 class TopKDisplay(unittest.TestCase):
     def test_cases(self):
-        self.assertEqual(q.cases(q.SAFE), (3, 5, 6, 7, 8, 2))
-        for bad in ([], [0], [1], [4], [3, 4], [3, 3], [True], [9]):
+        self.assertEqual(q.cases(q.SAFE), (3, 6, 7, 8, 2))
+        for bad in ([], [0], [1], [4], [5], [3, 4], [3, 3], [True], [9]):
             with self.assertRaises(ValueError):
                 q.cases(bad)
+
+    def test_display_control_suspended(self):
+        with self.assertRaisesRegex(ValueError, "control suspended"):
+            q.require_arm("control")
+        q.require_arm("candidate")
 
     def test_wheel_provenance(self):
         with tempfile.TemporaryDirectory() as t:
@@ -35,8 +40,8 @@ class TopKDisplay(unittest.TestCase):
     def test_plan_scope(self):
         p = dict(schema="gfx803.topk-display-plan.v1", cases=[3],
                  lila_head=q.LILA_HEAD, observer_head=q.OBSERVER_HEAD,
-                 warmup=10, iterations=50, timeout=90, arm="control",
-                 runtime={"wheel": None}, gpu_executed=False,
+                 warmup=10, iterations=50, timeout=90, arm="candidate",
+                 runtime={"wheel": {"scope":"fixture"}}, gpu_executed=False,
                  physical_retirement_certified=False)
         with tempfile.TemporaryDirectory() as t:
             path = Path(t) / "plan.json"
@@ -47,7 +52,7 @@ class TopKDisplay(unittest.TestCase):
             with self.assertRaises(FileExistsError):
                 q.write_new(path, p)
         for change in ({"cases":[4]}, {"warmup":0}, {"iterations":51},
-                       {"timeout":300}, {"arm":"candidate"}, {"gpu_executed":True},
+                       {"timeout":300}, {"arm":"control"}, {"gpu_executed":True},
                        {"physical_retirement_certified":True}):
             with self.assertRaises(ValueError):
                 q.validate_plan(dict(p, **change))

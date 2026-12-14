@@ -10,6 +10,10 @@ import sys
 
 import gfx803_topk_pr8_benchmark as bench
 
+# Historical accepted v1 receipts predate the new case-5 exclusion.
+# Offline reading is not new GPU admission; preserve original evidence.
+HISTORICAL_DISPLAY_CASES = frozenset((2, 3, 5, 6, 7, 8))
+
 def require(condition, message):
     if not condition:
         raise ValueError(message)
@@ -39,7 +43,7 @@ def read_arm(root, arm):
     with path.open(newline="") as f:
         for row in csv.DictReader(f):
             i = int(row["case"])
-            require(i not in rows and i in bench.planned_cases(set()), "unexpected case")
+            require(i not in rows and i in HISTORICAL_DISPLAY_CASES, "unexpected case")
             b = bench._base(i)
             require(all(row[k] == str(b[k]) for k in ("shape", "k", "dtype"))
                     and row["status"] == "ok" and row["values_ok"] == row["indices_ok"] == "True"

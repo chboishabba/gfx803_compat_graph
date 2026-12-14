@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Bounded display-active TopK qualification using the existing LILA owners.
 
-Only the six historically completed control cases are eligible. This is new
-operational qualification, not proof that another wheel is safe or recovered.
-The standalone benchmark and its stricter known-fault policy are unchanged.
+After the 2026-12-14 unpatched control fault, display-active controls are
+suspended and case 5 joins the known-fault exclusions for both arms.
+Historical receipts remain evidence, not new execution admission.
 """
 import argparse
 import csv
@@ -57,11 +57,14 @@ def owners(root):
                 "wrong imported owner")
     return lease, observer, display
 
+def require_arm(arm):
+    require(arm == "candidate", "display-active control suspended after case 5 GPU VM fault; independently recoverable hardware required")
+
 def cases(values):
     values = tuple(values)
     require(bool(values) and len(set(values)) == len(values)
             and all(type(i) is int and i in SAFE for i in values),
-            "only historical completed control IDs 2,3,5,6,7,8; no duplicates")
+            "only candidate control IDs 2,3,6,7,8; no duplicates")
     return values
 
 def file_id(path):
@@ -116,6 +119,7 @@ def check_mapped(r):
 
 def validate_plan(p):
     require(p.get("schema") == "gfx803.topk-display-plan.v1", "plan schema")
+    require_arm(p["arm"])
     cases(p["cases"])
     require(p["lila_head"] == LILA_HEAD and p["observer_head"] == OBSERVER_HEAD,
             "owner identity")
@@ -144,6 +148,7 @@ def source_identity():
     return dict(adapter=sha(__file__), benchmark=sha(bench.__file__))
 
 def prepare(a):
+    require_arm(a.arm)
     selected = cases(a.cases)
     lease, observer, display = owners(a.lila_root)
     local = lease.local_lease()

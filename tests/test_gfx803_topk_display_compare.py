@@ -19,7 +19,8 @@ class Compare(unittest.TestCase):
         self.assertEqual(q["exceeds_10_percent"], [3])
         self.assertFalse(q["complete_schaka_benchmark"])
         self.assertEqual(q["cases"][4]["status"], "known-fault-withheld")
-        self.assertEqual(q["cases"][5]["status"], "unmeasured")
+        self.assertEqual(q["cases"][5]["status"], "known-fault-withheld")
+        self.assertIn(5, c.HISTORICAL_DISPLAY_CASES)
         with self.assertRaises(ValueError):
             c.compare((a,{3:row}), (a,{3:row}))
         with self.assertRaises(ValueError):

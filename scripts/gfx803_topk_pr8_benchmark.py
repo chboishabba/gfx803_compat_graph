@@ -31,9 +31,9 @@ FIELDS = ("case", "shape", "k", "dtype", "status", "median_ms",
 # faulting ones by default. A fresh Python process is NOT GPU fault isolation;
 # after an unexpected failure we must stop without any health-check dispatch.
 ORDER = (3, 4, 5, 6, 7, 8, 1, 2, 0)
-# Confirmed historic faults (0/1 unpatched, 4 pre-review). Never run by default.
-# Process isolation is not GPU isolation: case 4 wedged the display RX 580.
-HAZARDOUS_CASES = frozenset((0, 1, 4))
+# Confirmed historic faults (0/1 unpatched, 4 pre-review, 5 unpatched 2026-12-14).
+# Process isolation is not GPU isolation. Never run these by default.
+HAZARDOUS_CASES = frozenset((0, 1, 4, 5))
 SAFE_HOST_FIELDS = ("non_display_gpu", "out_of_band_management",
                     "durable_external_logging", "independent_power_recovery")
 
@@ -137,7 +137,7 @@ def main() -> int:
     parser.add_argument("--recover-after-fault", action="store_true",
                         help="DEPRECATED/REFUSED: a GPU health check cannot prove recovery")
     parser.add_argument("--enable-known-fault-cases", action="store_true",
-                        help="opt in to cases 0/1/4 ONLY on independently recoverable hardware")
+                        help="opt in to cases 0/1/4/5 ONLY on independently recoverable hardware")
     parser.add_argument("--safe-host-receipt", type=Path,
                         help="operator-attested host eligibility JSON; no independent verification")
     args = parser.parse_args()
