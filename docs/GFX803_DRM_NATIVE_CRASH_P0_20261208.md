@@ -978,3 +978,20 @@ The [actual packed supervisor](https://github.com/chboishabba/LeechTransformer/b
 **A1/A4/D1 interface:** exact current runtime identity and selected queue, review evidence/negative controls, no unrelated rebuild or candidate deployment prerequisite for bounded current-stack qualification. **D2/D3/E2:** first actual packed credit256, separately observed checkpoint generation and bounded block completion after positive reviewed admission. **G2/G3/G4, C1–C5, E1/E3:** stronger native fault containment, physical retirement, restoration and candidate release remain independently open; not silently paid by normal operation, and not an unconditional prerequisite for bounded normal-operation qualification. If display continuity risk cannot be accepted and scoped, hold. No new lease authority or operational approval is created by this entry.
 
 [Controlling LILA T0–T6 delivery cut](https://github.com/chboishabba/LeechTransformer/blob/452cbedbdfca260e241dd4c8e7d35c0add193cb2/docs/X369_TERNARY_SOURCE_ATTACHMENT_P0_20261213.md#current-delivery-cut--14-december-2026-controlling) gives exact accepted input, remaining pre-run gates and staged experiment. Current new-model timing unmeasured. No CI, physical run, driver install, recovery policy change or lease mutation in this reconciliation.
+
+### 14 December — Schaka TopK benchmark qualification lane
+
+[TopK display-active qualification handoff](GFX803_SCHAKA_TOPK_DISPLAY_QUALIFICATION_20261214.md)
+reuses LILA's existing lease, passive observer and KWin graphics progress
+owner. Historical fault IDs 0/1/4 remain under the original strict
+recoverable-host benchmark policy. Only six historically completed control
+shapes may enter new bounded display-active qualification; neither the old
+wheel SHA nor a clean prior workload grants actual reviewed-wheel admission.
+CPU plan binds source, current boot/lease, installed HIP and actual wheel
+member identity, HSA and desktop client. Exact mapped runtime, bounded child
+return, independent observation and positive graphics progress are required.
+Offline comparison leaves withheld rows incomplete; current implementation
+and CPU tests are committed, not yet host executed. Separate source-build
+provenance for Schaka review head 31606972 is still required, and full
+nine-case benchmark acceptance is not asserted. No new hardware-recovery
+authority or change to C1–C5/G2–G4. No GPU commands or deployment.

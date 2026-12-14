@@ -1,0 +1,105 @@
+#!/usr/bin/env python3
+"""Offline Schaka TopK comparison; partial comparisons never claim full pass."""
+import argparse
+import csv
+import hashlib
+import json
+import math
+from pathlib import Path
+import sys
+
+import gfx803_topk_pr8_benchmark as bench
+
+def require(condition, message):
+    if not condition:
+        raise ValueError(message)
+
+def sha(path):
+    with Path(path).open("rb") as f:
+        return hashlib.file_digest(f, "sha256").hexdigest()
+
+def read_arm(root, arm):
+    root = Path(root)
+    r = json.loads((root / "accepted.json").read_bytes())
+    p = r["plan"]
+    require(r["schema"] == "gfx803.topk-display-accepted.v1" and p["arm"] == arm
+            and r["physical_retirement_certified"] is False
+            and r["complete_schaka_benchmark"] is False, "accepted scoped arm required")
+    path = root / "observed.csv"
+    require(sha(path) == r["csv_sha256"], "CSV digest mismatch")
+    observer = root / "runtime" / ("observer_" + r["observer_id"]) / "finish.json"
+    require(sha(observer) == r["observer_finish_sha256"], "observer digest mismatch")
+    q = json.loads(observer.read_bytes())
+    require(q["host_observation_complete"] is True and not q["errors"]
+            and q["boot_id"] == p["boot_id"], "observer completion required")
+    rows = {}
+    with path.open(newline="") as f:
+        for row in csv.DictReader(f):
+            i = int(row["case"])
+            require(i not in rows and i in bench.planned_cases(set()), "unexpected case")
+            b = bench._base(i)
+            require(all(row[k] == str(b[k]) for k in ("shape", "k", "dtype"))
+                    and row["status"] == "ok" and row["values_ok"] == row["indices_ok"] == "True"
+                    and row["arch"].startswith("gfx803"), "case identity/correctness")
+            for k in ("median_ms", "min_ms"):
+                x = float(row[k])
+                require(math.isfinite(x) and x > 0, "invalid timing")
+            require(float(row["min_ms"]) <= float(row["median_ms"]), "invalid minimum")
+            rows[i] = row
+    require(list(rows) == r["cases"] == p["cases"], "CSV scope mismatch")
+    return p, rows
+
+def compare(control, candidate):
+    a, ar = control
+    b, br = candidate
+    require(all(a[k] == b[k] for k in ("device", "boot_id", "warmup", "iterations", "timeout",
+            "lila_head", "observer_head", "observer_sha256", "sources")), "unmatched campaign")
+    require(all(a["runtime"][k] == b["runtime"][k] for k in ("hsa", "kernel")),
+            "unmatched kernel/HSA runtime")
+    require(a["runtime"]["torch_hip"]["sha256"] != b["runtime"]["torch_hip"]["sha256"],
+            "identical torch binaries are not a patch comparison")
+    # Loader paths are expected to differ between Torch overlays. Their
+    # equality is not assumed: retain both complete runtime registrations.
+    for k in a["runtime"]["environment"]:
+        if k not in ("LD_LIBRARY_PATH", "PYTHONPATH"):
+            require(a["runtime"]["environment"][k] == b["runtime"]["environment"][k],
+                    "unmatched runtime environment: " + k)
+    results = []
+    for i in range(len(bench.CASES)):
+        row = bench._base(i)
+        if i not in ar or i not in br:
+            row.update(status="known-fault-withheld" if i in bench.HAZARDOUS_CASES
+                       else "unmeasured")
+        else:
+            x, y = ar[i], br[i]
+            require(x["torch"] == y["torch"] and x["hip"] == y["hip"]
+                    and x["arch"] == y["arch"], "unmatched reported runtime")
+            t0, t1 = float(x["median_ms"]), float(y["median_ms"])
+            pct = 100 * (t1 / t0 - 1)
+            row.update(status="paired", control_ms=t0, candidate_ms=t1, change_percent=pct,
+                       exceeds_10_percent=pct > 10)
+        results.append(row)
+    paired = [r for r in results if r["status"] == "paired"]
+    return dict(schema="gfx803.topk-scoped-comparison.v1", control=a, candidate=b,
+                cases=results, paired_count=len(paired),
+                exceeds_10_percent=[r["case"] for r in paired if r["exceeds_10_percent"]],
+                reviewed_source_proven=False, control_source_proven=False,
+                complete_schaka_benchmark=False, performance_acceptance="incomplete",
+                physical_retirement_certified=False)
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--control", type=Path, required=True)
+    p.add_argument("--candidate", type=Path, required=True)
+    p.add_argument("--out", type=Path, required=True)
+    a = p.parse_args()
+    q = compare(read_arm(a.control, "control"), read_arm(a.candidate, "candidate"))
+    with a.out.open("x") as f:
+        json.dump(q, f, indent=2, allow_nan=False)
+        f.write("\n")
+    print("paired=%d/9; >10%% regression cases=%s; full acceptance incomplete" %
+          (q["paired_count"], q["exceeds_10_percent"]))
+    return 0
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -65,3 +65,22 @@ Keep existing original CSVs and report any incomplete scope upstream.
 No release promotion or physical retirement claim.
 
 Current adapter and tests are newly authored; host execution not asserted.
+
+## Offline paired comparison
+
+Prepare each arm immediately before its execution: the plan binds the current
+lease hash, so preparing the control before the candidate runs will stale it.
+Use the same boot, case set, HSA binary, environment and timing parameters.
+
+    python3 scripts/gfx803_topk_display_compare.py \
+      --control /absolute/new-control-results \
+      --candidate /absolute/new-candidate-results \
+      --out /absolute/new-comparison.json
+
+This reads accepted receipts and CSV hashes, rejects mismatched runtime and
+identical Torch binary comparisons, retains both registrations, reports each
+case's timing ratio and >10% regression, and leaves missing/withheld rows
+explicitly incomplete. It is not a source-build or full nine-case acceptance
+certificate. Verify both source build receipts separately before upstream
+promotion; loader path differences are retained for review rather than
+silently treated as equivalent.
