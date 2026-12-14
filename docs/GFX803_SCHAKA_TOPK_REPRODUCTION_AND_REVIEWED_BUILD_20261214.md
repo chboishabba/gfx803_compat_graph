@@ -170,3 +170,7 @@ Do not include local tooling or documentation as upstream source changes.
 Report the known negative control, one matched timing, historical context,
 and the final-build qualification status separately. No need to ask the
 maintainer to reproduce deliberately faulting controls on the desktop.
+
+## December 14 — post-fault process containment, no observed reset
+
+[Passive operator receipt](receipts/gfx803_topk_postfault_passive_operator_20261214.json): same boot 3d4da2d4-d328-475a-afe7-086738b6740f; faulting PID gone, KFD process sysfs empty, desktop reported functional; no subsequent reported journal faults, resets or reset failures since the initial 12:07:40 VM fault. KWin post-fault counter delta not yet acquired (sudo timestamp expired). This is materially different from the November device-wide wedge. It supports a process-scoped containment candidate without observed reset, not authenticated cessation of all writers, fresh translation, backing or DMA retirement. Existing recovery assembly is a supplied-witness model, not live acquisition. Existing LILA recover() refuses physical recovery and software-only requalification excludes this fault. The lease remains blocked; no new workload, no reset, no same-boot admission authorized. Acquire passive KWin counter delta through existing restricted reader; retain the original incident and raw local artifacts. The Schaka benchmark stopped by policy, not because subsequent compute execution was demonstrated impossible. Reviewed-wheel CPU build remains independent.
