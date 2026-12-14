@@ -143,3 +143,7 @@ Nix evaluation, GPU campaigns or Cachix push. Current one-shot evidence
 remains immutable. Native physical retirement and unrestricted recovery
 remain open. Scope policy is an explicit residual-risk operational
 experiment, not permission for unrelated workloads.
+
+## Current controlling execution handoff
+
+[14 December Nix RADV credit256 and parallel Schaka delivery](GFX803_NIX_RADV_CREDIT256_HANDOFF_20261214.md) records the operator-reported physical PASS and the exact existing generation / 5 / 10 / 30 minute continuation, plus the locked Nix build shell. No routine restart, no mixed host RADV replay. Earlier blocked-readmission and first-run status is historical; preserve its evidence. Physical retirement and final reviewed-wheel acceptance remain independent.

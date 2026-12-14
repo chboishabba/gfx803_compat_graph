@@ -1026,3 +1026,7 @@ The [passive operator receipt](receipts/gfx803_topk_postfault_passive_operator_2
 ## Reviewed-wheel and process-scoped operational delivery
 
 See [operator handoff](GFX803_SCHAKA_TOPK_SCOPED_DELIVERY_20261214.md): CPU-only reviewed artifact resolution/build/composition, finite original and reviewed candidate scopes consuming the exact successful probe, then verified candidate packaging and explicit publication. No general lease clearance, physical retirement, full comparison or training admission. New implementation and tests authored; no actual execution or publication claimed.
+
+## Current controlling execution handoff
+
+[14 December Nix RADV credit256 and parallel Schaka delivery](GFX803_NIX_RADV_CREDIT256_HANDOFF_20261214.md) records the operator-reported physical PASS and the exact existing generation / 5 / 10 / 30 minute continuation, plus the locked Nix build shell. No routine restart, no mixed host RADV replay. Earlier blocked-readmission and first-run status is historical; preserve its evidence. Physical retirement and final reviewed-wheel acceptance remain independent.

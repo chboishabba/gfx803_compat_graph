@@ -49,3 +49,7 @@ The Schaka reviewed-wheel CPU build remains independent. Use the existing
 reviewed build and composition commands; the previous same-boot TopK scope
 will refuse if its exact incident lease has been replaced. Preserve all
 prior raw artifacts before any state transition.
+
+## Current controlling execution handoff
+
+[14 December Nix RADV credit256 and parallel Schaka delivery](GFX803_NIX_RADV_CREDIT256_HANDOFF_20261214.md) records the operator-reported physical PASS and the exact existing generation / 5 / 10 / 30 minute continuation, plus the locked Nix build shell. No routine restart, no mixed host RADV replay. Earlier blocked-readmission and first-run status is historical; preserve its evidence. Physical retirement and final reviewed-wheel acceptance remain independent.
