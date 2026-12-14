@@ -186,3 +186,7 @@ The [passive operator receipt](receipts/gfx803_topk_postfault_passive_operator_2
 ## Reviewed-wheel and process-scoped operational delivery
 
 See [operator handoff](GFX803_SCHAKA_TOPK_SCOPED_DELIVERY_20261214.md): CPU-only reviewed artifact resolution/build/composition, finite original and reviewed candidate scopes consuming the exact successful probe, then verified candidate packaging and explicit publication. No general lease clearance, physical retirement, full comparison or training admission. New implementation and tests authored; no actual execution or publication claimed.
+
+## Reviewed build/composition completed
+
+See [current reviewed qualification and publication handoff](GFX803_SCHAKA_TOPK_SCOPED_DELIVERY_20261214.md#december-14--exact-reviewed-wheel-built-and-composed-operator-reported). Actual operator-reported build and CPU composition passed. Current ordinary eligible lease qualification replaces the obsolete incident-specific scope for this delivery; no reboot or historical receipt recreation.

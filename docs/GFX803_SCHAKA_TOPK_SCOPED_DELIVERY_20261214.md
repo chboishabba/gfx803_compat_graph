@@ -147,3 +147,42 @@ experiment, not permission for unrelated workloads.
 ## Current controlling execution handoff
 
 [14 December Nix RADV credit256 and parallel Schaka delivery](GFX803_NIX_RADV_CREDIT256_HANDOFF_20261214.md) records the operator-reported physical PASS and the exact existing generation / 5 / 10 / 30 minute continuation, plus the locked Nix build shell. No routine restart, no mixed host RADV replay. Earlier blocked-readmission and first-run status is historical; preserve its evidence. Physical retirement and final reviewed-wheel acceptance remain independent.
+
+## December 14 — exact reviewed wheel built and composed (operator reported)
+
+[Build/composition receipt](receipts/gfx803_topk_reviewed_build_compose_operator_20261214.json): reviewed source 31606972555846a3d5ba15fc4abcc1d01cb09ef7, wheel d48d38fd700f813b2f3ec74a4ad31b8b985f4fb43f1760dfe7d664ede2560a41, extracted HIP member f91ca4e1687c39e410ba9f61dd19d90e48493d84387fc6471c48ad5b200330c0, successful Nix composition and CPU import (torch 2.14.0+gitd70fd61, HIP 7.16.26385, CUDA not initialized). Build receipt digest 43195a29daa274a0fb8b4f932790101c27c9c0c84cba380e8a915b3f19ecd2eb. The original shallow clone caused a flake archive failure; full clone resolved it. No claim of raw receipt acquisition by this documentation update.
+
+**Next: use the ordinary observed candidate runner, not the historical incident-bound scope.** The prior TopK one-shot/candidate temporary directories are absent on the current boot and are not required by this path. Use the exact fcaea196 LILA TopK owner checkout and restricted KWin helper already installed; if unavailable restore that source checkout without recreating historical execution evidence. Current lease must be independently eligible under the ordinary gate. If it refuses, report current incident and reconcile it through the existing appropriate same-boot owner. No manual lease clear, no reboot, no unpatched control replay.
+
+From the full compatibility clone containing the delivery scripts, in the local authenticated tmux session, with the actual retained build receipt:
+    
+    OUT=/var/tmp/topk-reviewed-delivery-b10e59ae
+    OVERLAY=/nix/store/prj453g5jjbhwy2lhs082llf83y82i6p-gfx803-schaka101-torch-candidate-overlay
+    PY="$OVERLAY/bin/gfx803-schaka101-python"
+    WHEEL=$(jq -er .wheel_store "$OUT/build/build-receipt.json")
+    ROCM=$(jq -er .rocm_store "$OUT/build/build-receipt.json")
+    HSA=$(readlink -e "$ROCM/lib/libhsa-runtime64.so.1")
+    PLAN="$OUT/reviewed-current-boot-plan.json"
+    QUAL="$OUT/reviewed-current-boot-run"
+
+LILA_ROOT must be the actual clean detached fcaea1964e67754b61b6cc3953021cac4db744f8 checkout. Use original HIP environment (not Nix RADV wrapper), resolve actual HSA from the original imported ROCm root; if the symlink differs inspect its real path before continuing. Reuse operator's original gfx803 flags and no competing device workloads. With fresh paths and valid lease:
+
+    sudo -v
+    "$PY" scripts/gfx803_topk_display_qualification.py prepare \
+      --lila-root "$LILA_ROOT" --hsa-lib "$HSA" --arm candidate \
+      --wheel "$WHEEL" --cases 3 6 7 8 2 --plan "$PLAN"
+
+    "$PY" scripts/gfx803_topk_display_qualification.py execute \
+      --plan "$PLAN" --plan-sha256 "$(sha256sum "$PLAN" | cut -d ' ' -f1)" \
+      --output "$QUAL"
+
+Prepare is CPU only; existing supervisor verifies current boot/lease, mapped HIP/HSA and KWin progress. Five cases only, 10 warmups/50 timed, stop on any refusal. Ordinary receipt's wheel-source label is conservative; the delivery adapter joins actual reviewed build receipt and exact installed HIP member to establish reviewed-artifact binding. No claim of all nine cases or separate sorted-output test for ordinary runner.
+
+After accepted.json exists, run the existing delivery verifier/package with explicit publication:
+
+    python3 scripts/gfx803_topk_reviewed_delivery.py package \
+      --build "$OUT/build" --overlay-receipt "$OUT/composed/overlay.json" \
+      --qualification "$QUAL" --output "$OUT/published-reviewed" \
+      --push --cache gfx803-rocm
+
+Use authenticated Cachix CLI in existing locked bootstrap shell; do not log credentials. Retain build, observed CSV, per-case/observer artifacts and cache-publication.json. Independent clean-client restoration is still separate; no full-stack release promotion. Supply actual final timings and publication receipt to Schaka; previous December evidence may already be sent independently. No repeat old experiment.
