@@ -1,0 +1,82 @@
+# Reuse-first native Nix continuation — 15 December 2026
+
+Schaka's source recipes, fixes and original tests remain the donor.
+The published reviewed TopK candidate is unchanged. The four existing
+workstreams are integration, evidence, independently discovered defects
+and native distribution.
+
+## Exact component graph correction
+
+At [Schaka's adopted 8fdcf7b source](https://github.com/Schaka/rocm-gfx803/tree/8fdcf7b1305d0cfc6fc8c1fc7b1bfb5f73494e78),
+docker-bake.hcl declares python-base and a separate sgemm-shim target
+consuming rocblas. The old graph omitted both. The amended graph
+preserves these direct build dependencies (wheel-only targets are
+projections of parent builds). A shim-only recipe change affects shim
+and final, not PyTorch. A base SDK change affects all components. The
+historical final image digest does not identify the base compiler/OS image;
+the current import-manifest comparison is conservative when that input
+is unbound or Schaka's recipe revision changes. Exact recipe-level
+change acquisition remains the next incremental-planning task.
+
+Upstream main was inspected at 1d42ea654801643e51c52d0b5b53fadb260d7d45
+(December 10); reviewed PR #8 remains 31606972555846a3d5ba15fc4abcc1d01cb09ef7.
+Do not silently advance the adopted runtime pin.
+
+## First source-native Nix component: Schaka SGEMM shim
+
+nix/gfx803/native-sgemm-shim.nix stages the four original donor files
+using their exact Git blob identities, relocates only paths in Schaka's
+original script, invokes the selected imported 10.1 hipcc and retains the
+original compile flags and three marker checks. No replacement kernels
+or copied algorithm. No use of host ROCm or unrelated Nixpkgs ROCm.
+It records compiled-library, compiler, recipe and link dependency evidence.
+
+This is a bootstrap build against the already imported SDK, not an
+entirely source-built SDK. Missing/mismatched compiler, headers or
+libraries cause an explicit build failure. It does not activate the
+new shim, replace the published overlay, or qualify GPU correctness.
+
+From the full compatibility checkout, CPU-only, using the actual original
+Schaka source checkout (no GPU lease mutation):
+
+    nix develop .#gfx803-oci-build
+    SCHAKA=/actual/clean/Schaka-checkout
+    OVERLAY=/nix/store/prj453g5jjbhwy2lhs082llf83y82i6p-gfx803-schaka101-torch-candidate-overlay
+    ROCM=$(readlink -e "$OVERLAY/rocm")
+    PKGS=$(nix flake archive --json . | jq -er .inputs.nixpkgs.path)
+    nix-build nix/gfx803/native-sgemm-shim.nix \
+      --arg pkgs "(import $PKGS { system = \"x86_64-linux\"; })" \
+      --argstr rocmStore "$ROCM" --argstr schakaSource "$SCHAKA" \
+      -o result-native-shim
+    cat result-native-shim/share/gfx803/receipt.json
+
+The four exact files are checked at build time, so an otherwise
+different checkout cannot substitute different recipe or kernel bytes.
+Nix evaluation/build has not been executed in the assistant environment.
+If the imported SDK lacks hipcc, headers, or coherent compiler
+dependencies, acquire the source-matched SDK, not host ROCm.
+Preserve the working published closure until native ABI/numerical
+qualification is paid.
+
+Next native source owners: compiler/device-libraries SDK and ROCr/CLR,
+then rocBLAS/MIOpen, rocSOLVER/MIGraphX, framework wheels, Triton/final
+assembly. Reuse the actual ordered patch drivers and CMake/rmake
+recipes. No reason to rebuild the entire existing qualified wheel just
+to produce evidence of native source compilation.
+
+## Evidence and new-defect integration
+
+The existing coverage report rejected every second CTest suite in the
+same layer before checking exact suite identity. The correction permits
+distinct ROCRTST and KFDTest inventories in one layer and retains
+duplicate-identity rejection and separate runtime roots. Existing
+source-owned suite receipts and new application evidence should be
+consumed via this atlas, not a new parallel test framework. Vulkan
+success is not HIP API qualification. No GPU reruns are required
+for this source correction.
+
+Native physical lifetime, writer/translation cessation and restoration
+remain the controlling G2/G3/G4 defect lane; the published candidate
+does not prove general fault containment. Keep the original source and
+receipt boundaries. No routine reboot, host runtime fallback, independent
+clean-client restoration by this operator, or CI.

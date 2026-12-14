@@ -906,3 +906,7 @@ TopK-dispatch versus KFD-recovery attribution are tracked in
 [TopK/KFD parallel workboard](GFX803_TOPK_KFD_PARALLEL_WORKBOARD_20261114.md).
 No hardware rerun or causal driver patch is claimed by this
 documentation update.
+
+## 15 December — reuse-first native continuation
+
+[Current continuation](GFX803_REUSE_FIRST_NATIVE_CONTINUATION_20261215.md) records the published reviewed candidate, corrected component DAG, distinct-suite evidence fix and first source-native SGEMM shim derivation against the imported coherent SDK. Native Nix build and full modular SDK remain unqualified. No routine restart or repeat of the delivered TopK benchmark.
