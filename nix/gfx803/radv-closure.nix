@@ -5,7 +5,7 @@ let
   mesa = pkgs.mesa;
   loader = pkgs.vulkan-loader;
   python = pkgs.python312.withPackages (ps: [ ps.numpy ps.vulkan ]);
-  tools = [ pkgs.git pkgs.coreutils pkgs.shaderc pkgs.spirv-tools ];
+  tools = map pkgs.lib.getBin [ pkgs.git pkgs.coreutils pkgs.shaderc pkgs.spirv-tools ];
   closure = pkgs.closureInfo { rootPaths = [ mesa loader python ] ++ tools; };
 in pkgs.runCommand "gfx803-radv-nix-closure" {
   nativeBuildInputs = [ pkgs.python312 pkgs.glibc.bin pkgs.coreutils ];
