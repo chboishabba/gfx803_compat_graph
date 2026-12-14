@@ -30,3 +30,5 @@ PyTorch `2.14.0+gitd70fd61`, HIP `7.16.26385`, gfx803. Candidate wheel SHA-256 `
 The pinned [TensorTopK.cpp](https://github.com/ROCm/pytorch/blob/d70fd61bab718a3d49b053efa8058efc0566b2b0/aten/src/ATen/native/cuda/TensorTopK.cpp) rejects full sort for multirow case 5, launches gather selection, then sorts selected results when sorted=true. The reported unpatched host stack `sortCommon<WarpMergeSort<128,64>>` is consistent with that post-selection route, not evidence of a fault in the patched full-input-sort path. Device instruction identity not established; no new RCA is needed to explain the routing workaround.
 
 The affected boot remains blocked. No further control replay on the sole display GPU. Request maintainer agreement on the fault-limited comparison and separate final reviewed-wheel validation; general KFD recovery is independent.
+
+[Reproduction, Nix overlay and final reviewed-build procedure](../../GFX803_SCHAKA_TOPK_REPRODUCTION_AND_REVIEWED_BUILD_20261214.md). Both arms ran today; the control fault was expected in class, and the original full-sort workaround remains supported. Final build closure is our own delivery responsibility.

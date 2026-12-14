@@ -1,0 +1,27 @@
+{
+  "schema": "gfx803.topk-reviewed-source-audit.v1",
+  "review_head": "31606972555846a3d5ba15fc4abcc1d01cb09ef7",
+  "pytorch_source": "d70fd61bab718a3d49b053efa8058efc0566b2b0",
+  "source_blob": "1afab34cc3c57e0e5352f7f10efdcf76d26619c4",
+  "patch_blob": "1b92f9a5edf1166a345ce8ef80b2f4ea8147de25",
+  "hunks": [
+    {
+      "old_line": 1,
+      "old_count": 6,
+      "new_count": 7
+    },
+    {
+      "old_line": 34,
+      "old_count": 7,
+      "new_count": 13
+    }
+  ],
+  "exact_hunk_context_match": true,
+  "route_after_boolean_before_size": true,
+  "helper_branch_returns_true": true,
+  "local_and_upstream_diff_identical": true,
+  "method": "fetched pinned source and patch bytes via GitHub; checked old/new line counts and exact hunk preimages; applied to in-memory source; checked helper and branch order",
+  "compiled": false,
+  "wheel_built": false,
+  "gpu_executed": false
+}
