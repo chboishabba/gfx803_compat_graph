@@ -22,13 +22,43 @@
     "mem_info_gtt_used": 283791360
   },
   "desktop_reported_functional": true,
-  "postfault_kwin_counter_delta": null,
-  "kwin_counter_blocker": "sudo timestamp expired",
+  "postfault_kwin_counter_delta": 76401974,
+  "kwin_counter_blocker": null,
   "gpu_submissions_by_collection": 0,
   "lease_status": "blocked",
   "lease_modified": false,
   "physical_retirement_certified": false,
   "same_boot_admitted": false,
   "fresh_compute_tested": false,
-  "disposition": "process-scoped containment candidate; no observed reset cascade, no demonstrated physical teardown or fresh compute; retain blocked lease; use current KWin observer for passive counter delta; no new workload admission"
+  "disposition": "observed surviving graphics engine progress and process-scoped containment candidate; no observed reset cascade; fresh compute and authenticated physical retirement remain open; blocked lease unchanged",
+  "kwin_postfault_observation": {
+    "before": {
+      "session": "1",
+      "pid": "1965",
+      "generation": "2384",
+      "device": "0000:01:00.0",
+      "counter_reader": "sudo:a6401790c7c25f06138709a6f48902acad18e6d02339752975edd105f141a168",
+      "counters": {
+        "8": 244542308378
+      },
+      "monotonic_ns": 49173853486625
+    },
+    "after": {
+      "session": "1",
+      "pid": "1965",
+      "generation": "2384",
+      "device": "0000:01:00.0",
+      "counter_reader": "sudo:a6401790c7c25f06138709a6f48902acad18e6d02339752975edd105f141a168",
+      "counters": {
+        "8": 244618710352
+      },
+      "monotonic_ns": 49179061329569
+    },
+    "delta_gfx_ns": 76401974,
+    "interval_ns": 5207842944,
+    "scope": "operator-supplied snapshots, arithmetic independently checked; no raw workstation access",
+    "same_client_identity": true,
+    "positive_graphics_engine_progress": true,
+    "compute_context_tested": false
+  }
 }
