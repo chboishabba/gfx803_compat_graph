@@ -338,3 +338,63 @@ pre-detach ownership cut and local ASIC completion remain the highest
 priority; the earlier checked post-detach drain cannot retroactively
 protect the original DID. Keep the existing software/operational admission
 paths separate. No new GPU execution, reboot or host fallback.
+
+### 15 December — C3 original-owner pre-detach candidate
+
+The earlier terminal candidate performed its checked legacy VT-d drain
+after ordinary blocking-domain attach, which could already have retired
+the original attachment's DID. The new [excluded source candidate](../patches/linux/gfx803-vtd-pre-detach-completion-candidate.patch)
+reuses the same checked native operations but places them before that
+ordinary detach, with the attached domain and exact cleared context
+identity checked between stages. The original live attachment reference
+is retained rather than allocating a new DID or manufacturing a second
+domain owner. Error before detach returns without invoking detach in
+this call; a final post-detach readback error is distinct from that
+case. Repeated calls with an already blocked or absent initial context
+do not create fresh success authority.
+
+The candidate is deliberately disconnected from mandatory AMDGPU PCI
+remove: that void caller cannot keep the original ownership alive on
+failure. This is NOT a complete failure-containment implementation.
+In particular, an error after context publication is cleared still
+requires the original owner to dominate all later detach/free paths.
+Group locking does not independently acquire shared remapper/QI lifetime;
+QI error/timeout ownership, the duplicate native detach invalidation,
+full publication exclusion, and real hardware acceptance remain open.
+There is no new runtime caller, release authorization or deployment
+promotion. Existing compiled profiles remain unchanged.
+
+Original source provenance: Linux v7.3 drivers/iommu/iommu.c blob
+cd1bca7ede9af63b5817ddf0d666ee138438c836, Intel iommu.c blob
+2e3b3ab216f8f51d1dcfc7f24755f76ed300a561, Intel iommu.h blob
+23dbe6c24439fe76310d08b64d2f64c7c9db4418, AMDGPU amdgpu_drv.c blob
+d9d794a7db96482e56339b5855b08b02788527a4. The prior candidate
+gfx803-terminal-vtd-dma-isolation-candidate.patch remains unchanged.
+The new three contextual hunks replayed against those original source
+files after the corresponding predecessor sections. Intel VT-d
+Architecture Specification rev. 3.4, D51397-014 §§6.5.2 and 6.5.4
+defines the scoped remapping drain, not GPU-local access cessation
+([specification mirror](https://kib.kiev.ua/x86docs/Intel/VT-d/D51397-014.pdf)).
+The upstream IQE reference already retained in the repo is still not
+a qualified persistent failure-owner implementation. No new
+Polaris-specific positive completion specification found.
+
+Testing: both exact new function regions compiled locally against the
+[CPU fixture](../tests/fixtures/gfx803_vtd_pre_detach.c); 21 fallible call boundaries, 14
+intermediate state changes, six scope refusals, and two success/repeat
+controls passed. The generic and Intel region SHA-256 values are
+6d61f716a438f10ca469320786424e79d3e7ead74b7fe856ffb06721451aa321
+and b01fa26033b67eaa5cee90f0573c31ffdeb275a1d9d0850428b3af4e65df9de1;
+the fixture's Git blob is 13c2fb02ff21d281ea5fb3feb6133b4ec1875591.
+The [reproduction test](../tests/test_gfx803_vtd_pre_detach.py) extracts the same two regions
+from the contextual patch, not from a new production implementation.
+The fixture simulates callbacks and asserts ordering; it does not
+perform PCI, DMA, IOMMU or GPU operations or model real concurrency.
+
+The [activity diagram](diagrams/gfx803-vtd-pre-detach.puml) records the
+same inspected Graphviz visualization. The existing Lean file models
+the actual Boolean detach-call reachability cut (not hardware success).
+Lean was not run. This moves C3's local source ordering to candidate
+and CPU-tested; durable native ownership through mandatory failure
+and successful physical retirement remain open. No changes to prior
+qualified builds, no installation or reboot.

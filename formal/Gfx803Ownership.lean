@@ -124,4 +124,24 @@ theorem lateCompletionCannotAuthorize (release completion : Nat)
     ¬ completion ≤ release :=
   Nat.not_le_of_gt late
 
+-- Direct Boolean abstraction of the fallible pre-detach source path.
+-- The result means the detach CALL is reached, not that it succeeds,
+-- the hardware completed, or that ownership persists after an error.
+def terminalDetachCalled (preparation contextDone drainDone identityStable
+    masterClosed : Bool) : Bool :=
+  preparation && contextDone && drainDone && identityStable && masterClosed
+
+theorem terminalDetachRequiresBoth (a b c d e : Bool) :
+    terminalDetachCalled a b c d e = true →
+      b = true ∧ c = true ∧ d = true ∧ e = true := by
+  cases a <;> cases b <;> cases c <;> cases d <;> cases e <;> decide
+
+theorem failedContextPreventsDetach (a c d e : Bool) :
+    terminalDetachCalled a false c d e = false := by
+  cases a <;> rfl
+
+theorem failedDrainPreventsDetach (a b d e : Bool) :
+    terminalDetachCalled a b false d e = false := by
+  cases a <;> cases b <;> rfl
+
 end Gfx803Ownership

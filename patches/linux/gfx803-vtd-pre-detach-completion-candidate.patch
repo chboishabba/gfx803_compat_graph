@@ -1,0 +1,287 @@
+Subject: [EXCLUDED RFC, NOT FOR DEPLOYMENT] VT-d: prepare checked terminal drain before original domain detach
+
+Apply after gfx803-terminal-vtd-dma-isolation-candidate.patch. Move its
+checked legacy drain to the attached owner, preserving the context DID and
+original reference until successful QI status. Do not invoke the fallible
+preparation from void AMDGPU removal. No new caller, no claim of durable
+failure containment outside this call, bounded QI wait, remapper lifetime,
+or physical recovery. Requires original source and QI failure ownership
+qualification before any use. Prior compiled profiles remain unchanged.
+
+diff --git a/drivers/iommu/iommu.c b/drivers/iommu/iommu.c
+--- a/drivers/iommu/iommu.c
++++ b/drivers/iommu/iommu.c
+@@ -4103,73 +4103,74 @@
+ }
+ EXPORT_SYMBOL_GPL(pci_dev_reset_iommu_prepare);
+ 
+-/* Caller owns terminal PCI removal. Keep the DMA-API domain alive for
+- * old unmaps, but never reattach the requester on a reset completion. */
++/* Fallible preparation only. Caller must retain the original device,
++ * mappings and group on failure, with publication already excluded.
++ * Not callable from mandatory PCI removal until that contract exists. */
+ static int terminal_dma_alias(struct pci_dev *pdev, u16 alias, void *data)
+ {
+ 	return alias != *(u16 *)data;
+ }
+ 
+ int pci_dev_terminal_dma_block(struct pci_dev *pdev)
+ {
+ 	struct device *dev = &pdev->dev;
+ 	struct iommu_group *group = dev->iommu_group;
+ 	const struct iommu_ops *ops;
+ 	struct group_device *gdev;
+ 	u16 command, rid = PCI_DEVID(pdev->bus->number, pdev->devfn);
+ 	int ret;
+ 
+ 	if (!group || !dev_has_iommu(dev) || !pci_is_pcie(pdev))
+ 		return -EOPNOTSUPP;
+ 	guard(mutex)(&group->mutex);
+ 	ops = dev_iommu_ops(dev);
+ 	gdev = __dev_to_gdev(dev);
+ 	if (!gdev || !ops || !ops->terminal_dma_drain || !ops->blocked_domain ||
+ 	    ops->release_domain != ops->blocked_domain ||
+ 	    dev->iommu->require_direct || dev->iommu->attach_deferred ||
+ 	    list_count_nodes(&group->devices) != 1 ||
+ 	    !xa_empty(&group->pasid_array) ||
+ 	    pci_for_each_dma_alias(pdev, terminal_dma_alias, &rid) ||
+ 	    !group->domain || group->domain != group->default_domain ||
+ 	    group->domain->type != IOMMU_DOMAIN_DMA ||
+ 	    group->owner || gdev->reset_depth ||
+-	    group->recovery_cnt != (gdev->terminal_blocked ? 1U : 0U) ||
+-	    gdev->blocked != gdev->terminal_blocked)
++	    group->recovery_cnt || gdev->blocked || gdev->terminal_blocked)
+ 		return -EOPNOTSUPP;
+ 
+ 	ret = ops->terminal_dma_drain(dev, true);
+ 	if (ret)
+ 		return ret;
+ 	pci_clear_master(pdev);
+ 	if (pci_read_config_word(pdev, PCI_COMMAND, &command) ||
+ 	    command == U16_MAX || (command & PCI_COMMAND_MASTER))
+ 		return -EIO;
+ 
+-	if (!gdev->terminal_blocked) {
+-		ret = __iommu_group_alloc_blocking_domain(group);
+-		if (ret)
+-			return ret;
+-		ret = __iommu_attach_device(group->blocking_domain, dev,
+-					    group->domain);
+-		if (ret)
+-			return ret;
+-		gdev->blocked = true;
+-		gdev->terminal_blocked = true;
+-		group->recovery_cnt++;
+-	}
+-
+-	/* Failed drain keeps the block, but supplies no release receipt. */
++	ret = __iommu_group_alloc_blocking_domain(group);
++	if (ret)
++		return ret;
++	/* Complete the checked drain with the original domain still attached.
++	 * Failure cannot reach the ordinary detach in this call. */
+ 	ret = ops->terminal_dma_drain(dev, false);
+ 	if (ret)
+ 		return ret;
++	if (pci_read_config_word(pdev, PCI_COMMAND, &command) ||
++	    command == U16_MAX || (command & PCI_COMMAND_MASTER))
++		return -EIO;
++	ret = __iommu_attach_device(group->blocking_domain, dev,
++				    group->domain);
++	if (ret)
++		return ret;
++	gdev->blocked = true;
++	gdev->terminal_blocked = true;
++	group->recovery_cnt++;
+ 	/* Refuse observed master re-enable or disappearance. This is a
+ 	 * postcheck, not a lifetime guarantee beyond terminal removal. */
+ 	if (pci_read_config_word(pdev, PCI_COMMAND, &command) ||
+ 	    command == U16_MAX || (command & PCI_COMMAND_MASTER))
+ 		return -EIO;
+ 	return 0;
+ }
+ EXPORT_SYMBOL_GPL(pci_dev_terminal_dma_block);
+ 
+ static int __group_device_cmp_dma_alias(struct pci_dev *dev, u16 alias,
+ 					void *data)
+diff --git a/drivers/iommu/intel/iommu.c b/drivers/iommu/intel/iommu.c
+--- a/drivers/iommu/intel/iommu.c
++++ b/drivers/iommu/intel/iommu.c
+@@ -2778,82 +2778,126 @@
+ 	info->domain = NULL;
+ }
+ 
+ /* Legacy VT-d only: checked stages, no proof of QI lifetime or bounded wait. */
+ static int intel_terminal_dma_ready(struct intel_iommu *iommu,
+                                     struct q_inval *qi)
+ {
+ 	u32 gsts;
+ 
+ 	if (!qi || iommu->qi != qi)
+ 		return -EIO;
+ 	gsts = readl(iommu->reg + DMAR_GSTS_REG);
+ 	if (gsts == U32_MAX ||
+ 	    (gsts & (DMA_GSTS_TES | DMA_GSTS_QIES)) !=
+ 	    (DMA_GSTS_TES | DMA_GSTS_QIES))
+ 		return -EIO;
+ 	return 0;
+ }
+ 
+-static int intel_terminal_dma_context_absent(struct device_domain_info *info,
+-                                             struct intel_iommu *iommu)
++/* The caller holds the original group/device ownership. This checks the
++ * retained attachment and the same cleared context, not a new attachment.
++ * It does not acquire remapper/QI lifetime independently. */
++static int intel_terminal_dma_context_cleared(struct device_domain_info *info,
++					      struct intel_iommu *iommu,
++					      struct dmar_domain *domain,
++					      struct context_entry *original,
++					      u16 did)
+ {
+ 	struct context_entry *context;
+-	bool present;
++	struct iommu_domain_info *owner;
++	bool valid;
+ 
+-	if (info->domain_attached || info->domain)
+-		return -EBUSY;
++	if (!info->domain_attached || info->domain != domain ||
++	    info->iommu != iommu)
++		return -ESTALE;
++	owner = xa_load(&domain->iommu_array, iommu->seq_id);
++	if (!owner || owner->did != did)
++		return -ESTALE;
+ 	spin_lock(&iommu->lock);
+ 	context = iommu_context_addr(iommu, info->bus, info->devfn, 0);
+-	present = context && context_present(context);
++	valid = context && context == original && !context_present(context) &&
++		context_domain_id(context) == did;
+ 	spin_unlock(&iommu->lock);
+-	return present ? -EIO : 0;
++	return valid ? 0 : -ESTALE;
+ }
+ 
+ static int intel_terminal_dma_drain(struct device *dev, bool validate_only)
+ {
+ 	struct device_domain_info *info;
+ 	struct intel_iommu *iommu;
+ 	struct q_inval *qi;
++	struct dmar_domain *domain;
++	struct iommu_domain_info *owner;
++	struct context_entry *context;
+ 	struct qi_desc desc = {};
++	u16 did;
+ 	int ret;
+ 
+ 	if (!dev_is_pci(dev) || dev_is_real_dma_subdevice(dev))
+ 		return -EOPNOTSUPP;
+ 	info = dev_iommu_priv_get(dev);
+ 	if (!info || !info->iommu)
+ 		return -ENODEV;
+ 	iommu = info->iommu;
+ 	qi = iommu->qi;
+ 	if (sm_supported(iommu) || info->ats_enabled || info->pasid_enabled ||
+ 	    info->pri_enabled || !qi || !cap_read_drain(iommu->cap) ||
+ 	    !cap_write_drain(iommu->cap))
+ 		return -EOPNOTSUPP;
+ 	ret = intel_terminal_dma_ready(iommu, qi);
+-	if (ret || validate_only)
++	if (ret)
+ 		return ret;
+-	ret = intel_terminal_dma_context_absent(info, iommu);
++	/* Keep the actual attached reference and its DID through both QI
++	 * completions. An absent context is not a fresh initial receipt.
++	 * Do not clear its identity or detach on an error. */
++	domain = info->domain;
++	if (!domain || !info->domain_attached ||
++	    domain->domain.type != IOMMU_DOMAIN_DMA)
++		return -EOPNOTSUPP;
++	owner = xa_load(&domain->iommu_array, iommu->seq_id);
++	if (!owner)
++		return -ESTALE;
++	did = owner->did;
++	spin_lock(&iommu->lock);
++	context = iommu_context_addr(iommu, info->bus, info->devfn, 0);
++	if (!context || !context_present(context) ||
++	    context_domain_id(context) != did) {
++		spin_unlock(&iommu->lock);
++		return -ESTALE;
++	}
++	if (!validate_only) {
++		context_clear_present(context);
++		__iommu_flush_cache(iommu, context, sizeof(*context));
++	}
++	spin_unlock(&iommu->lock);
++	if (validate_only)
++		return 0;
++	ret = intel_terminal_dma_context_cleared(info, iommu, domain,
++						context, did);
+ 	if (ret)
+ 		return ret;
+ 
+ 	/* Use one descriptor per submission: the legacy QI fault handler
+ 	 * associates IQE with the submission's first descriptor index. */
+ 	desc.qw0 = QI_CC_GRAN(DMA_CCMD_GLOBAL_INVL) | QI_CC_TYPE;
+ 	ret = qi_submit_sync(iommu, &desc, 1, 0);
+ 	if (ret)
+ 		return ret;
+ 	ret = intel_terminal_dma_ready(iommu, qi);
+ 	if (ret)
+ 		return ret;
+-	ret = intel_terminal_dma_context_absent(info, iommu);
++	ret = intel_terminal_dma_context_cleared(info, iommu, domain,
++						context, did);
+ 	if (ret)
+ 		return ret;
+ 	qi_desc_iotlb(iommu, 0, 0, 0, DMA_TLB_GLOBAL_FLUSH, &desc);
+ 	ret = qi_submit_sync(iommu, &desc, 1, 0);
+ 	if (ret)
+ 		return ret;
+ 	ret = intel_terminal_dma_ready(iommu, qi);
+-	return ret ? ret : intel_terminal_dma_context_absent(info, iommu);
++	return ret ? ret : intel_terminal_dma_context_cleared(info, iommu, domain,
++						context, did);
+ }
+ 
+ static int blocking_domain_attach_dev(struct iommu_domain *domain,
+ 				      struct device *dev,
+diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_drv.c b/drivers/gpu/drm/amd/amdgpu/amdgpu_drv.c
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu_drv.c
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_drv.c
+@@ -2544,34 +2544,27 @@
+ }
+ 
+ static void
+ amdgpu_pci_remove(struct pci_dev *pdev)
+ {
+ 	struct drm_device *dev = pci_get_drvdata(pdev);
+ 	struct amdgpu_device *adev = drm_to_adev(dev);
+-	int isolation;
+ 
+ 	amdgpu_ras_eeprom_check_and_recover(adev);
+ 	amdgpu_xcp_dev_unplug(adev);
+ 	amdgpu_gmc_prepare_nps_mode_change(adev);
+ 	drm_dev_unplug(dev);
+ 
+ 	if (adev->pm.rpm_mode != AMDGPU_RUNPM_NONE) {
+ 		pm_runtime_get_sync(dev->dev);
+ 		pm_runtime_forbid(dev->dev);
+ 		pm_runtime_dont_use_autosuspend(dev->dev);
+ 	}
+ 
+-	/* Attempt host DMA isolation before destructive parent operations.
+-	 * Void PCI remove still cannot safely abort; no retained owner
+-	 * release is authorized by this result alone. */
+-	isolation = amdgpu_amdkfd_terminal_dma_isolate(adev);
+-	if (isolation != -ENODATA)
+-		dev_err(adev->dev, "KFD terminal host DMA block/drain rc=%d (not parent release)\n",
+-			isolation);
+-
++	/* Mandatory removal cannot honor a failed terminal preparation.
++	 * Do not invoke the fallible candidate from this callback. */
+ 	amdgpu_driver_unload_kms(dev);
+ 
+ 	amdgpu_discovery_sysfs_early_fini(pdev);
+ 
+ 	/*
+ 	 * Flush any in flight DMA operations from device.

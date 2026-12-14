@@ -1046,3 +1046,13 @@ The isolated exact checked-fence clone correction preserves retained
 dependencies and rolls back private clone allocation failures; CPU leaf
 controls passed. No build profile change, new physical authority, GPU
 run or reboot.
+
+### C3 update — pre-detach completion candidate
+
+[Physical transaction update](GFX803_PHYSICAL_TRANSACTION_20261210.md#15-december--c3-original-owner-pre-detach-candidate):
+checked legacy VT-d completion now precedes ordinary detach in an
+excluded source candidate. Both exact C regions passed 43 CPU stub
+controls. No general parent/remapper lifetime or mandatory error
+disposition is qualified; the candidate is disconnected from void
+PCI remove. Preserve the earlier compiled profiles. Positive local
+writer/ASIC completion and durable failure ownership remain P0.
