@@ -12,13 +12,18 @@ import hashlib
 import json
 from pathlib import Path
 
+try:
+    from scripts.gfx803_operator_observations import observations
+except ModuleNotFoundError:
+    from gfx803_operator_observations import observations
+
 CATALOG=Path(__file__).resolve().parents[1]/"qualification/rocm_layers_v1.json"
 STATUSES={"unassayed","interrupted","ctest-pass","ctest-fail","fault","timeout"}
 
 def hashfile(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
-def aggregate(catalog,inputs,schaka_receipts=(),miopen_receipt=None,native_receipt=None):
+def aggregate(catalog,inputs,schaka_receipts=(),miopen_receipt=None,native_receipt=None,operator_receipts=()):
     layers=catalog["layers"]
     by_id={x["id"]:x for x in layers}
     if len(by_id)!=10 or len(layers)!=10:
@@ -207,7 +212,11 @@ def aggregate(catalog,inputs,schaka_receipts=(),miopen_receipt=None,native_recei
                 "not_equivalent_to_vendor_conformance":True})
             if not target.get("ctest_suites"):
                 target["status"]="direct-smoke-evidence-broader-API-and-stability-open"
+    reported=observations(operator_receipts)
+    for row in reported:
+        summary[row["layer"]].setdefault("operator_reported_observations",[]).append(row)
     return {"schema":1,"layers":summary,
+            "operator_observation_count":len(reported),
             "source_suite_receipts_count":len(schaka_receipts),
             "miopen_receipt_count":int(miopen_receipt is not None),\n            "native_runtime_receipt_count":int(native_receipt is not None),
             "ctest_receipts_count":len(inputs),
@@ -225,7 +234,9 @@ def main(argv=None):
                    help="fp16-gemm|triton-dot=/exact/original/matrix.json")
     p.add_argument("--miopen-receipt",type=Path,default=None,
                    help="exact original Schaka MIOpen sweep matrix.json")
-    p.add_argument("--native-runtime-receipt",type=Path,\n                   help="source-owned HIP/HSA isolated smoke matrix.json")\n    p.add_argument("--out",required=True,type=Path)
+    p.add_argument("--native-runtime-receipt",type=Path,\n                   help="source-owned HIP/HSA isolated smoke matrix.json")\n    p.add_argument("--operator-receipt",action="append",default=[],type=Path,
+                   help="typed existing operator workload summary; does not add API passes")
+    p.add_argument("--out",required=True,type=Path)
     a=p.parse_args(argv)
     if a.out.exists():p.error("refuse overwriting aggregate report")
     try:
@@ -241,7 +252,7 @@ def main(argv=None):
             suite,path=arg.split("=",1)
             if not suite or not path:raise ValueError("empty direct suite/path")
             direct.append((suite,Path(path)))
-        report=aggregate(json.loads(CATALOG.read_text()),pairs,direct,a.miopen_receipt,a.native_runtime_receipt)
+        report=aggregate(json.loads(CATALOG.read_text()),pairs,direct,a.miopen_receipt,a.native_runtime_receipt,a.operator_receipt)
     except (ValueError,OSError,KeyError,TypeError,json.JSONDecodeError) as ex:p.error(str(ex))
     a.out.parent.mkdir(parents=True,exist_ok=True)
     a.out.write_text(json.dumps(report,indent=2,sort_keys=True)+"\n")

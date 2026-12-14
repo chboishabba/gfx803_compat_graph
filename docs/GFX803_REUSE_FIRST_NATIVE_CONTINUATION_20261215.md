@@ -104,3 +104,29 @@ invalidate conservatively. A documentation/license-only change is retained
 at final assembly. This is a logical native-build planning graph, not a
 promise about the Docker BuildKit cache's directory-mount invalidation
 behavior. No component pin or currently published runtime is changed.
+
+
+## Accumulate actual application evidence without replay
+
+The existing coverage report now accepts typed operator summaries as
+additional observations, never as new original CTest/OpInfo passes. It
+recognizes the exact reviewed TopK publication, the source-complete packed
+Vulkan campaign and the earlier same-boot empirical TopK experiment.
+These are deliberately different backends, boot and source/binary scopes.
+The report retains original counts, withheld cases, source-limited duration,
+invalid autoregressive readout, and absence of physical retirement evidence.
+
+    python3 scripts/gfx803_rocm_coverage_report.py \
+      --operator-receipt docs/receipts/gfx803_topk_reviewed_publication_operator_20261214.json \
+      --operator-receipt docs/receipts/gfx803_nix_radv_full_source_campaign_operator_20261214.json \
+      --operator-receipt docs/receipts/gfx803_topk_postfault_experiment_operator_20261214.json \
+      --out "$COVERAGE_OUT"
+
+Add existing original CTest and Schaka suite receipts using the already
+documented options, not additional executions solely for this aggregation.
+Operator summaries remain weaker than raw independently validated receipts.
+The three reported observations do not close the original OpInfo failures,
+native recovery gates, full Schaka benchmark or production 900-token/s
+contract. Future workload receipts should extend this existing fan-in
+using typed source-owned acceptance schemas, not infer API support from
+application names.

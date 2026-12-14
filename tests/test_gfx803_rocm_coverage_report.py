@@ -154,6 +154,39 @@ class CoverageReportTests(unittest.TestCase):
                              ["source_verified_pass"],3)
             self.assertFalse(result["all_rocm_apis_qualified"])
 
+    def test_existing_operator_reports_join_without_api_or_release_promotion(self):
+        directory=ROOT/"docs/receipts"
+        paths=[directory/name for name in (
+            "gfx803_topk_reviewed_publication_operator_20261214.json",
+            "gfx803_nix_radv_full_source_campaign_operator_20261214.json",
+            "gfx803_topk_postfault_experiment_operator_20261214.json")]
+        data=mod.aggregate(self.catalog(),[],operator_receipts=paths)
+        self.assertEqual(data["operator_observation_count"],3)
+        op=data["layers"]["pytorch-opinfo"]
+        self.assertEqual(op["passed_opinfo"],1583)
+        self.assertEqual(op["operator_reported_observations"][0]["qualified_cases"],[2,3,6,7,8])
+        workload=data["layers"]["composed-workloads"]["operator_reported_observations"][0]
+        self.assertEqual(workload["backend"],"Vulkan/RADV (not HIP)")
+        self.assertFalse(workload["duration_completed"])
+        self.assertTrue(workload["invalid_readout_stop"])
+        recovery=data["layers"]["rocr-hsa-kfd"]["operator_reported_observations"][0]
+        self.assertFalse(recovery["physical_retirement_certified"])
+        self.assertFalse(recovery["normal_lease_admitted"])
+        self.assertEqual(data["runtime_roots"],[])
+        self.assertFalse(data["release_admitted"])
+        with self.assertRaises(ValueError):
+            mod.aggregate(self.catalog(),[],operator_receipts=paths+[paths[0]])
+
+    def test_operator_report_cannot_promote_unqualified_case(self):
+        path=ROOT/"docs/receipts/gfx803_topk_reviewed_publication_operator_20261214.json"
+        row=json.loads(path.read_text())
+        row["cases"][0]["reviewed_status"]="ok"
+        with tempfile.TemporaryDirectory() as td:
+            f=Path(td)/"bad.json"
+            f.write_text(json.dumps(row))
+            with self.assertRaises(ValueError):
+                mod.aggregate(self.catalog(),[],operator_receipts=[f])
+
     def test_source_compiles(self):
         compile(SRC.read_text(),str(SRC),"exec")
 
