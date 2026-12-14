@@ -134,3 +134,15 @@ application names.
 ## CPU testing phase
 
 [Local CPU test receipt](receipts/gfx803_reuse_first_cpu_20261215.json): 12/12 component graph tests, 6/6 shim recipe tests and 13/13 independent operator-observation fixture checks passed. Mirrored Python source/test files match their committed Git blob identities. Schaka's actual original recipe matches its pinned Git blob, and the path-relocated original passes POSIX shell syntax checking. These are not the full coverage-report integration suite or Nix evaluation/build. The Nix wrapper now limits imported library search paths to the original build and loader audit; Nix Python evidence tools run outside that scope. This Nix-only adjustment remains unevaluated. No hardware execution or published artifact modification.
+
+## 15 December — controlling reduced recovery cut
+
+See [updated native retirement max-cut](GFX803_PHYSICAL_TRANSACTION_20261210.md#15-december--reduced-physical-max-cut-and-exact-checked-snapshot).
+Already reported native Linux/ROCr builds and linkage and historical SMP
+regression are credited; current deployed identity and physical acceptance
+are separate. Physical producers, original-owner lifetime domination and
+the native retirement/restoration transaction remain the controlling cuts.
+The isolated exact checked-fence clone correction preserves retained
+dependencies and rolls back private clone allocation failures; CPU leaf
+controls passed. No build profile change, new physical authority, GPU
+run or reboot.

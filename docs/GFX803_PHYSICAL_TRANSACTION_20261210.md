@@ -258,3 +258,83 @@ Geometry: the [sequence diagram](diagrams/gfx803-fmm-export-owner.puml) records 
 
 The required weld is before original detach, not another postcheck: preserve the original domain, DID, mapping and context identity through checked context/translation completion (or supported independent isolation), with explicit original-owner disposition on failure. Do not simply add an extra domain ref that survives into an unqualified generic domain-free path. The native shared-remapper failure and mandatory caller lifetime contract still needs implementation; no new QI patch or release gate promoted. FMM export correction closes a concrete local candidate edge but does not discharge C3 or mandatory MMU. Actual deployed donors and target physical receipts remain unavailable. All three current reference profiles unchanged; no GPU execution, CI, installation, reset or admission.
 
+
+## 15 December — reduced physical max-cut and exact checked snapshot
+
+The controlling architecture is unchanged. The December 12 reconciliation
+(89fb2d96) is already in the branch. Comparing it with ff25e2cf shows no
+subsequent native recovery patch-file changes. Existing reported build and
+linkage remain credited: 30 staged joined Linux patches, 28 phases, 26
+objects, vmlinux and amdgpu.ko linkage; 15 ROCr patches, hsakmt and HSA ELF
+linkage; historical separate SMP dma-buf-fence 13/13. See
+[Linux linkage](receipts/gfx803_joined_operator_linkage_20261212.json),
+[ROCr build](receipts/gfx803_rocr_operator_native_build_20261212.json) and
+[SMP regression](receipts/gfx803_operator_smp_and_lila_preparation_20261212.json).
+These are operator reports, not independently reopened raw receipts. The
+CachyOS 7.3.0-2 donor, current installed kernel, and historical DRM test
+profile are distinct. No unchanged rebuild, deployment or GPU run requested.
+
+### Forward/backward join
+
+See the [retirement activity diagram](diagrams/gfx803-retirement-cut.puml).
+Start with the original retained memory, mappings, IDs, and publication
+owners. Work backward from release: every relevant previously issued
+access must have ceased, with original ownership maintained until that
+event; mandatory MMU access must have ceased before callback return.
+A successful software fence is only one source of evidence. Local GPU
+writer and translation completion and scoped host DMA completion must
+still be supplied by their actual native owners. Release is not authorized
+if evidence is missing, stale or failed. This does not provide a legal
+bounded disposition for every mandatory failure path.
+
+### Concrete native consumer defect
+
+The checked-clone candidate in gfx803-gpuvm-checked-fence-release-rfc.patch
+uses the ordinary amdgpu_sync_fence insertion helper. Original Linux v7.3
+amdgpu_sync.c (blob d6ae9974c952ee9b8d4fdbbbd78a046b32e4f31a) uses a hash
+bucket collector for scheduling, which can replace signaled entries or
+coalesce by context. A checked clone is a different consumer: its exact
+retained dependency inventory must survive into checked wait.
+
+The [isolated correction](../patches/linux/gfx803-checked-sync-exact-clone-candidate.patch)
+copies the already-retained entries directly into an empty private
+destination. It preserves source refs and statuses; allocation failure
+frees only the private partial clone. Refuse an aliased or nonempty
+destination. Existing mem->lock serializes the actual sync clone caller.
+Ordinary scheduling insertion is unchanged. This does not recover fences
+already discarded before the snapshot, guarantee bounded wait, establish
+physical completion, or authorize release on its own.
+
+The new hunk's exact preimage matches the prior checked-fence patch
+postimage. The [CPU test](../tests/test_gfx803_checked_sync_exact_clone.py)
+extracts and compiles both leaf bodies with C11 and stubbed hash/refcount
+primitives. 324 exhaustive combinations and five boundary controls pass;
+allocation failure at each position returns an empty clone with original
+refs intact. The old leaf fails the exact-inventory control under the
+fixture's scheduling collector. The candidate patch and final tested
+test blob are e47ce439fd52087a781760286f2b6693d73471fd and
+9c60d584559ee86674dc4ec4486f4a4d0a57ad2e. Local runtime 0.117 s.
+Not a complete native kernel replay, real kernel concurrency test, or
+physical acceptance. The diagram was rendered with Graphviz and visually
+inspected; PlantUML source records the same flow. The existing
+[Lean owner](../formal/Gfx803Ownership.lean) now expresses snapshot
+preservation, failure rejection and the late-completion ordering
+constraint. Lean not installed; no kernel verification claimed.
+
+### P0 status and next exact native work
+
+| Cut | Existing paid work | Remaining original-owner obligation |
+| --- | --- | --- |
+| A — physical producers | scoped HWS query, VM publication/readback, ordered fence/status, host drain candidate | complete local writer/translation proof; checked VT-d completion before original DID/domain release |
+| B — lifetime domination | pin/SG escrow, GTT retention, publication ownership, checked fence consumer | complete SG/IOVA/GTT/VRAM/PT ownership across mandatory parent and notifier paths; no later proof can pay an earlier release |
+| C — transaction | supplied-witness model, reconstruction and native restart candidates | authenticated same-scope evidence, native release and fresh-generation reconstruction, mandatory failure disposition |
+| Acceptance | joined Linux and ROCr builds/linkage, historical SMP test, bounded same-boot compute | exact deployed identity and applicable current native/physical acceptance; do not conflate normal operation with general fault recovery |
+
+The new source correction is excluded from existing ordered build profiles.
+Do not invalidate completed compiled artifacts or promote this new code
+without exact contextual composition and native validation. No native
+positive physical producer was completed by this correction. The VT-d
+pre-detach ownership cut and local ASIC completion remain the highest
+priority; the earlier checked post-detach drain cannot retroactively
+protect the original DID. Keep the existing software/operational admission
+paths separate. No new GPU execution, reboot or host fallback.

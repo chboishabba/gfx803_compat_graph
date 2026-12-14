@@ -73,4 +73,55 @@ theorem stalledMandatoryNoDisposition (d : Disposition) :
     (safeAtStall d && bounded d && mandatoryLegal d) = false := by
   cases d <;> rfl
 
+
+-- The retirement-specific clone copies retained dependencies one for one.
+-- The kernel hash can reorder entries; this ordered list is the traversal
+-- representation before insertion. No claim is made about dependencies
+-- already discarded by an earlier scheduling collector.
+inductive FenceResult where
+  | pending | failed | succeeded
+  deriving DecidableEq
+
+def exactSnapshot : List FenceResult → List FenceResult
+  | [] => []
+  | f :: fs => f :: exactSnapshot fs
+
+theorem exactSnapshot_eq (fs : List FenceResult) :
+    exactSnapshot fs = fs := by
+  induction fs with
+  | nil => rfl
+  | cons f fs ih =>
+    simp [exactSnapshot, ih]
+
+def checkedSuccess : List FenceResult → Prop
+  | [] => True
+  | f :: fs => f = .succeeded ∧ checkedSuccess fs
+
+theorem checkedSuccess_member (fs : List FenceResult) (f : FenceResult)
+    (h : checkedSuccess fs) (hm : f ∈ fs) : f = .succeeded := by
+  induction fs with
+  | nil => simp at hm
+  | cons x xs ih =>
+    have hx : x = .succeeded ∧ checkedSuccess xs := h
+    simp only [List.mem_cons] at hm
+    cases hm with
+    | inl he => exact he.trans hx.1
+    | inr ht => exact ih hx.2 ht
+
+theorem retainedFailureCannotPass (fs : List FenceResult)
+    (hf : FenceResult.failed ∈ fs) :
+    ¬ checkedSuccess (exactSnapshot fs) := by
+  rw [exactSnapshot_eq]
+  intro h
+  have impossible := checkedSuccess_member fs FenceResult.failed h hf
+  cases impossible
+
+-- The backward release requirement is temporal: the original owner must
+-- survive the completion event. A later completion cannot pay an earlier
+-- irreversible release. This is event-order reasoning, not hardware proof.
+theorem lateCompletionCannotAuthorize (release completion : Nat)
+    (late : release < completion) :
+    ¬ completion ≤ release :=
+  Nat.not_le_of_gt late
+
 end Gfx803Ownership

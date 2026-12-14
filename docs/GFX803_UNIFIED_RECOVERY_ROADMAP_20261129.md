@@ -705,3 +705,15 @@ At original blob 96636c65 both new controls failed; at corrected blob 236067f4 a
 ## 14 December — packed LILA E2 delivery reconciliation
 
 See [current E2 packed ternary display-active integration](GFX803_DRM_NATIVE_CRASH_P0_20261208.md#14-december--e2-packed-ternary-display-active-integration-current-additional-scope) and [LILA controlling delivery cut](https://github.com/chboishabba/LeechTransformer/blob/452cbedbdfca260e241dd4c8e7d35c0add193cb2/docs/X369_TERNARY_SOURCE_ATTACHMENT_P0_20261213.md#current-delivery-cut--14-december-2026-controlling). Native host 26/26 at 23ea994e is paid, physical execution unmeasured. Headless-only packed admission conflicts with hard desktop continuity requirement. Immediate E2 gap is a reviewed display-active operational adapter consuming existing graphics-capable topology, exact current runtime, lease and independent observer, bounded scope and positive desktop evidence. Reuse historical normal-operation qualifications, not their clearance. A1/A4/D1 applicable evidence and targeted policy tests precede any new run; G2/G3/G4 physical resilience, C1–C5 and E1/E3 remain independent. Do not require full stronger recovery before separately qualified normal operation; do not infer safe recovery from it. No change to existing factory phases, recovery obligations, native candidate activation, original performance floors or physical admission. No desktop shutdown, reboot or GPU request now.
+
+## 15 December — controlling reduced recovery cut
+
+See [updated native retirement max-cut](GFX803_PHYSICAL_TRANSACTION_20261210.md#15-december--reduced-physical-max-cut-and-exact-checked-snapshot).
+Already reported native Linux/ROCr builds and linkage and historical SMP
+regression are credited; current deployed identity and physical acceptance
+are separate. Physical producers, original-owner lifetime domination and
+the native retirement/restoration transaction remain the controlling cuts.
+The isolated exact checked-fence clone correction preserves retained
+dependencies and rolls back private clone allocation failures; CPU leaf
+controls passed. No build profile change, new physical authority, GPU
+run or reboot.

@@ -1034,3 +1034,15 @@ See [operator handoff](GFX803_SCHAKA_TOPK_SCOPED_DELIVERY_20261214.md): CPU-only
 ## Current full-source result (supersedes credit256-only handoff)
 
 [Leech execution ledger](https://github.com/chboishabba/LeechTransformer/blob/8be83a2bce5922935184f942db564e267e809c05/docs/X369_NIX_RADV_FULL_SOURCE_HANDOFF_20261214.md) and [operator receipt](receipts/gfx803_nix_radv_full_source_campaign_operator_20261214.json): 511 fresh ranges, entire 131072-window available corpus, full parity, 1051.03 active and 1035.84 end-to-end transitions/s, zero reported faults and active desktop. 248.63 s source cap, duration_completed=false, no 10/30-minute acceptance. Both checkpoint generations completed six tokens before invalid readout; post-campaign output/history parity. The current GPU path is operational for this scope; historical RADV attribution and physical retirement remain separate. Next: existing CPU-only matched development evaluation, legitimate larger source/identity weld, and Schaka reviewed build in parallel. No routine restart or unnecessary replay. Original 900-token/s production contract not substituted by packed transitions/s. Raw artifacts remain operator-local. Preserve pinned accepted execution checkout.
+
+## 15 December — controlling reduced recovery cut
+
+See [updated native retirement max-cut](GFX803_PHYSICAL_TRANSACTION_20261210.md#15-december--reduced-physical-max-cut-and-exact-checked-snapshot).
+Already reported native Linux/ROCr builds and linkage and historical SMP
+regression are credited; current deployed identity and physical acceptance
+are separate. Physical producers, original-owner lifetime domination and
+the native retirement/restoration transaction remain the controlling cuts.
+The isolated exact checked-fence clone correction preserves retained
+dependencies and rolls back private clone allocation failures; CPU leaf
+controls passed. No build profile change, new physical authority, GPU
+run or reboot.
