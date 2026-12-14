@@ -190,3 +190,7 @@ See [operator handoff](GFX803_SCHAKA_TOPK_SCOPED_DELIVERY_20261214.md): CPU-only
 ## Reviewed build/composition completed
 
 See [current reviewed qualification and publication handoff](GFX803_SCHAKA_TOPK_SCOPED_DELIVERY_20261214.md#december-14--exact-reviewed-wheel-built-and-composed-operator-reported). Actual operator-reported build and CPU composition passed. Current ordinary eligible lease qualification replaces the obsolete incident-specific scope for this delivery; no reboot or historical receipt recreation.
+
+## Reviewed candidate published
+
+See [current publication and independent restoration handoff](GFX803_SCHAKA_TOPK_SCOPED_DELIVERY_20261214.md#december-14--reviewed-artifact-gpu-qualification-and-cachix-publication-completed). Exact reviewed wheel qualified 5/5 and Cachix publication reported complete; independent clean-client restoration and upstream acceptance remain. No reboot or unpatched replay.

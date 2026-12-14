@@ -186,3 +186,32 @@ After accepted.json exists, run the existing delivery verifier/package with expl
       --push --cache gfx803-rocm
 
 Use authenticated Cachix CLI in existing locked bootstrap shell; do not log credentials. Retain build, observed CSV, per-case/observer artifacts and cache-publication.json. Independent clean-client restoration is still separate; no full-stack release promotion. Supply actual final timings and publication receipt to Schaka; previous December evidence may already be sent independently. No repeat old experiment.
+
+## December 14 — reviewed artifact GPU qualification and Cachix publication completed
+
+[Operator publication receipt](receipts/gfx803_topk_reviewed_publication_operator_20261214.json) and [timing comparison](receipts/gfx803_topk_reviewed_20261214/comparison.csv) supersede pending build, GPU qualification and publication status. Actual reviewed head 31606972555846a3d5ba15fc4abcc1d01cb09ef7; five eligible cases 2,3,6,7,8 passed values and indices, and Cachix push reported All done. Five paths pushed, 53 already present. The remaining four cases were withheld, not passed. Raw workstation package receipts remain local; this ledger records operator-reported values, not a fabricated raw CSV.
+
+Published candidate overlay: `/nix/store/prj453g5jjbhwy2lhs082llf83y82i6p-gfx803-schaka101-torch-candidate-overlay`
+
+Published wheel: `/nix/store/7grg5pwifpm8a9vh3ssr61r4z8pcn0i3-torch-2.14.0+gitd70fd61-cp312-cp312-linux_x86_64.whl`
+
+Wheel SHA-256: `d48d38fd700f813b2f3ec74a4ad31b8b985f4fb43f1760dfe7d664ede2560a41`
+
+HIP member SHA-256: `f91ca4e1687c39e410ba9f61dd19d90e48493d84387fc6471c48ad5b200330c0`
+
+Against historical November unpatched medians, the reviewed candidate has 1.10–14.65% lower latency across five measured cases. Case 3 is 3.78% slower than December's earlier unpatched control (different boot), within the discussed 5–10% tolerance on that individual comparison. These are cross-run comparisons, not a full matched nine-case performance experiment. The earlier candidate and the reviewed artifact are separate binaries.
+
+### Independent restoration (CPU-only)
+
+On a genuinely clean Nix client with no candidate already in its store, configure the existing public cache and trusted key:
+
+    cachix use gfx803-rocm
+    OVERLAY=/nix/store/prj453g5jjbhwy2lhs082llf83y82i6p-gfx803-schaka101-torch-candidate-overlay
+    WHEEL=/nix/store/7grg5pwifpm8a9vh3ssr61r4z8pcn0i3-torch-2.14.0+gitd70fd61-cp312-cp312-linux_x86_64.whl
+    nix copy --from https://gfx803-rocm.cachix.org "$OVERLAY" "$WHEEL"
+    sha256sum "$WHEEL" "$OVERLAY/torch-site/torch/lib/libtorch_hip.so"
+    "$OVERLAY/bin/gfx803-schaka101-python" -c 'import torch; print(torch.__version__,torch.version.hip,torch.cuda.is_initialized())'
+
+Expected two hashes as above, Torch 2.14.0+gitd70fd61, HIP 7.16.26385, CUDA initialized False. Record client/store provenance and actual outputs. A cache push or local already-present path is not an independent restoration test. No GPU commands, unpatched replay, or reboot required. Keep existing local closure.
+
+Maintainer acceptance remains upstream. The scope is candidate-only: clean_client_restore_verified=false, complete_schaka_benchmark=false, release_admitted=false. Preserve these flags until independently paid. No claim of native physical retirement or unrestricted GPU admission.
