@@ -148,6 +148,7 @@ in
 {
   packages = ({
     gfx803-schaka-upstream-lock = upstreamLock;
+    gfx803-radv-closure = import ./radv-closure.nix { inherit pkgs; };
     gfx803-schaka-import = importer;
     gfx803-release-policy = policy;
     gfx803-verify-leech-qkv = leechQkvVerifier;
