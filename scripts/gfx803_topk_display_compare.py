@@ -21,7 +21,10 @@ def sha(path):
 def read_arm(root, arm):
     root = Path(root)
     r = json.loads((root / "accepted.json").read_bytes())
-    p = r["plan"]
+    plan = root / "plan.json"
+    require(sha(plan) == r["plan_sha256"], "plan digest mismatch")
+    p = json.loads(plan.read_bytes())
+    require(p == r["plan"], "plan content mismatch")
     require(r["schema"] == "gfx803.topk-display-accepted.v1" and p["arm"] == arm
             and r["physical_retirement_certified"] is False
             and r["complete_schaka_benchmark"] is False, "accepted scoped arm required")
@@ -47,6 +50,21 @@ def read_arm(root, arm):
             require(float(row["min_ms"]) <= float(row["median_ms"]), "invalid minimum")
             rows[i] = row
     require(list(rows) == r["cases"] == p["cases"], "CSV scope mismatch")
+    evidence = r["case_evidence"]
+    require([e["case"] for e in evidence] == p["cases"], "case evidence scope")
+    for e in evidence:
+        i = e["case"]
+        out = root / ("case-%d" % i)
+        diagnostic = out / "diagnostic.json"
+        display = out / "display-progress.json"
+        require(sha(diagnostic) == e["diagnostic_sha256"] and
+                sha(display) == e["display_sha256"], "case evidence digest mismatch")
+        d, g = json.loads(diagnostic.read_bytes()), json.loads(display.read_bytes())
+        require(d["plan_sha256"] == r["plan_sha256"] and d["runtime"] == p["runtime"]
+                and d["gpu_executed"] is True and d["physical_retirement_certified"] is False
+                and all(str(v) == rows[i][k] for k, v in d["row"].items())
+                and g["positive_during"] is True and g["positive_after"] is True,
+                "case evidence disagrees with observed CSV")
     return p, rows
 
 def compare(control, candidate):

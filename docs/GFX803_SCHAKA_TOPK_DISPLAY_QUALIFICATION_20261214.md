@@ -30,7 +30,7 @@ normal workstation, not CI; use a new output path for each attempt.
 
 Set LILA to the exact clean checkout; HSA to the actual selected
 libhsa-runtime64.so file (not a guessed path); PY to the exact Nix wrapper;
-WHEEL to the actual .whl inside the store output. These paths are operator
+WHEEL to the exact wheel file (the pinned store output may itself be a file). These paths are operator
 inputs, not defaults. No GPU work in prepare.
 
     "$PY" scripts/gfx803_topk_display_qualification.py prepare \
@@ -84,3 +84,5 @@ explicitly incomplete. It is not a source-build or full nine-case acceptance
 certificate. Verify both source build receipts separately before upstream
 promotion; loader path differences are retained for review rather than
 silently treated as equivalent.
+
+The observer uses the existing LILA-pinned collector commit 0d320de39ff19073bfd14c0de2fe3bf878b74c3d. Its collector blob is identical to the December recovery head. Large wheel verification occurs at preparation and session entry, not within every case deadline; the actual selected/mapped runtime files remain checked on every case. The output copies the exact plan and retains per-case diagnostic and desktop observation hashes for the offline comparison.

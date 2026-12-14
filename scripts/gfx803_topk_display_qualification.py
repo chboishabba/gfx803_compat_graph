@@ -22,7 +22,7 @@ import gfx803_topk_pr8_benchmark as bench
 
 ROOT = Path(__file__).resolve().parents[1]
 LILA_HEAD = "2eac77ec4badc46d9afb3184eaee1b7d4ddfa791"
-OBSERVER_HEAD = "aa21f4181fc142c1a3ee616bd45761d1bef4e3ad"
+OBSERVER_HEAD = "0d320de39ff19073bfd14c0de2fe3bf878b74c3d"
 REVIEW_HEAD = "31606972555846a3d5ba15fc4abcc1d01cb09ef7"
 ORIGINAL_WHEEL = "0968548982ba69858d2dfe4ec0090ef1ce41ed610f0f9b3b9f38aebe0f0319eb"
 SAFE = bench.planned_cases(set())
@@ -161,13 +161,17 @@ def prepare(a):
     write_new(a.plan, validate_plan(p))
     print("plan_sha256=" + sha(a.plan))
 
-def verify_live(p, local, display, expected_lease):
+def verify_live(p, local, display, expected_lease, *, verify_wheel=False):
     local.check_current_cold_boot()
     require(local.device == p["device"] and local.boot_id == p["boot_id"]
             and sha(local.state) == expected_lease, "current lease/boot differs from plan")
     w = p["runtime"]["wheel"]
-    require(runtime(p["runtime"]["hsa"]["path"], None if w is None else w["path"])
-            == p["runtime"] and source_identity() == p["sources"], "runtime/source changed")
+    # The wheel is a provenance input, not a loaded executable. Reopen it
+    # once at session start; subsequent cases rehash the installed runtime.
+    expected = p["runtime"] if verify_wheel else dict(p["runtime"], wheel=None)
+    require(runtime(p["runtime"]["hsa"]["path"],
+                    w["path"] if verify_wheel and w is not None else None)
+            == expected and source_identity() == p["sources"], "runtime/source changed")
     display.delta(p["display"], display.snapshot(local.device))
 
 def child(a, p, lease, display):
@@ -199,15 +203,22 @@ def execute(a, p, lease, observer, display):
     require(a.guard_fd is None and a.case is None and a.expected_lease is None,
             "child fields are supervisor-owned")
     local = lease.local_lease()
-    verify_live(p, local, display, p["lease_sha256"])
+    verify_live(p, local, display, p["lease_sha256"], verify_wheel=True)
     require(hashlib.sha256(observer.pinned_source(ROOT, OBSERVER_HEAD)).hexdigest()
             == p["observer_sha256"], "observer source changed")
     a.output.mkdir(parents=True, exist_ok=False)
+    with (a.output / "plan.json").open("xb") as f:
+        raw = a.plan.read_bytes()
+        require(hashlib.sha256(raw).hexdigest() == a.plan_sha256, "plan changed")
+        f.write(raw)
+        f.flush()
+        os.fsync(f.fileno())
     obs = SimpleNamespace(output=a.output, gfx803_observer_root=ROOT,
                           gfx803_observer_head=OBSERVER_HEAD,
                           gfx803_observer_seconds=180 + len(p["cases"]) * 150)
     expected = p["lease_sha256"]
     rows = []
+    evidence = []
     with observer.passive_observation(obs, a.plan_sha256):
         lease.GATE_OBSERVER = obs._gfx803_observer
         observer_id = obs._gfx803_observer.id
@@ -216,9 +227,11 @@ def execute(a, p, lease, observer, display):
                 out = a.output / ("case-%d" % i)
                 out.mkdir()
                 monitor = display.DisplayProgress(local.device, out)
-                monitor.before()
                 with lease.begin_supervision() as token:
                     verify_live(p, local, display, expected)
+                    # Hashing large libraries and reopening the journal must
+                    # precede the first timed display sample.
+                    monitor.before()
                     obs._gfx803_observer.admit(TIMEOUT)
                     cmd = [sys.executable, str(Path(__file__).resolve()), "child",
                            "--plan", str(a.plan.resolve()), "--plan-sha256", a.plan_sha256,
@@ -247,6 +260,8 @@ def execute(a, p, lease, observer, display):
                             and d["row"]["status"] == "ok" and q["positive_during"] is True
                             and q["positive_after"] is True, "missing case/display evidence")
                     rows.append(d["row"])
+                    evidence.append(dict(case=i, diagnostic_sha256=sha(out / "diagnostic.json"),
+                                         display_sha256=sha(out / "display-progress.json")))
                     bench._write(a.output / "observed.csv", rows)
         finally:
             lease.GATE_OBSERVER = None
@@ -258,7 +273,8 @@ def execute(a, p, lease, observer, display):
         require(sha(local.state) == expected, "lease changed before publication")
         write_new(a.output / "accepted.json", dict(schema="gfx803.topk-display-accepted.v1",
                   plan_sha256=a.plan_sha256, plan=p, csv_sha256=sha(a.output / "observed.csv"),
-                  cases=p["cases"], observer_id=observer_id, observer_finish_sha256=sha(finish),
+                  cases=p["cases"], case_evidence=evidence, observer_id=observer_id,
+                  observer_finish_sha256=sha(finish),
                   lease_sha256=expected, physical_retirement_certified=False,
                   complete_schaka_benchmark=False))
 
