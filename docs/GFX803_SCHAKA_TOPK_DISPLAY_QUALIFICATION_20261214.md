@@ -10,7 +10,7 @@ PyTorch pin, review patch/driver, wheel and linked binary identities together.
 
 Reuse the LILA lease, independent observer, DisplayProgress, bounded wait,
 cleanup and parent-observed exit from chboishabba/LeechTransformer at
-2eac77ec4badc46d9afb3184eaee1b7d4ddfa791. No new lease, no headless override,
+fcaea1964e67754b61b6cc3953021cac4db744f8. No new lease, no headless override,
 no change to the November runner's recoverable-host policy. No test of known
 fault IDs 0,1,4 on the display adapter, even on a different candidate wheel.
 Only IDs 2,3,5,6,7,8, historically completed controls on the old unpatched
@@ -86,3 +86,16 @@ promotion; loader path differences are retained for review rather than
 silently treated as equivalent.
 
 The observer uses the existing LILA-pinned collector commit 0d320de39ff19073bfd14c0de2fe3bf878b74c3d. Its collector blob is identical to the December recovery head. Large wheel verification occurs at preparation and session entry, not within every case deadline; the actual selected/mapped runtime files remain checked on every case. The output copies the exact plan and retains per-case diagnostic and desktop observation hashes for the offline comparison.
+
+## 14 December — operator permission refusal
+
+Operator reports 16/16 CPU tests passed at e76a9061, followed by a CPU-only
+prepare refusal: KWin fdinfo permission denied for the active user. No GPU
+work, lease change or system mutation reported. Raw local logs not retrieved.
+Reuse the [pinned LILA restricted KWin reader](https://github.com/chboishabba/LeechTransformer/blob/fcaea1964e67754b61b6cc3953021cac4db744f8/docs/X369_KWIN_COUNTER_PERMISSION_20261214.md).
+Review and install its root-owned fixed helper, authenticate sudo in the
+operator terminal, and keep the workload and lease unprivileged. No chmod,
+setcap, service restart or sudoers changes. Existing DRM gfx counter and
+positive progress requirements remain; if the kernel does not export the
+counter, preparation still refuses. Prepare a fresh plan at the new pin.
+New helper integration tests written, not yet executed on host.

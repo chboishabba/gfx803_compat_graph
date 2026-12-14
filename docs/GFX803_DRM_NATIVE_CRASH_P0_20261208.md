@@ -995,3 +995,5 @@ and CPU tests are committed, not yet host executed. Separate source-build
 provenance for Schaka review head 31606972 is still required, and full
 nine-case benchmark acceptance is not asserted. No new hardware-recovery
 authority or change to C1–C5/G2–G4. No GPU commands or deployment.
+
+Operator reports 16/16 TopK CPU tests at e76a9061 and clean preparation refusal on KWin fdinfo access. Shared LILA owner fcaea1964e67754b61b6cc3953021cac4db744f8 adds a restricted sudo counter-reader fallback, preserving the normal user lease and all original display-progress gates. TopK pins that owner; no GPU execution or physical admission. Raw local output not independently retrieved. See current handoff for the exact helper installation and CPU preparation.

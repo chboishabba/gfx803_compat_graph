@@ -21,7 +21,7 @@ import zipfile
 import gfx803_topk_pr8_benchmark as bench
 
 ROOT = Path(__file__).resolve().parents[1]
-LILA_HEAD = "2eac77ec4badc46d9afb3184eaee1b7d4ddfa791"
+LILA_HEAD = "fcaea1964e67754b61b6cc3953021cac4db744f8"
 OBSERVER_HEAD = "0d320de39ff19073bfd14c0de2fe3bf878b74c3d"
 REVIEW_HEAD = "31606972555846a3d5ba15fc4abcc1d01cb09ef7"
 ORIGINAL_WHEEL = "0968548982ba69858d2dfe4ec0090ef1ce41ed610f0f9b3b9f38aebe0f0319eb"
