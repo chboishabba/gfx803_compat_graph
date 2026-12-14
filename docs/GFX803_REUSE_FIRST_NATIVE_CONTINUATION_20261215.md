@@ -80,3 +80,27 @@ remain the controlling G2/G3/G4 defect lane; the published candidate
 does not prove general fault containment. Keep the original source and
 receipt boundaries. No routine reboot, host runtime fallback, independent
 clean-client restoration by this operator, or CI.
+
+
+## Prospective source-level incremental plan
+
+The graph now supports clean source checkouts and exact prospective base image
+references. Use the original imported candidate.json for all eight component
+pins, and the already resolved base_image from the reviewed inputs receipt.
+This is a prospective recipe plan, not historical base-image attestation.
+
+    python3 scripts/gfx803_component_graph.py \
+      --candidate "$IMPORT/candidate.json" \
+      --recipe-root "$SCHAKA" \
+      --recipe-revision "$(git -C "$SCHAKA" rev-parse HEAD)" \
+      --base-image "$(jq -er .base_image "$REVIEW_INPUTS/inputs.json")" \
+      --out "$PLAN_OUT"
+
+Add --compare "$PREVIOUS_PLAN" to compare exact source endpoints in the
+same checkout. Both commit objects must be present. Known independent
+recipe changes invalidate only their owners and dependent components;
+unknown shared paths, Bake changes, unbound base or changed base
+invalidate conservatively. A documentation/license-only change is retained
+at final assembly. This is a logical native-build planning graph, not a
+promise about the Docker BuildKit cache's directory-mount invalidation
+behavior. No component pin or currently published runtime is changed.
