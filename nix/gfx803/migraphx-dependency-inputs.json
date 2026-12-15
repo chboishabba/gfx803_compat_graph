@@ -1,0 +1,18 @@
+{
+  "schema": "gfx803.original-dependency-inputs.v1",
+  "repo": "ROCm/AMDMIGraphX",
+  "revision": "95672916ed289d4be9d230a9be732e1bbad97e8c",
+  "path": "requirements.txt",
+  "git_blob": "341c0339849764637208b6502b594b239132b358",
+  "entries": [
+    "abseil/abseil-cpp@20250512.0 -DABSL_ENABLE_INSTALL=ON -DCMAKE_POSITION_INDEPENDENT_CODE=ON -DABSL_MSVC_STATIC_RUNTIME=Off",
+    "google/protobuf@v30.0 -DCMAKE_POSITION_INDEPENDENT_CODE=On -Dprotobuf_BUILD_TESTS=Off -Dprotobuf_BUILD_SHARED_LIBS=Off -Dprotobuf_MSVC_STATIC_RUNTIME=Off -Dprotobuf_BUILD_LIBPROTOC=On -Dprotobuf_BUILD_PROTOC_BINARIES=On -Dprotobuf_BUILD_PROTOBUF_BINARIES=On -DCMAKE_POLICY_VERSION_MINIMUM=3.5",
+    "nlohmann/json@v3.8.0 -DCMAKE_POLICY_VERSION_MINIMUM=3.5",
+    "pybind/pybind11@3e9dfa2866941655c56877882565e7577de6fc7b --build",
+    "msgpack/msgpack-c@cpp-3.3.0 -DMSGPACK_BUILD_TESTS=Off -DMSGPACK_BUILD_EXAMPLES=Off -DCMAKE_POLICY_VERSION_MINIMUM=3.5",
+    "sqlite3@3.50.4 -DCMAKE_POSITION_INDEPENDENT_CODE=On",
+    "ROCm/rocm-cmake@6a7c5b73b8882c74f8f7060e2633f230dabb7b63 --build",
+    "https://gitlab.com/libeigen/eigen/-/archive/5.0.1/eigen-5.0.1.tar.gz -DBUILD_TESTING=Off -DEIGEN_BUILD_DOC=Off -DEIGEN_BUILD_LAPACK=Off"
+  ],
+  "acquisition_complete": false
+}
