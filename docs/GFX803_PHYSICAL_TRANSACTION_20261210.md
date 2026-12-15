@@ -435,3 +435,26 @@ completion witness without further hardware semantics.
 No kernel patch or build profile changed in this tranche. Retain the
 existing excluded pre-detach candidate and historical linkage; the
 three physical cuts and mandatory failure disposition remain open.
+
+
+### Native detach and remapper destruction — 15 December framework continuation
+
+The original Linux v7.3 Intel iommu.c blocking_domain_attach_dev calls
+device_block_translation, which unassigns cache tags and calls
+domain_context_clear/domain_context_clear_one. The latter checks whether
+the context pointer exists, not whether its present bit was already
+cleared; it issues the ordinary void intel_context_flush_no_pasid
+before clearing the entry. A checked pre-detach drain therefore does not
+by itself remove the subsequent ordinary unqualified flush from the
+native attachment path. The same path can remove the domain and free its
+DID on final domain_detach_iommu. The original dmar.c free_iommu removes
+registration and directly frees the QI descriptor pages, status array
+and QI object. A native retention contract must reach these destruction
+owners, not simply hold a software copy of the request.
+
+Retain the existing upstream IQE-drain reference and the excluded
+pre-detach candidate; do not substitute a new timeout or promote the
+existing fixture results. No new kernel patch or physical evidence was
+produced in this factory tranche. Complete local writer and translation
+cessation, original host DMA completion, mandatory failure ownership
+and restoration remain open.
