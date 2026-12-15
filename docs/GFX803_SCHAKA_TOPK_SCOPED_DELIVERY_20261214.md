@@ -308,3 +308,17 @@ No new build, cache push, unpatched fault replay or physical recovery
 claim. Source changes and CPU tests are separate from actual GPU evidence.
 
 [Case partition and evidence flow](diagrams/gfx803-topk-followup.puml).
+
+CPU verification of the four-case export: 14 synthetic artifact-bundle
+scenarios passed locally, including complete valid export, missing case,
+wrong value, invalid timing, wrong wheel, wrong owner, warmup mismatch,
+duplicate case, display refusal, observer refusal, scope mismatch, tampered
+diagnostic, tampered CSV and absent acceptance. The valid export also
+refused overwrite. The tested comparison module matched Git blob
+bb374f77bd5e4c609dbb9b4923756f4b8df01bd7 exactly; the executed pure plan
+validation regions matched their committed source fingerprints. Benchmark
+case metadata was mirrored, not Torch execution. The equivalent
+[regression fixture](../tests/test_gfx803_topk_display_compare.py) is
+retained in the test suite. No actual GPU rows were produced here.
+The case-partition Lean proof is written, not kernel-checked.
+The activity diagram was rendered and visually inspected via Graphviz.
