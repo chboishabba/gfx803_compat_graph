@@ -144,4 +144,16 @@ theorem failedDrainPreventsDetach (a b d e : Bool) :
     terminalDetachCalled a b false d e = false := by
   cases a <;> cases b <;> rfl
 
+-- Schaka review case partition. A scoped follow-up is not a matched
+-- A/B experiment; this only proves the finite case inventory.
+def reviewedEarlierCases : List Nat := [2, 3, 6, 7, 8]
+def reviewedFollowupCases : List Nat := [0, 1, 5, 4]
+
+theorem reviewCasePartition (i : Nat) (hi : i < 9) :
+    (i ∈ reviewedEarlierCases ∨ i ∈ reviewedFollowupCases) ∧
+    ¬ (i ∈ reviewedEarlierCases ∧ i ∈ reviewedFollowupCases) := by
+  have h : i = 0 ∨ i = 1 ∨ i = 2 ∨ i = 3 ∨ i = 4 ∨
+      i = 5 ∨ i = 6 ∨ i = 7 ∨ i = 8 := by omega
+  rcases h with h | h | h | h | h | h | h | h | h <;> subst i <;> decide
+
 end Gfx803Ownership

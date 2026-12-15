@@ -23,6 +23,9 @@ import gfx803_topk_pr8_benchmark as bench
 
 ROOT = Path(__file__).resolve().parents[1]
 LILA_HEAD = "fcaea1964e67754b61b6cc3953021cac4db744f8"
+# The exact owner used for the successful same-boot discovery. Normal
+# lease APIs and passive observer remain compatible; no recovery override.
+FOLLOWUP_LILA_HEAD = "ff2974de22f528de93c50f065c40cdebfb276da9"
 OBSERVER_HEAD = "0d320de39ff19073bfd14c0de2fe3bf878b74c3d"
 REVIEW_HEAD = "31606972555846a3d5ba15fc4abcc1d01cb09ef7"
 ORIGINAL_WHEEL = "0968548982ba69858d2dfe4ec0090ef1ce41ed610f0f9b3b9f38aebe0f0319eb"
@@ -50,9 +53,10 @@ def git(root, *args):
     return subprocess.check_output(["git", "-C", str(root), *args],
                                    text=True, timeout=10).strip()
 
-def owners(root):
+def owners(root, head=LILA_HEAD):
     root = Path(root).resolve(strict=True)
-    require(git(root, "rev-parse", "HEAD") == LILA_HEAD, "exact LILA owner checkout required")
+    require(head in (LILA_HEAD, FOLLOWUP_LILA_HEAD) and
+            git(root, "rev-parse", "HEAD") == head, "exact LILA owner checkout required")
     require(not git(root, "status", "--porcelain", "--untracked-files=all"),
             "LILA owner checkout must be clean")
     sys.path.insert(0, str(root))
@@ -169,7 +173,8 @@ def validate_plan(p):
     cases(p["cases"], followup)
     if followup:
         validate_reviewed_runtime(p["runtime"])
-    require(p["lila_head"] == LILA_HEAD and p["observer_head"] == OBSERVER_HEAD,
+    allowed_heads = (LILA_HEAD, FOLLOWUP_LILA_HEAD) if followup else (LILA_HEAD,)
+    require(p["lila_head"] in allowed_heads and p["observer_head"] == OBSERVER_HEAD,
             "owner identity")
     require(p["warmup"] == (5 if followup else 10)
             and p["iterations"] == 50 and p["timeout"] == TIMEOUT,
@@ -199,7 +204,8 @@ def source_identity():
 def prepare(a):
     require_arm(a.arm)
     selected = cases(a.cases, a.reviewed_followup)
-    lease, observer, display = owners(a.lila_root)
+    head = git(a.lila_root, "rev-parse", "HEAD") if a.reviewed_followup else LILA_HEAD
+    lease, observer, display = owners(a.lila_root, head)
     local = lease.local_lease()
     local.check_current_cold_boot()
     r = runtime(a.hsa_lib, a.wheel)
@@ -208,7 +214,7 @@ def prepare(a):
         verify_reviewed_closure(r)
     desktop = display.snapshot(local.device)
     p = dict(schema="gfx803.topk-display-plan.v1", lila_root=str(a.lila_root.resolve()),
-             lila_head=LILA_HEAD, observer_head=OBSERVER_HEAD,
+             lila_head=head, observer_head=OBSERVER_HEAD,
              observer_sha256=hashlib.sha256(observer.pinned_source(ROOT, OBSERVER_HEAD)).hexdigest(),
              sources=source_identity(), arm=a.arm, cases=list(selected),
              reviewed_followup=a.reviewed_followup, warmup=5 if a.reviewed_followup else 10,
@@ -291,8 +297,8 @@ def execute(a, p, lease, observer, display):
                     verify_live(p, local, display, expected)
                     # Hashing large libraries and reopening the journal must
                     # precede the first timed display sample.
-                    monitor.before()
                     obs._gfx803_observer.admit(TIMEOUT)
+                    monitor.before()
                     cmd = [sys.executable, str(Path(__file__).resolve()), "child",
                            "--plan", str(a.plan.resolve()), "--plan-sha256", a.plan_sha256,
                            "--output", str(out.resolve()), "--case", str(i),
@@ -365,7 +371,7 @@ def main():
     require(not a.reviewed_followup and a.cases is None, "execution scope is sealed in plan")
     require(a.plan_sha256 and a.output, "sealed plan and fresh output required")
     p = load_plan(a.plan, a.plan_sha256)
-    lease, observer, display = owners(p["lila_root"])
+    lease, observer, display = owners(p["lila_root"], p["lila_head"])
     if a.action == "child":
         child(a, p, lease, display)
     else:

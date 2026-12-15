@@ -258,3 +258,53 @@ alongside earlier five-case evidence; these are separate campaigns with
 different warmup counts, not a complete matched nine-case A/B. Do not
 repackage the old five-case delivery through this four-case result.
 Source tests added; GPU execution and actual operator results remain unpaid.
+
+### Four-case handoff — current operational lease
+
+The original maintainer request is still open; the reported successful
+December 15 Vulkan discovery is evidence of operational same-boot
+continuity only. It does not fill any HIP benchmark row. The adapter
+accepts the original pinned LILA owner or the exact ff2974de22f528de93c50f065c40cdebfb276da9
+owner used for that continuation, only for the reviewed follow-up.
+Use a clean detached checkout of either; do not pass an arbitrary branch.
+The observer source is unchanged. The final observer admission precedes
+the first timed KWin sample, so host admission latency cannot itself
+consume the sampling gap. No lease override.
+
+For the existing published closure the following is the complete local
+handoff, using the same local operator and restricted KWin reader:
+
+    OVERLAY=/nix/store/prj453g5jjbhwy2lhs082llf83y82i6p-gfx803-schaka101-torch-candidate-overlay
+    PY="$OVERLAY/bin/gfx803-schaka101-python"
+    WHEEL=$(readlink -e "$OVERLAY/pinned-wheel")
+    HSA=$(readlink -e "$OVERLAY/rocm/lib/libhsa-runtime64.so.1")
+    LILA_ROOT=/tmp/lila-topk-ff2974d
+    git -C /tmp/lila-ba3c151a worktree add --detach "$LILA_ROOT" ff2974de22f528de93c50f065c40cdebfb276da9
+    OUT=$(mktemp -d /var/tmp/schaka-topk-followup.XXXXXXXX)
+    sudo -v
+    PLAN="$OUT/plan.json"
+    QUAL="$OUT/run"
+    "$PY" scripts/gfx803_topk_display_qualification.py prepare \
+      --reviewed-followup --lila-root "$LILA_ROOT" --hsa-lib "$HSA" \
+      --arm candidate --wheel "$WHEEL" --cases 0 1 5 4 --plan "$PLAN"
+    "$PY" scripts/gfx803_topk_display_qualification.py execute \
+      --plan "$PLAN" --plan-sha256 "$(sha256sum "$PLAN" | cut -d ' ' -f1)" \
+      --output "$QUAL"
+    python3 scripts/gfx803_topk_display_compare.py \
+      --reviewed-followup "$QUAL" --out "$OUT/patched-followup.csv"
+
+Use the existing worktree if it already exists and matches the exact
+head. Keep the original HIP environment settings; do not inherit the
+RADV runtime shell or run concurrent GPU campaigns. The normal observer,
+same-boot lease and stop-on-failure checks remain mandatory.
+The export reopens accepted.json, exact plan, observed CSV, observer
+finish and all four case evidence digests, validates the reviewed
+binary scope, and emits Schaka's original CSV columns in case order.
+It does not overwrite previous CSVs, fill missing cases or promote
+the separate campaigns to a matched nine-case A/B. Retain the raw
+observed.csv and accepted.json too. If the run fails, retain any partial
+observed.csv and diagnostics; do not manufacture an accepted export.
+No new build, cache push, unpatched fault replay or physical recovery
+claim. Source changes and CPU tests are separate from actual GPU evidence.
+
+[Case partition and evidence flow](diagrams/gfx803-topk-followup.puml).

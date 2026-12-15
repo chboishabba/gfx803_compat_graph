@@ -22,6 +22,33 @@ def sha(path):
     with Path(path).open("rb") as f:
         return hashlib.file_digest(f, "sha256").hexdigest()
 
+def arm_cases(p, r, arm):
+    """Historical evidence and exact reviewed follow-up have disjoint policies."""
+    followup = p.get("reviewed_followup", False)
+    require(type(followup) is bool and r.get("reviewed_followup", False) is followup,
+            "follow-up receipt/plan mismatch")
+    if not followup:
+        return HISTORICAL_DISPLAY_CASES
+    import gfx803_topk_display_qualification as qualification
+    require(arm == "candidate", "reviewed follow-up is candidate only")
+    qualification.validate_plan(p)
+    return frozenset(qualification.FOLLOWUP)
+
+
+def export_followup(root, output):
+    """Emit only observed, independently accepted rows in Schaka's CSV format."""
+    p, rows = read_arm(root, "candidate")
+    require(p.get("reviewed_followup") is True and set(rows) == {0, 1, 4, 5},
+            "all four requested reviewed follow-up cases required")
+    fields = ("shape", "k", "dtype", "status", "median_ms", "min_ms",
+              "values_ok", "indices_ok", "torch", "arch", "error")
+    with Path(output).open("x", newline="") as f:
+        writer = csv.DictWriter(f, fieldnames=fields, extrasaction="ignore")
+        writer.writeheader()
+        writer.writerows(rows[i] for i in sorted(rows))
+    return len(rows)
+
+
 def read_arm(root, arm):
     root = Path(root)
     r = json.loads((root / "accepted.json").read_bytes())
@@ -32,6 +59,7 @@ def read_arm(root, arm):
     require(r["schema"] == "gfx803.topk-display-accepted.v1" and p["arm"] == arm
             and r["physical_retirement_certified"] is False
             and r["complete_schaka_benchmark"] is False, "accepted scoped arm required")
+    allowed = arm_cases(p, r, arm)
     path = root / "observed.csv"
     require(sha(path) == r["csv_sha256"], "CSV digest mismatch")
     observer = root / "runtime" / ("observer_" + r["observer_id"]) / "finish.json"
@@ -43,7 +71,7 @@ def read_arm(root, arm):
     with path.open(newline="") as f:
         for row in csv.DictReader(f):
             i = int(row["case"])
-            require(i not in rows and i in HISTORICAL_DISPLAY_CASES, "unexpected case")
+            require(i not in rows and i in allowed, "unexpected case")
             b = bench._base(i)
             require(all(row[k] == str(b[k]) for k in ("shape", "k", "dtype"))
                     and row["status"] == "ok" and row["values_ok"] == row["indices_ok"] == "True"
@@ -74,6 +102,8 @@ def read_arm(root, arm):
 def compare(control, candidate):
     a, ar = control
     b, br = candidate
+    require(not a.get("reviewed_followup", False) and not b.get("reviewed_followup", False),
+            "follow-up is not a matched unpatched/patched campaign")
     require(all(a[k] == b[k] for k in ("device", "boot_id", "warmup", "iterations", "timeout",
             "lila_head", "observer_head", "observer_sha256", "sources")), "unmatched campaign")
     require(all(a["runtime"][k] == b["runtime"][k] for k in ("hsa", "kernel")),
@@ -111,10 +141,17 @@ def compare(control, candidate):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--control", type=Path, required=True)
-    p.add_argument("--candidate", type=Path, required=True)
+    p.add_argument("--control", type=Path)
+    p.add_argument("--candidate", type=Path)
+    p.add_argument("--reviewed-followup", type=Path, help="export four accepted reviewed cases only")
     p.add_argument("--out", type=Path, required=True)
     a = p.parse_args()
+    if a.reviewed_followup is not None:
+        require(a.control is None and a.candidate is None, "choose export or comparison")
+        print("exported %d/4 reviewed follow-up cases; not a matched A/B" %
+              export_followup(a.reviewed_followup, a.out))
+        return 0
+    require(a.control is not None and a.candidate is not None, "both comparison arms required")
     q = compare(read_arm(a.control, "control"), read_arm(a.candidate, "candidate"))
     with a.out.open("x") as f:
         json.dump(q, f, indent=2, allow_nan=False)
