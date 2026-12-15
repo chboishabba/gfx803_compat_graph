@@ -266,3 +266,69 @@ Native physical work is controlled by [the original QI/GFX8 producer audit](GFX8
 A new software timeout does not pay the original QI descriptor/status
 backing lifetime obligation. Do not promote a candidate or re-run unchanged
 native builds based on this audit.
+
+
+## 15 December — framework and compiler candidate integration (current)
+
+The source-written factory now includes the remaining wheel producers and
+a candidate assembly, not merely a proposed component graph.
+[native-factory.nix](../nix/gfx803/native-factory.nix) selects explicit
+owners, and its optional inputs cannot override those owners.
+
+- [Native SDK](../nix/gfx803/native-sdk.nix) uses the prospective
+  [TheRock 10.1 source lock](../nix/gfx803/native-sdk-sources.json):
+  TheRock b324869f, AMD LLVM d6f6cb69, SPIRV 4fd57e73, rocm-cmake
+  10155d72 and systems 7da43026. LLVM's device-library source explicitly
+  contains gfx803. This is an adapted compiler/device-library/COMGR/hipcc
+  subset, not a reconstruction of the full TheRock distribution (Flang
+  and OpenMP/offload host runtimes are omitted). The source snapshot is
+  not proved to be the historical imported base compiler. The existing
+  runtime DAG still uses its imported SDK; no native SDK substitution.
+- [MIGraphX](../nix/gfx803/native-migraphx.nix) implements an offline
+  CMake build candidate using original configuration flags and selected
+  native component owners. Exact rbuild/cget dependency acquisition,
+  requirements-to-lock equivalence and build remain unverified.
+- [Framework producers](../nix/gfx803/native-frameworks.nix) implement
+  PyTorch, torchvision, torchaudio, ORT and vLLM candidate derivations
+  using [original recipe relocation](../scripts/gfx803_native_framework_recipe.py).
+  PyTorch stages the reviewed 31606972 donor and exact warp64/int8/TopK
+  sequence; the already published reviewed wheel is unchanged. Its newly
+  built candidate must be qualified independently. ORT requires pinned
+  Eigen and remaining FetchContent sources. Build Python dependencies
+  and source hash inputs still require closure.
+- [Triton](../nix/gfx803/native-triton.nix) retains the distinct LLVM
+  build. At original Triton 675c5987, cmake/llvm-info.json pins
+  triton-lang/llvm-project 4611156032e1ebac68b2b8f6107b1475a7c60800.
+- [Prefix composition](../nix/gfx803/native-prefix.nix) excludes
+  imported replacements by alias and resolved filename, including
+  MIGraphX Python extensions; it rejects conflicting native owners.
+  [Final candidate](../nix/gfx803/native-final.nix) selects exact wheel
+  owners, stages original vLLM kernel artifacts, and implements CPU
+  import, distribution version, provider and loader owner checks.
+  These checks are source-written, not executed on a native closure.
+- [Local receipt](receipts/gfx803_native_framework_prefix_cpu_20261215.json):
+  11/11 CPU fixture tests passed, including five exact donor script
+  relocation/shell-syntax subcases; the four original donor Git blobs
+  and local adapter/test blobs were verified. Synthetic wheel checks
+  do not constitute actual wheel qualification. Nix is unavailable
+  locally; no Nix evaluation, compilation, patch application, native
+  import/loader audit or GPU execution occurred.
+
+### Remaining controlling delivery cut
+
+| Priority | Owner | Remaining work |
+| --- | --- | --- |
+| P0 | Native recovery | Three physical cuts, mandatory failure ownership, restoration. Original detach re-entry and QI destruction owner audit; no new kernel patch. |
+| P0 | ROCm SDK | Prospective compiler subset source-written; exact historical compiler provenance, source hashes, native build and coherent SDK integration open. |
+| P0 | ROCr/CLR, SGEMM, rocBLAS, MIOpen, rocSOLVER | Transitive locks, Nix evaluation, native compilation and dependency qualification. |
+| P0 | MIGraphX | Offline build derivation source-written; original transitive dependency acquisition/lock equivalence and compilation open. |
+| P0 | Triton | Exact nested LLVM source pin identified; LLVM and wheel builds open. |
+| P0 | PyTorch, companions, ORT, vLLM | Candidate derivations source-written; exact input locks, build, wheel and ABI qualification open. |
+| P0 | Final assembly | Candidate composition and CPU audit source-written; actual build, loader identity and complete closure remain open. |
+| P1 | Compatibility | Consume original retained tests; resolve actual failures, not duplicate routine TopK campaigns. |
+| P1 | Distribution | Independent clean-client restoration, incremental rollback and whole-stack admission. |
+| P1 | Consolidated testing | Source lock and Nix build execution followed by applicable physical acceptance. |
+| External | Schaka | Consolidated maintainer review; no upstream contact yet. |
+
+See [native physical transaction](GFX803_PHYSICAL_TRANSACTION_20261210.md#native-detach-and-remapper-destruction--15-december-framework-continuation).
+No published runtime replacement, release promotion, GPU run or reboot.
