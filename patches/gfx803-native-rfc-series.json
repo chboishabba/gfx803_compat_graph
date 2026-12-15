@@ -65,7 +65,8 @@
       "gfx803-native-parent-fini-status-joined-candidate.patch",
       "gfx803-hws-query-release-separation-candidate.patch",
       "gfx803-vtd-pre-detach-completion-candidate.patch",
-      "gfx803-sdma-v3-shutdown-observation-candidate.patch"
+      "gfx803-sdma-v3-shutdown-observation-candidate.patch",
+      "gfx803-vi-atc-vmid-ownership-candidate.patch"
     ],
     "qualification_patches": [
       "gfx803-tlb-fence-failure-consumer-rfc.patch",
