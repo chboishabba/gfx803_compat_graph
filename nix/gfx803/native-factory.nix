@@ -4,7 +4,7 @@
 { pkgs ? import <nixpkgs> {}, sourcePlan, sourceHashes, rocmStore ? null, miopenDeps ? null,
   tritonLLVM, tritonBuildPython, extraLibraryBuildInputs ? [], buildJobs ? 2,
   migraphxInputs ? null, frameworkInputs ? null, finalPython ? null,
-  sdkSourceHashes ? null, useNativeSdk ? false, cgetSourceHashes ? null, cgetBuildPython ? null, migraphxEigenHash ? null }:
+  sdkSourceHashes ? null, useNativeSdk ? false, cgetSourceHashes ? null, cgetBuildPython ? null, migraphxEigenHash ? null, rocfftSqliteHash ? null }:
 let
   plan = builtins.fromJSON (builtins.readFile sourcePlan);
   rev = "8fdcf7b1305d0cfc6fc8c1fc7b1bfb5f73494e78";
@@ -22,7 +22,7 @@ let
   });
   libraries = import ./native-libraries.nix (common // {
     inherit rocmStore nativeCompilerRoot;
-    ancillaryOwners = ancillary;
+    ancillaryOwners = builtins.intersectAttrs { rocrand = null; rocprim = null; hiprand = null; hipblasCommon = null; } ancillary;
     miopenDeps = if cgetDeps == null then miopenDeps else null;
     miopenDependencyOwners = if cgetDeps == null then null else cgetDeps.miopen;
     nativeRuntime = runtime.candidate;
@@ -39,10 +39,12 @@ let
   nativeCompilerRoot = if useNativeSdk then prospectiveSdk.candidate else null;
   sdk = if useNativeSdk then nativeCompilerRoot else builtins.storePath rocmStore;
   ancillary = if !useNativeSdk then {} else import ./native-ancillary.nix {
-    inherit pkgs sourcePlan buildJobs;
+    inherit pkgs sourcePlan buildJobs rocfftSqliteHash;
     librariesHash = sourceHashes.libraries;
     compilerRoot = nativeCompilerRoot;
     nativeRuntime = runtime.candidate;
+    nativeBlas = libraries.rocblas;
+    nativeSolver = libraries.rocsolver;
   };
   owners = ancillary // {
     runtime = runtime.candidate;

@@ -1,6 +1,6 @@
 # First ancillary owners required by the source-native SDK lane.
 # Schaka's Docker base supplied these; no historical binary equivalence.
-{ pkgs, sourcePlan, librariesHash, compilerRoot, nativeRuntime, buildJobs ? 2 }:
+{ pkgs, sourcePlan, librariesHash, compilerRoot, nativeRuntime, nativeBlas ? null, nativeSolver ? null, rocfftSqliteHash ? null, buildJobs ? 2 }:
 let
   lib = pkgs.lib;
   plan = builtins.fromJSON (builtins.readFile sourcePlan);
@@ -13,12 +13,12 @@ let
     leaveDotGit = false;
   };
   sdk = "${compilerRoot}/core-10.1";
-  mk = { name, blob, marker, parents ? [], flags ? [], hip ? true }:
+  mk = { name, blob, marker, parents ? [], flags ? [], hip ? true, preConfigure ? "", extraInputs ? [] }:
     let prefixes = lib.concatStringsSep ";" (map toString (parents ++ [ nativeRuntime sdk ]));
     in pkgs.runCommand "gfx803-${name}-native-ancillary" {
       nativeBuildInputs = with pkgs; [ cmake ninja git python312 coreutils
-        binutils pkg-config stdenv.cc ];
-      buildInputs = parents;
+        binutils pkg-config stdenv.cc unzip ];
+      buildInputs = parents ++ extraInputs;
       dontStrip = true;
       dontPatchELF = true;
     } ''
@@ -34,12 +34,14 @@ let
       export CUDA_VISIBLE_DEVICES="" HIP_VISIBLE_DEVICES="" ROCR_VISIBLE_DEVICES=""
       mkdir -p "$out/share/gfx803"
       test "$(git hash-object "${src}/projects/${name}/CMakeLists.txt")" = "${blob}"
+      ${preConfigure}
       cmake -S "${src}/projects/${name}" -B "$TMPDIR/build" -G Ninja \
         -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$out" -DCMAKE_INSTALL_LIBDIR=lib \
         "-DCMAKE_PREFIX_PATH=${prefixes}" -DFETCHCONTENT_FULLY_DISCONNECTED=ON \
         -DGPU_TARGETS=gfx803 -DAMDGPU_TARGETS=gfx803 \
         -DBUILD_TEST=OFF -DBUILD_TESTING=OFF -DBUILD_BENCHMARK=OFF \
-        ${lib.escapeShellArgs flags}
+        ${lib.escapeShellArgs flags} \
+        ${lib.optionalString (name == "rocfft") ''"-DFETCHCONTENT_SOURCE_DIR_SQLITE_LOCAL=$TMPDIR/sqlite"''}
       cmake --build "$TMPDIR/build" -j${toString buildJobs} 2>&1 | tee "$out/share/gfx803/build.log"
       cmake --install "$TMPDIR/build"
       test -f "$out/${marker}"
@@ -56,7 +58,55 @@ let
     flags = [ "-DBUILD_SHARED_LIBS=ON" "-DDOWNLOAD_ROCRAND=OFF" "-DROCRAND_FETCH_METHOD=PACKAGE" ]; };
   hipblasCommon = mk { name = "hipblas-common"; blob = "ba54fbace52690ff011736d82458e63b0065ac3e";
     marker = "include/hipblas-common/hipblas-common.h"; hip = false; };
+  hipcub = mk { name = "hipcub"; blob = "ccb4b5a11e50233890e8b771bae85e2d3d2b5e6d";
+    marker = "include/hipcub/hipcub.hpp"; parents = [ rocprim ];
+    flags = [ "-DROCPRIM_FETCH_METHOD=PACKAGE" "-DBUILD_OFFLOAD_COMPRESS=OFF" ]; };
+  rocthrust = mk { name = "rocthrust"; blob = "c0e579f2457a7a9d5ff18f35ee2137e590dbfcf7";
+    marker = "include/thrust/host_vector.h"; parents = [ rocprim rocrand ];
+    flags = [ "-DROCPRIM_FETCH_METHOD=PACKAGE" "-DROCRAND_FETCH_METHOD=PACKAGE"
+      "-DBUILD_OFFLOAD_COMPRESS=OFF" "-DROCTHRUST_USE_LIBHIPCXX=OFF" ]; };
+  fftSqlite = assert rocfftSqliteHash != null; pkgs.fetchurl {
+    url = "https://www.sqlite.org/2026/sqlite-amalgamation-3510300.zip";
+    hash = rocfftSqliteHash;
+  };
+  rocfft = mk { name = "rocfft"; blob = "4088e21e3893179ec9dde931700b3c3eabdd596d";
+    marker = "lib/librocfft.so"; parents = [ hiprand ];
+    flags = [ "-DBUILD_SHARED_LIBS=ON" "-DSQLITE_USE_SYSTEM_PACKAGE=OFF"
+      "-DUSE_HIPRAND=OFF" "-DROCFFT_MPI_ENABLE=OFF" "-DROCFFT_RCCL_ENABLE=OFF" ];
+    preConfigure = ''
+      test "$(git hash-object "${src}/projects/rocfft/cmake/sqlite.cmake")" = 6bbf4c34410fea9723791e9b0adadfe327678af3
+      python -c 'import hashlib,sys; assert hashlib.file_digest(open(sys.argv[1],"rb"),"sha3_256").hexdigest()=="ced02ff9738970f338c9c8e269897b554bcda73f6cf1029d49459e1324dbeaea"' "${fftSqlite}"
+      unzip -q "${fftSqlite}" -d "$TMPDIR"
+      mv "$TMPDIR/sqlite-amalgamation-3510300" "$TMPDIR/sqlite"
+      test -f "$TMPDIR/sqlite/sqlite3.c"
+    '';
+  };
+  hipfft = mk { name = "hipfft"; blob = "0dcfac513e31994ef9045fc5ed9a13b0416c0dc5";
+    marker = "lib/libhipfft.so"; parents = [ rocfft hiprand ];
+    flags = [ "-DBUILD_SHARED_LIBS=ON" "-DUSE_HIPRAND=OFF" "-DHIPFFT_MPI_ENABLE=OFF" "-DBUILD_CLIENTS=OFF" ]; };
+  rocsparse = assert nativeBlas != null; mk {
+    name = "rocsparse"; blob = "7c81992e53113192c8f657141f3212f6ca831373";
+    marker = "lib/librocsparse.so"; parents = [ nativeBlas rocprim ];
+    flags = [ "-DBUILD_SHARED_LIBS=ON" "-DBUILD_WITH_ROCBLAS=ON" "-DBUILD_WITH_ROCTX=OFF"
+      "-DBUILD_COMPRESSED_DBG=OFF" "-DBUILD_WITH_OFFLOAD_COMPRESS=OFF"
+      "-DBUILD_CLIENTS_TESTS=OFF" "-DBUILD_CLIENTS_BENCHMARKS=OFF" "-DBUILD_CLIENTS_SAMPLES=OFF" ]; };
+  hipsparse = mk { name = "hipsparse"; blob = "b2d3d0892012953611434d4b8947c286c2f0e57e";
+    marker = "lib/libhipsparse.so"; parents = [ rocsparse ];
+    flags = [ "-DHIPSPARSE_ENABLE_HIP=ON" "-DHIPSPARSE_ENABLE_CUDA=OFF" "-DHIPSPARSE_ENABLE_CLIENT=OFF" ]; };
+  hipblas = assert nativeBlas != null && nativeSolver != null; mk {
+    name = "hipblas"; blob = "4ed583e64d6a94000adf9d2caf72343c75bf8f83";
+    marker = "lib/libhipblas.so"; parents = [ nativeBlas nativeSolver hipblasCommon ];
+    flags = [ "-DBUILD_SHARED_LIBS=ON" "-DBUILD_WITH_SOLVER=ON" "-DBUILD_CLIENTS_TESTS=OFF" "-DBUILD_CLIENTS_BENCHMARKS=OFF" ]; };
+  hipsolver = assert nativeBlas != null && nativeSolver != null; mk {
+    name = "hipsolver"; blob = "5a8c4e5e0368959a591d6e13f17398f78cf7d31a";
+    marker = "lib/libhipsolver.so"; parents = [ nativeBlas nativeSolver ];
+    extraInputs = [ pkgs.openblas ];
+    flags = [ "-DBUILD_SHARED_LIBS=ON" "-DBUILD_WITH_SPARSE=OFF" "-DBUILD_FORTRAN_BINDINGS=OFF"
+      "-DEXPORT_FORTRAN_BINDINGS=OFF" "-DHIPSOLVER_INTERNAL_LAPACK_BUILD=OFF"
+      "-DHIPSOLVER_FIND_PACKAGE_LAPACK_CONFIG=OFF" "-DBUILD_CLIENTS_TESTS=OFF"
+      "-DBUILD_CLIENTS_BENCHMARKS=OFF" "-DBUILD_CLIENTS_SAMPLES=OFF" ];
+  };
 in
 assert pin.repo == "ROCm/rocm-libraries";
 assert pin.rev == "39d8d60365d2272a5366f76ccb3bfba24b219eaf";
-{ inherit rocrand rocprim hiprand hipblasCommon; }
+{ inherit rocrand rocprim hiprand hipblasCommon hipcub rocthrust rocfft hipfft rocsparse hipsparse hipblas hipsolver; }

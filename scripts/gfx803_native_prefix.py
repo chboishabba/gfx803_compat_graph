@@ -16,7 +16,10 @@ FAMILIES = {
     'rocsolver': ('librocsolver',), 'migraphx': ('libmigraphx', 'libmigraphx_c', 'libmigraphx_gpu', 'libmigraphx_ref', 'libmigraphx_device'),
     'shim': ('libgfx803_sgemm_shim',),
     'rocrand': ('librocrand',), 'hiprand': ('libhiprand',),
-    'rocprim': (), 'hipblasCommon': (),
+    'rocprim': (), 'hipblasCommon': (), 'hipcub': (), 'rocthrust': (),
+    'rocfft': ('librocfft',), 'hipfft': ('libhipfft',),
+    'rocsparse': ('librocsparse',), 'hipsparse': ('libhipsparse',),
+    'hipblas': ('libhipblas',), 'hipsolver': ('libhipsolver',),
 }
 
 
@@ -81,7 +84,8 @@ def compose(base, components, out):
             selected[rel] = (owner, p)
     for owner, root in owners.items():
         header = {'rocprim': 'include/rocprim/rocprim.hpp',
-                  'hipblasCommon': 'include/hipblas-common/hipblas-common.h'}.get(owner)
+                  'hipblasCommon': 'include/hipblas-common/hipblas-common.h',
+                  'hipcub': 'include/hipcub/hipcub.hpp', 'rocthrust': 'include/thrust/host_vector.h'}.get(owner)
         alias = Path(header) if header else Path('lib') / (FAMILIES[owner][0] + '.so')
         require(alias in selected and selected[alias][0] == owner, 'missing selected library alias: ' + str(alias))
     out.mkdir(parents=True, exist_ok=True)

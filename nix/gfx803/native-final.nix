@@ -84,17 +84,24 @@ compiler_root = pathlib.Path(receipt["bootstrap"]).resolve().parent
 families = {"libhsa-runtime64": "runtime", "libhsakmt": "runtime", "libamdhip64": "runtime",
             "libhiprtc": "runtime", "libhiprtc-builtins": "runtime", "librocblas": "rocblas", "libMIOpen": "miopen",
             "librocsolver": "rocsolver", "libmigraphx": "migraphx", "libgfx803_sgemm_shim": "shim"}
-for stem, owner in (("librocrand", "rocrand"), ("libhiprand", "hiprand")):
+for owner in ("rocrand", "hiprand", "rocfft", "hipfft", "rocsparse", "hipsparse", "hipblas", "hipsolver"):
+    stem = "lib" + owner
     if owner in owners:
         families[stem] = owner
 required = {"runtime", "rocblas", "miopen", "rocsolver", "migraphx", "shim"}
-ancillary = {"rocrand", "rocprim", "hiprand", "hipblasCommon"}
+ancillary = {"rocrand", "rocprim", "hiprand", "hipblasCommon", "hipcub", "rocthrust",
+             "rocfft", "hipfft", "rocsparse", "hipsparse", "hipblas", "hipsolver"}
 assert set(owners) in (required, required | ancillary)
 targets = [out / "site/torch/lib/libtorch_hip.so", prefix / "lib/libmigraphx.so",
            prefix / "lib/libgfx803_sgemm_shim.so"]
-targets += sorted((out / "site/onnxruntime").rglob("*migraphx*.so"))
-targets += sorted(owners["migraphx"].rglob("migraphx.cpython-312-*.so"))
-assert len(targets) > 3, "missing MIGraphX provider ELF"
+providers = sorted((out / "site/onnxruntime").rglob("*migraphx*.so"))
+modules = sorted(owners["migraphx"].rglob("migraphx.cpython-312-*.so"))
+assert providers, "missing ORT MIGraphX provider ELF"
+assert modules, "missing MIGraphX Python ELF"
+targets += providers + modules
+for owner in ancillary & owners.keys():
+    if "lib" + owner in families:
+        targets.append(owners[owner] / "lib" / ("lib" + owner + ".so"))
 rows = {}
 for target in targets:
     assert target.is_file()
