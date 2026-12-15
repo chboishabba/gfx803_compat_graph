@@ -100,21 +100,7 @@ let
       "-DENABLE_ROCSHMEM=OFF" "-DENABLE_ROCSHMEM_GIN=OFF"
       "-DROCTX=OFF" "-DBUILD_NCCL4PY=OFF" ];
     check = ''
-      grep -Eq '^GPU_TARGETS:[^=]+=gfx803
-    name = "hipfile"; blob = "6cfebbb340421b23aed5239fb79d841b519b04df";
-    marker = "lib/libhipfile.so";
-    parentOwners = { inherit rocmCore rocprofilerRegister; };
-    inputs = [ nativeRuntime ];
-    flags = [ "-DROCM_VERSION=10.1.0" "-DCMAKE_HIP_ARCHITECTURES=gfx803"
-      "-DCMAKE_HIP_COMPILER=${sdk}/llvm/bin/clang++"
-      "-DAIS_INSTALL_EXAMPLES=OFF" "-DAIS_INSTALL_TOOLS=OFF"
-      "-DAIS_INSTALL_TESTS=OFF" "-DHIPFILE_ROCPROFILER_REGISTER=ON" ];
-  };
-in
-assert pin.repo == "ROCm/rocm-systems";
-assert pin.rev == "7da43026e4f2ef7600433c38c820732f7a205d22";
-{ inherit rocmCore amdsmi rocminfo rocmSmi rocprofilerRegister hipfile rccl; }
- "$TMPDIR/build/CMakeCache.txt"
+      grep -Eq '^GPU_TARGETS:[^=]+=gfx803$' "$TMPDIR/build/CMakeCache.txt"
       grep -Fq 'Compiling for gfx803' "$TMPDIR/configure.log"
       "${sdk}/llvm/bin/llvm-readobj" --sections "$out/lib/librccl.so" > "$out/share/gfx803/sections.txt"
       grep -Fq .hip_fatbin "$out/share/gfx803/sections.txt"
