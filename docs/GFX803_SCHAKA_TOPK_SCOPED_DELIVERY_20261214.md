@@ -215,3 +215,46 @@ On a genuinely clean Nix client with no candidate already in its store, configur
 Expected two hashes as above, Torch 2.14.0+gitd70fd61, HIP 7.16.26385, CUDA initialized False. Record client/store provenance and actual outputs. A cache push or local already-present path is not an independent restoration test. No GPU commands, unpatched replay, or reboot required. Keep existing local closure.
 
 Maintainer acceptance remains upstream. The scope is candidate-only: clean_client_restore_verified=false, complete_schaka_benchmark=false, release_admitted=false. Preserve these flags until independently paid. No claim of native physical retirement or unrestricted GPU admission.
+
+
+## December 15 — maintainer's four-case reviewed follow-up
+
+[Schaka's explicit acceptance request](https://github.com/Schaka/rocm-gfx803/pull/8#issuecomment-7704046836)
+asks for cases 0, 1, 4 and 5 on the exact final 10.1 wheel. Do not rebuild,
+re-publish, repeat the five accepted cases, or run the unpatched fault
+controls again. The generic shape denylist remains for all older or
+unverified binaries. The normal display runner now admits a separately
+selected follow-up for the exact published wheel, installed HIP member,
+original immutable overlay, embedded build receipt, interpreter, HSA
+and wrapper environment. No arbitrary known-fault override. The lease,
+observer and KWin checks and stop-on-failure policy are unchanged.
+This is a normal eligible-lease candidate experiment, not physical
+recovery or a way to clear a blocked lease. Native recovery candidates
+are not established as deployed. A GPU/system hang remains possible.
+
+Reuse the already retained OUT, OVERLAY, PY, WHEEL, HSA and LILA_ROOT
+from the December 14 normal-run instructions above. Use the original
+HIP environment, not RADV. From the clean updated compatibility checkout:
+
+    sudo -v
+    PLAN="$OUT/reviewed-followup-plan.json"
+    QUAL="$OUT/reviewed-followup-run"
+    "$PY" scripts/gfx803_topk_display_qualification.py prepare \
+      --reviewed-followup --lila-root "$LILA_ROOT" --hsa-lib "$HSA" \
+      --arm candidate --wheel "$WHEEL" --cases 0 1 5 4 --plan "$PLAN"
+
+    "$PY" scripts/gfx803_topk_display_qualification.py execute \
+      --plan "$PLAN" --plan-sha256 "$(sha256sum "$PLAN" | cut -d ' ' -f1)" \
+      --output "$QUAL"
+
+The explicit follow-up selection acknowledges residual risk on the sole
+display GPU. Each case retains its separate child/observer evidence.
+The four cases use the maintainer's ordered FP32-widened CPU comparison,
+tie-safe index checks, five warmups and 50 measured iterations. A wrong
+result refuses before timing. No continuation after a fault or other
+refusal; preserve output and report current lease. No manual lease
+clearing or reboot. On success supply actual observed.csv and accepted.json
+alongside earlier five-case evidence; these are separate campaigns with
+different warmup counts, not a complete matched nine-case A/B. Do not
+repackage the old five-case delivery through this four-case result.
+Source tests added; GPU execution and actual operator results remain unpaid.

@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Bounded display-active TopK qualification using the existing LILA owners.
 
-After the 2026-12-14 unpatched control fault, display-active controls are
-suspended and case 5 joins the known-fault exclusions for both arms.
-Historical receipts remain evidence, not new execution admission.
+Unpatched display-active controls remain suspended after the December fault.
+The exact published reviewed wheel has a separate explicitly selected
+follow-up scope for the four maintainer-requested cases. An eligible lease
+and observation remain required; no claim of physical fault recovery.
 """
 import argparse
 import csv
@@ -26,6 +27,12 @@ OBSERVER_HEAD = "0d320de39ff19073bfd14c0de2fe3bf878b74c3d"
 REVIEW_HEAD = "31606972555846a3d5ba15fc4abcc1d01cb09ef7"
 ORIGINAL_WHEEL = "0968548982ba69858d2dfe4ec0090ef1ce41ed610f0f9b3b9f38aebe0f0319eb"
 SAFE = bench.planned_cases(set())
+FOLLOWUP = (0, 1, 5, 4)
+REVIEWED_OVERLAY = Path("/nix/store/prj453g5jjbhwy2lhs082llf83y82i6p-gfx803-schaka101-torch-candidate-overlay")
+REVIEWED_WHEEL = "/nix/store/7grg5pwifpm8a9vh3ssr61r4z8pcn0i3-torch-2.14.0+gitd70fd61-cp312-cp312-linux_x86_64.whl"
+REVIEWED_WHEEL_SHA = "d48d38fd700f813b2f3ec74a4ad31b8b985f4fb43f1760dfe7d664ede2560a41"
+REVIEWED_HIP_SHA = "f91ca4e1687c39e410ba9f61dd19d90e48493d84387fc6471c48ad5b200330c0"
+REVIEWED_BUILD_SHA = "43195a29daa274a0fb8b4f932790101c27c9c0c84cba380e8a915b3f19ecd2eb"
 TIMEOUT = 90
 ENV = ("LD_LIBRARY_PATH", "LD_PRELOAD", "HIP_VISIBLE_DEVICES", "ROCR_VISIBLE_DEVICES",
        "CUDA_VISIBLE_DEVICES", "HSA_OVERRIDE_GFX_VERSION", "ROC_ENABLE_PRE_VEGA",
@@ -60,12 +67,50 @@ def owners(root):
 def require_arm(arm):
     require(arm == "candidate", "display-active control suspended after case 5 GPU VM fault; independently recoverable hardware required")
 
-def cases(values):
+def cases(values, reviewed_followup=False):
+    require(type(reviewed_followup) is bool, "invalid follow-up selector")
     values = tuple(values)
+    allowed = FOLLOWUP if reviewed_followup else SAFE
     require(bool(values) and len(set(values)) == len(values)
-            and all(type(i) is int and i in SAFE for i in values),
-            "only candidate control IDs 2,3,6,7,8; no duplicates")
+            and all(type(i) is int and i in allowed for i in values),
+            "only the selected candidate scope; no duplicates")
     return values
+
+def validate_reviewed_runtime(r):
+    # Pure plan checks. The original complete build receipt and immutable
+    # overlay are reopened by verify_reviewed_closure before GPU work.
+    w = r["wheel"]
+    lib = r["torch_hip"]
+    require(isinstance(w, dict) and w.get("path") == REVIEWED_WHEEL
+            and w.get("sha256") == REVIEWED_WHEEL_SHA
+            and w.get("hip_member_sha256") == REVIEWED_HIP_SHA
+            and w.get("review_head") == REVIEW_HEAD
+            and lib.get("path") == str(REVIEWED_OVERLAY / "torch-site/torch/lib/libtorch_hip.so")
+            and lib.get("sha256") == REVIEWED_HIP_SHA,
+            "follow-up requires exact published reviewed wheel and installed HIP member")
+
+def verify_reviewed_closure(r):
+    validate_reviewed_runtime(r)
+    receipt = REVIEWED_OVERLAY / "share/gfx803/reviewed-build-receipt.json"
+    require(sha(receipt) == REVIEWED_BUILD_SHA, "exact published build receipt required")
+    b = json.loads(receipt.read_bytes())
+    root = (REVIEWED_OVERLAY / "rocm").resolve(strict=True)
+    require(b["review_head"] == REVIEW_HEAD and b["wheel_store"] == REVIEWED_WHEEL
+            and b["wheel_sha256"] == REVIEWED_WHEEL_SHA
+            and b["hip_member_sha256"] == REVIEWED_HIP_SHA
+            and Path(b["rocm_store"]).resolve(strict=True) == root
+            and (REVIEWED_OVERLAY / "pinned-wheel").resolve(strict=True) == Path(REVIEWED_WHEEL)
+            and (REVIEWED_OVERLAY / "original-venv").resolve(strict=True)
+                == Path(b["venv_store"]).resolve(strict=True),
+            "reviewed closure identity changed")
+    require(r["python"] == file_id(REVIEWED_OVERLAY / "original-venv/bin/python")
+            and r["hsa"] == file_id(root / "lib/libhsa-runtime64.so.1"),
+            "expected reviewed interpreter and HSA library")
+    env = r["environment"]
+    require(env["PYTHONPATH"] == str(REVIEWED_OVERLAY / "torch-site")
+            and env["LD_LIBRARY_PATH"] == str(root / "lib") + ":" + str(root / "core-10.1/lib")
+            and env["LD_PRELOAD"] == str(root / "lib/libgfx803_sgemm_shim.so"),
+            "expected published wrapper environment; no host runtime fallback")
 
 def file_id(path):
     p = Path(path).resolve(strict=True)
@@ -120,11 +165,15 @@ def check_mapped(r):
 def validate_plan(p):
     require(p.get("schema") == "gfx803.topk-display-plan.v1", "plan schema")
     require_arm(p["arm"])
-    cases(p["cases"])
+    followup = p.get("reviewed_followup", False)
+    cases(p["cases"], followup)
+    if followup:
+        validate_reviewed_runtime(p["runtime"])
     require(p["lila_head"] == LILA_HEAD and p["observer_head"] == OBSERVER_HEAD,
             "owner identity")
-    require(p["warmup"] == 10 and p["iterations"] == 50 and p["timeout"] == TIMEOUT,
-            "fixed historical benchmark scope")
+    require(p["warmup"] == (5 if followup else 10)
+            and p["iterations"] == 50 and p["timeout"] == TIMEOUT,
+            "fixed benchmark scope")
     require(p["arm"] in ("control", "candidate") and
             (p["runtime"]["wheel"] is not None) == (p["arm"] == "candidate"),
             "candidate must bind actual wheel bytes; control is operator-labelled")
@@ -149,17 +198,20 @@ def source_identity():
 
 def prepare(a):
     require_arm(a.arm)
-    selected = cases(a.cases)
+    selected = cases(a.cases, a.reviewed_followup)
     lease, observer, display = owners(a.lila_root)
     local = lease.local_lease()
     local.check_current_cold_boot()
     r = runtime(a.hsa_lib, a.wheel)
     require((a.wheel is not None) == (a.arm == "candidate"), "candidate requires wheel")
+    if a.reviewed_followup:
+        verify_reviewed_closure(r)
     desktop = display.snapshot(local.device)
     p = dict(schema="gfx803.topk-display-plan.v1", lila_root=str(a.lila_root.resolve()),
              lila_head=LILA_HEAD, observer_head=OBSERVER_HEAD,
              observer_sha256=hashlib.sha256(observer.pinned_source(ROOT, OBSERVER_HEAD)).hexdigest(),
-             sources=source_identity(), arm=a.arm, cases=list(selected), warmup=10,
+             sources=source_identity(), arm=a.arm, cases=list(selected),
+             reviewed_followup=a.reviewed_followup, warmup=5 if a.reviewed_followup else 10,
              iterations=50, timeout=TIMEOUT, runtime=r, device=local.device, boot_id=local.boot_id,
              lease_sha256=sha(local.state), display=desktop, gpu_executed=False,
              physical_retirement_certified=False)
@@ -177,10 +229,13 @@ def verify_live(p, local, display, expected_lease, *, verify_wheel=False):
     require(runtime(p["runtime"]["hsa"]["path"],
                     w["path"] if verify_wheel and w is not None else None)
             == expected and source_identity() == p["sources"], "runtime/source changed")
+    if p.get("reviewed_followup", False):
+        verify_reviewed_closure(p["runtime"])
     display.delta(p["display"], display.snapshot(local.device))
 
 def child(a, p, lease, display):
-    require(a.case in cases(p["cases"]) and a.expected_lease, "registered child case required")
+    followup = p.get("reviewed_followup", False)
+    require(a.case in cases(p["cases"], followup) and a.expected_lease, "registered child case required")
     local = lease.local_lease()
     guard = local.root / "supervisor.lock"
     require(a.guard_fd is not None and os.path.samestat(os.fstat(a.guard_fd), guard.stat()),
@@ -195,7 +250,7 @@ def child(a, p, lease, display):
         check_mapped(p["runtime"])
         owner.stage("topk_benchmark")
         row = bench._base(a.case)
-        row.update(bench._one(a.case, p["warmup"], p["iterations"]))
+        row.update(bench._one(a.case, p["warmup"], p["iterations"], ordered_fp32=followup))
         torch.cuda.synchronize()
         check_mapped(p["runtime"])
         row["status"] = "ok" if row["values_ok"] and row["indices_ok"] else "wrong-result"
@@ -281,6 +336,7 @@ def execute(a, p, lease, observer, display):
                   cases=p["cases"], case_evidence=evidence, observer_id=observer_id,
                   observer_finish_sha256=sha(finish),
                   lease_sha256=expected, physical_retirement_certified=False,
+                  reviewed_followup=p.get("reviewed_followup", False),
                   complete_schaka_benchmark=False))
 
 def main():
@@ -293,15 +349,20 @@ def main():
     parser.add_argument("--hsa-lib", type=Path)
     parser.add_argument("--wheel", type=Path)
     parser.add_argument("--arm", choices=("control", "candidate"))
-    parser.add_argument("--cases", type=int, nargs="+", default=list(SAFE))
+    parser.add_argument("--cases", type=int, nargs="+")
+    parser.add_argument("--reviewed-followup", action="store_true",
+                        help="prepare only: exact published wheel, cases 0/1/5/4; residual display hang risk")
     parser.add_argument("--case", type=int)
     parser.add_argument("--guard-fd", type=int)
     parser.add_argument("--expected-lease")
     a = parser.parse_args()
     if a.action == "prepare":
         require(a.lila_root and a.hsa_lib and a.arm, "prepare requires owner, HSA and arm")
+        if a.cases is None:
+            a.cases = list(FOLLOWUP if a.reviewed_followup else SAFE)
         prepare(a)
         return
+    require(not a.reviewed_followup and a.cases is None, "execution scope is sealed in plan")
     require(a.plan_sha256 and a.output, "sealed plan and fresh output required")
     p = load_plan(a.plan, a.plan_sha256)
     lease, observer, display = owners(p["lila_root"])

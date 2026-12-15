@@ -64,7 +64,7 @@ def validate_safe_host_receipt(path: Path) -> dict:
     return receipt
 
 
-def _one(index: int, warmup: int, iterations: int) -> dict[str, object]:
+def _one(index: int, warmup: int, iterations: int, *, ordered_fp32: bool = False) -> dict[str, object]:
     import torch
 
     shape, k, dtype = CASES[index]
@@ -79,11 +79,19 @@ def _one(index: int, warmup: int, iterations: int) -> dict[str, object]:
     values, indices = torch.topk(gpu, k, dim=-1)
     torch.cuda.synchronize()
     values, indices = values.cpu(), indices.cpu()
-    expected = torch.topk(cpu, k, dim=-1).values
-    values_ok = bool(torch.equal(torch.sort(values, dim=-1).values,
-                                 torch.sort(expected, dim=-1).values))
+    if ordered_fp32:
+        # Schaka's exact review predicate: widening FP16 is exact, and
+        # compare the ordered returned values (do not sort away a defect).
+        expected = torch.topk(cpu.float(), k, dim=-1).values
+        values_ok = bool(torch.equal(values.float(), expected))
+    else:
+        expected = torch.topk(cpu, k, dim=-1).values
+        values_ok = bool(torch.equal(torch.sort(values, dim=-1).values,
+                                     torch.sort(expected, dim=-1).values))
     gathered_ok = bool(torch.equal(torch.gather(cpu, -1, indices), values))
     distinct_ok = bool(indices.sort(dim=-1).values.diff(dim=-1).ne(0).all())
+    if ordered_fp32 and not (values_ok and gathered_ok and distinct_ok):
+        raise ValueError("reviewed follow-up correctness refused before timing")
     for _ in range(warmup):
         torch.topk(gpu, k, dim=-1)
     torch.cuda.synchronize()

@@ -17,6 +17,39 @@ class TopKDisplay(unittest.TestCase):
             with self.assertRaises(ValueError):
                 q.cases(bad)
 
+    def test_exact_reviewed_followup_scope(self):
+        self.assertEqual(q.cases(q.FOLLOWUP, True), (0, 1, 5, 4))
+        for bad in ([], [2], [0, 3], [4, 4], [True], [9]):
+            with self.assertRaises(ValueError):
+                q.cases(bad, True)
+        with self.assertRaises(ValueError):
+            q.cases([0], "yes")
+
+    def test_reviewed_followup_plan_pins_binary_and_original_predicate(self):
+        r = {"wheel": {"path": q.REVIEWED_WHEEL, "sha256": q.REVIEWED_WHEEL_SHA,
+                        "hip_member_sha256": q.REVIEWED_HIP_SHA, "review_head": q.REVIEW_HEAD},
+             "torch_hip": {"path": str(q.REVIEWED_OVERLAY / "torch-site/torch/lib/libtorch_hip.so"),
+                           "sha256": q.REVIEWED_HIP_SHA}}
+        p = dict(schema="gfx803.topk-display-plan.v1", cases=[0,1,5,4],
+                 lila_head=q.LILA_HEAD, observer_head=q.OBSERVER_HEAD,
+                 reviewed_followup=True, warmup=5, iterations=50, timeout=90,
+                 arm="candidate", runtime=r, gpu_executed=False,
+                 physical_retirement_certified=False)
+        self.assertEqual(q.validate_plan(p), p)
+        for change in ({"reviewed_followup":False}, {"warmup":10},
+                       {"cases":[0,2]}, {"arm":"control"},
+                       {"physical_retirement_certified":True}):
+            with self.assertRaises(ValueError):
+                q.validate_plan(dict(p, **change))
+        for key in ("path", "sha256", "hip_member_sha256", "review_head"):
+            changed = dict(r, wheel=dict(r["wheel"], **{key:"wrong"}))
+            with self.assertRaises(ValueError):
+                q.validate_plan(dict(p, runtime=changed))
+        for key in ("path", "sha256"):
+            changed = dict(r, torch_hip=dict(r["torch_hip"], **{key:"wrong"}))
+            with self.assertRaises(ValueError):
+                q.validate_plan(dict(p, runtime=changed))
+
     def test_display_control_suspended(self):
         with self.assertRaisesRegex(ValueError, "control suspended"):
             q.require_arm("control")
