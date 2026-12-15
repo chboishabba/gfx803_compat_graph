@@ -2,7 +2,7 @@
 # rbuild/cget acquisition is deliberately replaced by an explicit offline
 # dependency prefix; the original Schaka CMake flags are preserved.
 { pkgs, patchedSource, sourcePlan, schakaHash, buildPrefix,
-  dependencyPrefix, dependencyLock, buildPython, buildJobs ? 2 }:
+  dependencyPrefix ? null, dependencyLock ? null, dependencyOwners ? null, buildPython, buildJobs ? 2 }:
 let
   plan = builtins.fromJSON (builtins.readFile sourcePlan);
   revision = "8fdcf7b1305d0cfc6fc8c1fc7b1bfb5f73494e78";
@@ -10,14 +10,24 @@ let
     url = "https://github.com/Schaka/rocm-gfx803.git";
     rev = revision;
     hash = schakaHash;
+    fetchSubmodules = false;
+    leaveDotGit = false;
   };
-  lock = builtins.fromJSON (builtins.readFile dependencyLock);
+  direct = dependencyOwners != null;
+  lock = if direct then null else builtins.fromJSON (builtins.readFile dependencyLock);
+  inv = builtins.fromJSON (builtins.readFile ./migraphx-dependency-inputs.json);
+  ownerMap = if direct then pkgs.writeText "gfx803-migraphx-cget-owners.json"
+    (builtins.toJSON dependencyOwners) else null;
+  depPaths = if direct then builtins.attrValues dependencyOwners else [ dependencyPrefix ];
+  prefixes = pkgs.lib.concatStringsSep ";" (map toString (depPaths ++ [ buildPrefix ]));
+  depLibs = pkgs.lib.concatStringsSep ":" (map (p: "${p}/lib") depPaths);
 in
 assert plan.source_revision == revision;
-assert lock.schema == "gfx803.migraphx-offline-dependencies.v1";
-assert lock.migraphx_revision == plan.sources.MIGRAPHX_REF.rev;
-assert lock.dependency_prefix == toString dependencyPrefix;
-assert builtins.match "[0-9a-f]{64}" lock.filtered_requirements_sha256 != null;
+assert if direct then inv.revision == plan.sources.MIGRAPHX_REF.rev else
+  lock.schema == "gfx803.migraphx-offline-dependencies.v1" &&
+  lock.migraphx_revision == plan.sources.MIGRAPHX_REF.rev &&
+  lock.dependency_prefix == toString dependencyPrefix &&
+  builtins.match "[0-9a-f]{64}" lock.filtered_requirements_sha256 != null;
 assert builtins.isInt buildJobs && buildJobs > 0;
 pkgs.runCommand "gfx803-migraphx-native-candidate" {
   nativeBuildInputs = (with pkgs; [ bash coreutils gnugrep git cmake ninja ccache pkg-config binutils ]) ++ [ buildPython ];
@@ -34,18 +44,26 @@ pkgs.runCommand "gfx803-migraphx-native-candidate" {
   cp -R --no-preserve=mode,ownership ${patchedSource}/source "$TMPDIR/source"
   chmod -R u+w "$TMPDIR/source"
   cp ${patchedSource}/share/gfx803/{source-owners.json,patch.log,upstream-revision} "$out/share/gfx803/"
-  cp ${dependencyLock} "$out/share/gfx803/dependency-lock.json"
+
   # The patch stage already removes these unsupported requirements.
   if grep -qi 'composable_kernel\|rocmlir' "$TMPDIR/source/requirements.txt"; then exit 1; fi
-  printf '%s  %s\n' '${lock.filtered_requirements_sha256}' "$TMPDIR/source/requirements.txt" | sha256sum -c -
+  ${if direct then ''
+    ${pkgs.python312}/bin/python ${../../scripts/gfx803_cget_closure.py} \
+      --component migraphx --requirements "$TMPDIR/source/requirements.txt" \
+      --inventory ${./migraphx-dependency-inputs.json} --owners "${ownerMap}" \
+      --out "$out/share/gfx803/dependency-lock.json"
+  '' else ''
+    cp ${dependencyLock} "$out/share/gfx803/dependency-lock.json"
+    printf '%s  %s\n' '${lock.filtered_requirements_sha256}' "$TMPDIR/source/requirements.txt" | sha256sum -c -
+  ''}
   python3 -c 'import sys; assert sys.version_info[:2] == (3,12)'
   ulimit -s unlimited
   (
-    export LD_LIBRARY_PATH="${buildPrefix}/lib"
+    export LD_LIBRARY_PATH="${buildPrefix}/lib:${depLibs}"
     cmake -S "$TMPDIR/source" -B "$TMPDIR/build" -G Ninja \
       -DCMAKE_CXX_COMPILER="${buildPrefix}/llvm/bin/clang++" \
       -DCMAKE_C_COMPILER="${buildPrefix}/llvm/bin/clang" \
-      "-DCMAKE_PREFIX_PATH=${dependencyPrefix};${buildPrefix}" \
+      "-DCMAKE_PREFIX_PATH=${prefixes}" \
       -DFETCHCONTENT_FULLY_DISCONNECTED=ON \
       -DGPU_TARGETS=gfx803 -DCMAKE_INSTALL_PREFIX="$out" \
       -DCMAKE_BUILD_TYPE=Release \
@@ -69,10 +87,10 @@ pkgs.runCommand "gfx803-migraphx-native-candidate" {
   test "$(wc -l < "$TMPDIR/modules")" -eq 1
   test -f "$out/lib/libmigraphx.so"
   readelf -d "$out/lib/libmigraphx.so" > "$out/share/gfx803/dynamic.txt"
-  LD_LIBRARY_PATH="$out/lib:${buildPrefix}/lib" \
+  LD_LIBRARY_PATH="$out/lib:${buildPrefix}/lib:${depLibs}" \
     ${pkgs.glibc.bin}/bin/ldd "$(cat "$TMPDIR/modules")" > "$out/share/gfx803/ldd.txt"
   if grep -q 'not found' "$out/share/gfx803/ldd.txt"; then exit 1; fi
   printf '%s\n' '${plan.sources.MIGRAPHX_REF.rev}' > "$out/migraphx-version.txt"
   sha256sum "$out/lib/libmigraphx.so" "$(cat "$TMPDIR/modules")" > "$out/share/gfx803/artifacts.sha256"
-  printf '%s\n' 'native candidate; imported compiler SDK; no GPU or release admission' > "$out/share/gfx803/ADMISSION"
+  printf '%s\n' 'native candidate; selected compiler prefix; no GPU or release admission' > "$out/share/gfx803/ADMISSION"
 ''

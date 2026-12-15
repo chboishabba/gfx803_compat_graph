@@ -1,10 +1,10 @@
 # Source-native candidate build DAG. Not an accepted runtime or a release.
 # Invoke with a retained source plan, fixed-output source hashes, an imported
 # compiler SDK and explicit offline dependency inputs. No Docker build or GPU.
-{ pkgs ? import <nixpkgs> {}, sourcePlan, sourceHashes, rocmStore ? null, miopenDeps,
+{ pkgs ? import <nixpkgs> {}, sourcePlan, sourceHashes, rocmStore ? null, miopenDeps ? null,
   tritonLLVM, tritonBuildPython, extraLibraryBuildInputs ? [], buildJobs ? 2,
   migraphxInputs ? null, frameworkInputs ? null, finalPython ? null,
-  sdkSourceHashes ? null, useNativeSdk ? false, cgetSourceHashes ? null }:
+  sdkSourceHashes ? null, useNativeSdk ? false, cgetSourceHashes ? null, cgetBuildPython ? null, migraphxEigenHash ? null }:
 let
   plan = builtins.fromJSON (builtins.readFile sourcePlan);
   rev = "8fdcf7b1305d0cfc6fc8c1fc7b1bfb5f73494e78";
@@ -21,7 +21,9 @@ let
     systemsHash = sourceHashes.systems;
   });
   libraries = import ./native-libraries.nix (common // {
-    inherit rocmStore miopenDeps nativeCompilerRoot;
+    inherit rocmStore nativeCompilerRoot;
+    miopenDeps = if cgetDeps == null then miopenDeps else null;
+    miopenDependencyOwners = if cgetDeps == null then null else cgetDeps.miopen;
     nativeRuntime = runtime.candidate;
     librariesHash = sourceHashes.libraries;
     migraphxHash = sourceHashes.migraphx;
@@ -48,9 +50,18 @@ let
     recipeHash = cgetSourceHashes.recipes;
     compilerPrefix = "${sdk}/core-10.1";
   };
+  cgetDeps = if cgetSourceHashes == null || cgetBuildPython == null then null else
+    import ./native-cget-deps.nix {
+      inherit pkgs buildJobs migraphxEigenHash;
+      sourceHashes = cgetSourceHashes;
+      compilerPrefix = "${sdk}/core-10.1";
+      buildPython = cgetBuildPython;
+    };
   libraryPrefix = compose owners;
   migraphx = if migraphxInputs == null then null else
-    import ./native-migraphx.nix (migraphxInputs // {
+    import ./native-migraphx.nix (migraphxInputs // (if cgetDeps == null then {} else {
+      dependencyOwners = cgetDeps.migraphx;
+    }) // {
       inherit pkgs sourcePlan buildJobs;
       schakaHash = sourceHashes.schaka;
       patchedSource = libraries.migraphxPatchedSource;
@@ -85,6 +96,7 @@ assert plan.source_revision == rev;
 assert !useNativeSdk || sdkSourceHashes != null;
 assert useNativeSdk || rocmStore != null;
 assert frameworkInputs == null || migraphxInputs != null;
+assert miopenDeps != null || cgetDeps != null;
 assert finalPython == null || frameworkInputs != null;
 {
   rocrClrPatchedSource = runtime.patchedSource;
@@ -104,5 +116,6 @@ assert finalPython == null || frameworkInputs != null;
   // (if final == null then {} else { runtimeCandidate = final; })
   // (if prospectiveSdk == null then {} else { nativeCompilerCandidate = prospectiveSdk.candidate; })
   // (if cgetBase == null then {} else { cgetBzip2 = cgetBase.bzip2; cgetSqlite = cgetBase.sqlite; })
+  // (if cgetDeps == null then {} else { cgetMiopen = cgetDeps.miopen; cgetMigraphx = cgetDeps.migraphx; })
 # No stable release or GPU activation. Native SDK selection is explicit and
 # does not fall back to an imported compiler; ancillary closure still needs build validation.

@@ -2,7 +2,7 @@
 # Compiler SDK is a bootstrap dependency; no implicit Nixpkgs ROCm.
 # Fixed-output fetch hashes must be supplied from actual source acquisition.
 { pkgs ? import <nixpkgs> {}, sourcePlan, schakaHash, librariesHash, migraphxHash,
-  rocmStore, nativeCompilerRoot ? null, nativeRuntime, miopenDeps, extraBuildInputs ? [], buildJobs ? 2 }:
+  rocmStore, nativeCompilerRoot ? null, nativeRuntime, miopenDeps ? null, miopenDependencyOwners ? null, extraBuildInputs ? [], buildJobs ? 2 }:
 let
   lib = pkgs.lib;
   plan = builtins.fromJSON (builtins.readFile sourcePlan);
@@ -75,16 +75,21 @@ let
     let
       family = { rocblas = "librocblas"; miopen = "libMIOpen"; rocsolver = "librocsolver"; }.${component};
       nativePrefixes = [ nativeRuntime ] ++ parents;
-      prefixes = nativePrefixes ++ deps ++ [ "${sdk}/core-10.1" ];
+      prefixes = deps ++ nativePrefixes ++ [ "${sdk}/core-10.1" ];
       cmakePrefixes = lib.concatStringsSep ";" (map toString prefixes);
       envPrefixes = lib.concatStringsSep ":" (map toString prefixes);
       ldPaths = lib.concatStringsSep ":" (map (p: "${p}/lib") nativePrefixes);
+      cgetOwned = component == "miopen" && miopenDependencyOwners != null;
+      cgetInventory = builtins.fromJSON (builtins.readFile ./miopen-dependency-inputs.json);
+      cgetOwnerMap = if cgetOwned then pkgs.writeText "gfx803-miopen-cget-owners.json"
+        (builtins.toJSON miopenDependencyOwners) else null;
       selected = pkgs.writeText "gfx803-${component}-dependency-owners.json"
         (builtins.toJSON (runtimeOwners // depOwners));
     in pkgs.runCommand "gfx803-${component}-native-candidate" {
       nativeBuildInputs = common ++ [ python pkgs.cmake pkgs.ninja pkgs.gnumake
         pkgs.pkg-config pkgs.stdenv.cc pkgs.gfortran pkgs.ccache ];
-      buildInputs = (with pkgs; [ msgpack fmt boost sqlite bzip2 zlib ]) ++ deps ++ extraBuildInputs;
+      buildInputs = (with pkgs; [ fmt boost zlib ]) ++ deps ++ extraBuildInputs
+        ++ lib.optionals (!cgetOwned) (with pkgs; [ msgpack sqlite bzip2 ]);
       dontStrip = true;
       dontPatchELF = true;
     } ''
@@ -95,6 +100,14 @@ let
       chmod -R u+w "$TMPDIR/source"
       cp ${patched.${component}}/share/gfx803/{build.sh,source-owners.json,patch.log,upstream-revision} "$out/share/gfx803/"
       cp ${selected} "$out/share/gfx803/dependency-owners.json"
+      ${lib.optionalString cgetOwned ''
+        test "${librariesRev}" = "${cgetInventory.revision}"
+        test "$(git hash-object "$TMPDIR/source/projects/miopen/requirements.txt")" = "${cgetInventory.git_blob}"
+        ${pkgs.python312}/bin/python ${../../scripts/gfx803_cget_closure.py} \
+          --component miopen --requirements "$TMPDIR/source/projects/miopen/requirements.txt" \
+          --inventory ${./miopen-dependency-inputs.json} --owners "${cgetOwnerMap}" \
+          --out "$out/share/gfx803/cget-inputs.json"
+      ''}
       export GFX803_SOURCE_ROOT="$TMPDIR/source" GFX803_DONOR="${schaka}"
       export GFX803_NATIVE_PREFIX="$out" GFX803_SDK_PREFIX="${sdk}/core-10.1"
       export ROCM_PATH="$GFX803_SDK_PREFIX" HIP_PATH="${nativeRuntime}"
@@ -123,7 +136,9 @@ let
         --out "$out" --dependencies "$out/share/gfx803/dependency-owners.json" ${lib.optionalString (nativeCompilerRoot != null) "--native-compiler"}
     '';
   rocblas = buildComponent "rocblas" [] {} [];
-  miopen = buildComponent "miopen" [] {} [ miopenDeps ];
+  miopen = assert miopenDeps != null || miopenDependencyOwners != null;
+    buildComponent "miopen" [] {} (if miopenDependencyOwners == null then [ miopenDeps ]
+    else builtins.attrValues miopenDependencyOwners);
   rocsolver = buildComponent "rocsolver" [ rocblas ] { librocblas = rocblas; } [];
 in
 assert valid;

@@ -68,14 +68,20 @@ def relocate(component, recipe):
         build = once(build, "-DCMAKE_PREFIX_PATH=/miopen-deps", '"-DCMAKE_PREFIX_PATH=$GFX803_CMAKE_PREFIXES"')
         boundary = "cp -a lib/libMIOpen.so* /tmp/"
         require(build.count(boundary) == 1, "changed MIOpen output boundary")
-        build = build.split(boundary)[0] + 'cp -a lib/libMIOpen.so* "$GFX803_NATIVE_PREFIX/lib/"\n'
+        # Native consumers require the matching headers and CMake exports.
+        # The original Docker copy relied on those already in its base image.
+        build = once(build, '-DCMAKE_BUILD_TYPE=Release',
+                     '-DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$GFX803_NATIVE_PREFIX" -DCMAKE_INSTALL_LIBDIR=lib -DMIOPEN_INSTALL_GPU_DATABASES=gfx803 -DFETCHCONTENT_FULLY_DISCONNECTED=ON')
+        build = build.split(boundary)[0] + 'cmake --install .\n'
     elif component == "rocsolver":
         build = once(build, "-DROCM_PATH=/opt/rocm -DCMAKE_PREFIX_PATH=/opt/rocm", '"-DROCM_PATH=$GFX803_SDK_PREFIX" "-DCMAKE_PREFIX_PATH=$GFX803_CMAKE_PREFIXES"')
         build = once(build, "-DCMAKE_CXX_COMPILER=/opt/rocm/bin/hipcc", '"-DCMAKE_CXX_COMPILER=$GFX803_SDK_PREFIX/bin/hipcc"')
         build = build.replace("/rs-build", "$TMPDIR/rs-build")
         boundary = "cp -a $TMPDIR/rs-build/library/src/librocsolver.so* /tmp/"
         require(build.count(boundary) == 1, "changed rocSOLVER output boundary")
-        build = build.split(boundary)[0] + 'cp -a "$TMPDIR/rs-build/library/src/"librocsolver.so* "$GFX803_NATIVE_PREFIX/lib/"\n'
+        build = once(build, '-DCMAKE_BUILD_TYPE=Release',
+                     '-DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$GFX803_NATIVE_PREFIX" -DCMAKE_INSTALL_LIBDIR=lib')
+        build = build.split(boundary)[0] + 'cmake --install "$TMPDIR/rs-build"\n'
     require("/opt/rocm" not in build and "/miopen-deps" not in build, "unrelocated path")
     return patch, build
 
@@ -116,6 +122,12 @@ def audit(component, out, dependencies, native_compiler=False):
             "output library symlink escapes or misses family")
     with lib.open("rb") as stream:
         require(stream.read(4) == b"\x7fELF", "missing output ELF")
+    if component in ("miopen", "rocsolver"):
+        config_names = ("miopen-config.cmake", "miopenconfig.cmake") if component == "miopen" else ("rocsolver-config.cmake", "rocsolverconfig.cmake")
+        require(any(p.name.lower() in config_names for p in out.rglob("*.cmake")),
+                "missing native CMake package export")
+        header = "miopen/miopen.h" if component == "miopen" else "rocsolver/rocsolver.h"
+        require((out / "include" / header).is_file(), "missing native public header")
     if component == "miopen":
         require(lib.stat().st_size >= 10_000_000, "MIOpen original minimum size failed")
     if component in ("rocblas", "rocsolver"):
