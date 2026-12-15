@@ -398,3 +398,40 @@ Lean was not run. This moves C3's local source ordering to candidate
 and CPU-tested; durable native ownership through mandatory failure
 and successful physical retirement remain open. No changes to prior
 qualified builds, no installation or reboot.
+
+### Original QI producer audit — 15 December continuation
+
+The original [Linux v7.3 Intel dmar.c](https://github.com/torvalds/linux/blob/v7.3/drivers/iommu/intel/dmar.c)
+(blob ba675b08cd2089b99030124e62df620dc9f9f984, functions
+qi_check_fault and qi_submit_sync) sharpens the existing C3 original-owner
+cut. The generic submit returns 0 if its sampled qi pointer is absent.
+The free-slot loop and completion loop have no local bounded failure
+return; -EAGAIN restarts the submission. On IQE at the first descriptor,
+qi_check_fault substitutes a copy of the wait descriptor at the faulting
+slot, clears IQE and returns -EINVAL. The submit path then marks the
+submission's descriptors including the wait-status slot QI_FREE and
+reclaims. A checked caller cannot infer from that return that the original
+wait-status write has ceased, or that the shared QI storage will survive
+a hypothetical timeout. This is a source-level ordering obligation, not
+an observed hardware corruption or attribution of the historical GPU fault.
+
+The same donor's dmar_disable_qi holds register_lock, not the submission
+q_lock, waits for head/tail only up to DMAR_OPERATION_TIMEOUT and then
+disables QI. A sampled qi pointer plus a before/after enable readback is
+therefore not an independently acquired remapper/QI lifetime. The producer
+must retain original descriptor/status backing, exclude queue
+disable/reinitialization and reuse through the entire checked transaction,
+and distinguish hardware cessation from a refused/aborted submission.
+No new timeout, slot reclaim, copied wait descriptor, reset or failure
+return is sufficient alone.
+
+The original [GFX8 GMC owner](https://github.com/torvalds/linux/blob/v7.3/drivers/gpu/drm/amd/amdgpu/gmc_v8_0.c)
+(blob 64ebedc595b5005bd32963d3d9513b27e1031849) still exposes PASID
+invalidation as a void request plus response read, VMID invalidation as a
+request alone, and ring emission as a register write. None of these
+source operations establishes a fresh generation-bound positive ASIC
+completion witness without further hardware semantics.
+
+No kernel patch or build profile changed in this tranche. Retain the
+existing excluded pre-detach candidate and historical linkage; the
+three physical cuts and mandatory failure disposition remain open.
