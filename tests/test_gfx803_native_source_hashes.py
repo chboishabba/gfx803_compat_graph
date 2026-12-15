@@ -11,10 +11,15 @@ class SourceHashes(unittest.TestCase):
         self.rows = inventory(self.plan,self.sdk)
         self.done = {k: dict(v,sha256='0'*52) for k,v in self.rows.items()}
     def test_inventory_modes(self):
-        self.assertEqual(len(self.rows),15)
+        self.assertEqual(len(self.rows),16)
         self.assertIn('--leave-dotGit', command(self.rows['pytorch']))
         self.assertIn('--fetch-submodules', command(self.rows['ort']))
         self.assertNotIn('--fetch-submodules', command(self.rows['systems']))
+    def test_cget_inventory_and_eigen_projection(self):
+        rows=inventory(self.plan,self.sdk,{'schema':'gfx803.cget-source-candidate.v1','git_sources':{'recipes':{'repo':'ROCm/rocm-recipes','rev':'c'*40}}})
+        done={k:dict(v,sha256='0'*52) for k,v in rows.items()}
+        self.assertEqual(projection(rows,done)['cgetSourceHashes'],{'recipes':'0'*52})
+        self.assertEqual(projection(rows,done)['ortEigen']['eigenRev'],EIGEN)
     def test_wrong_pin(self):
         self.plan['sources']['TRITON_REF']['rev']='c'*40
         with self.assertRaises(ValueError): inventory(self.plan,self.sdk)

@@ -19,6 +19,7 @@ REVIEW = '31606972555846a3d5ba15fc4abcc1d01cb09ef7'
 TORCH = 'd70fd61bab718a3d49b053efa8058efc0566b2b0'
 TRITON = '675c59878aa2280b31f722aaf42b825fcee21de8'
 TLLVM = '4611156032e1ebac68b2b8f6107b1475a7c60800'
+EIGEN = '1d8b82b0740839c0de7f1242a3585e3390ff5f33'
 KEYS = {
     'systems': ('ROCM_SYSTEMS_REF', 'ROCm/rocm-systems', False, False),
     'libraries': ('ROCM_LIBRARIES_REF', 'ROCm/rocm-libraries', False, False),
@@ -42,7 +43,7 @@ def spec(repo, rev, submodules=False, keep_git=False):
                 fetchSubmodules=submodules, leaveDotGit=keep_git)
 
 
-def inventory(plan, sdk):
+def inventory(plan, sdk, cget=None):
     need(plan['source_repo'] == 'Schaka/rocm-gfx803' and plan['source_revision'] == DONOR, 'wrong donor')
     need(set(plan['sources']) == {x[0] for x in KEYS.values()}, 'source inventory incomplete')
     rows = {'schaka': spec('Schaka/rocm-gfx803', DONOR), 'review': spec('Schaka/rocm-gfx803', REVIEW)}
@@ -55,6 +56,11 @@ def inventory(plan, sdk):
     for name in ('llvm', 'spirv', 'rocmCmake', 'systems'):
         pin = sdk['sources'][name]
         rows['sdk.' + name] = spec(pin['repo'], pin['rev'])
+    rows['ortEigen'] = dict(url='https://gitlab.com/libeigen/eigen.git', rev=EIGEN, fetchSubmodules=False, leaveDotGit=False)
+    if cget is not None:
+        need(cget['schema'] == 'gfx803.cget-source-candidate.v1', 'invalid cget source inventory')
+        for name, pin in cget['git_sources'].items():
+            rows['cget.' + name] = spec(pin['repo'], pin['rev'], pin.get('fetchSubmodules', False))
     return rows
 
 
@@ -85,8 +91,10 @@ def checked_existing(rows, previous):
 
 def projection(rows, completed):
     need(set(rows) == set(completed), 'incomplete acquisition')
-    return dict(sourceHashes={k: completed[k]['sha256'] for k in rows if not k.startswith('sdk.') and k != 'tritonLLVM'},
+    return dict(sourceHashes={k: completed[k]['sha256'] for k in rows if not k.startswith(('sdk.', 'cget.')) and k not in ('tritonLLVM', 'ortEigen')},
                 sdkSourceHashes={k[4:]: completed[k]['sha256'] for k in rows if k.startswith('sdk.')},
+                cgetSourceHashes={k[5:]: completed[k]['sha256'] for k in rows if k.startswith('cget.')},
+                ortEigen=dict(eigenRev=EIGEN, eigenHash=completed['ortEigen']['sha256']),
                 tritonLLVM=dict(repo='triton-lang/llvm-project', rev=TLLVM, hash=completed['tritonLLVM']['sha256']))
 
 
@@ -104,11 +112,13 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--source-plan', type=Path, required=True)
     p.add_argument('--sdk-plan', type=Path, required=True)
+    p.add_argument('--cget-plan', type=Path)
     p.add_argument('--checkpoint', type=Path, required=True)
     p.add_argument('--timeout', type=int, default=90)
     p.add_argument('--only', action='append', default=[])
     a = p.parse_args()
-    rows = inventory(json.loads(a.source_plan.read_text()), json.loads(a.sdk_plan.read_text()))
+    rows = inventory(json.loads(a.source_plan.read_text()), json.loads(a.sdk_plan.read_text()),
+                     json.loads(a.cget_plan.read_text()) if a.cget_plan else None)
     need(a.timeout > 0 and set(a.only) <= set(rows), 'invalid acquisition scope')
     done = checked_existing(rows, json.loads(a.checkpoint.read_text())) if a.checkpoint.exists() else {}
     def save():
@@ -120,7 +130,8 @@ def main():
     for k, row in rows.items():
         if k in done or (a.only and k not in a.only):
             continue
-        raw = json.loads(subprocess.check_output(command(row), timeout=a.timeout, text=True))
+        identical = next((v for v in done.values() if all(v.get(key) == value for key, value in row.items())), None)
+        raw = identical if identical is not None else json.loads(subprocess.check_output(command(row), timeout=a.timeout, text=True))
         done[k] = result(row, raw)
         save()
         print('acquired', k, flush=True)
