@@ -29,8 +29,8 @@ def library_fixture(component):
     head += 'jobs="$(resolve_build_jobs)"\n'
     tails = {
         'rocblas': 'python3 ./rmake.py -i -a "$ARCH" -j "$jobs" --no_hipblaslt\ncp lib/librocblas.so /opt/rocm/lib/\nobjcopy -O binary --only-section=.hip_fatbin lib/librocblas.so /tmp/rocblas_fatbin.bin\n',
-        'miopen': 'CXX=/opt/rocm/bin/amdclang++ cmake .. -DCMAKE_PREFIX_PATH=/miopen-deps -DGPU_TARGETS="$ARCH" -DMIOPEN_USE_HIPBLASLT=Off\nmake -j"$jobs"\ncp -a lib/libMIOpen.so* /tmp/\ncp stock /opt/rocm/lib/libMIOpen.so\n',
-        'rocsolver': 'cmake -S "$SRC" -B /rs-build -G Ninja -DROCM_PATH=/opt/rocm -DCMAKE_PREFIX_PATH=/opt/rocm -DCMAKE_CXX_COMPILER=/opt/rocm/bin/hipcc -DBUILD_WITH_SPARSE=OFF\ncmake --build /rs-build -j"$jobs"\ncp -a /rs-build/library/src/librocsolver.so* /tmp/\ncp stock /opt/rocm/lib/librocsolver.so\n',
+        'miopen': 'CXX=/opt/rocm/bin/amdclang++ cmake .. -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH=/miopen-deps -DGPU_TARGETS="$ARCH" -DMIOPEN_USE_HIPBLASLT=Off\nmake -j"$jobs"\ncp -a lib/libMIOpen.so* /tmp/\ncp stock /opt/rocm/lib/libMIOpen.so\n',
+        'rocsolver': 'cmake -S "$SRC" -B /rs-build -G Ninja -DCMAKE_BUILD_TYPE=Release -DROCM_PATH=/opt/rocm -DCMAKE_PREFIX_PATH=/opt/rocm -DCMAKE_CXX_COMPILER=/opt/rocm/bin/hipcc -DBUILD_WITH_SPARSE=OFF\ncmake --build /rs-build -j"$jobs"\ncp -a /rs-build/library/src/librocsolver.so* /tmp/\ncp stock /opt/rocm/lib/librocsolver.so\n',
         'migraphx': '/rbuild-venv/bin/rbuild build\n',
     }
     return head + tails[component]
@@ -67,6 +67,9 @@ class NativeRecipeTests(unittest.TestCase):
                     self.assertIn('$GFX803_NATIVE_PREFIX', build)
                     self.assertNotIn('/opt/rocm', build)
                     self.assertNotIn('cp stock', build)
+                    if component in ('miopen', 'rocsolver'):
+                        self.assertIn('cmake --install', build)
+                        self.assertIn('CMAKE_INSTALL_PREFIX="$GFX803_NATIVE_PREFIX"', build)
 
     def test_library_refuses_changed_patch_order(self):
         for component in lib.RECIPES:

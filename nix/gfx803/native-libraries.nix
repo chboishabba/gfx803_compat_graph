@@ -2,7 +2,7 @@
 # Compiler SDK is a bootstrap dependency; no implicit Nixpkgs ROCm.
 # Fixed-output fetch hashes must be supplied from actual source acquisition.
 { pkgs ? import <nixpkgs> {}, sourcePlan, schakaHash, librariesHash, migraphxHash,
-  rocmStore, nativeCompilerRoot ? null, nativeRuntime, miopenDeps ? null, miopenDependencyOwners ? null, extraBuildInputs ? [], buildJobs ? 2 }:
+  rocmStore, nativeCompilerRoot ? null, nativeRuntime, miopenDeps ? null, miopenDependencyOwners ? null, ancillaryOwners ? {}, extraBuildInputs ? [], buildJobs ? 2 }:
 let
   lib = pkgs.lib;
   plan = builtins.fromJSON (builtins.readFile sourcePlan);
@@ -78,7 +78,7 @@ let
       prefixes = deps ++ nativePrefixes ++ [ "${sdk}/core-10.1" ];
       cmakePrefixes = lib.concatStringsSep ";" (map toString prefixes);
       envPrefixes = lib.concatStringsSep ":" (map toString prefixes);
-      ldPaths = lib.concatStringsSep ":" (map (p: "${p}/lib") nativePrefixes);
+      ldPaths = lib.concatStringsSep ":" (map (p: "${p}/lib") (nativePrefixes ++ deps));
       cgetOwned = component == "miopen" && miopenDependencyOwners != null;
       cgetInventory = builtins.fromJSON (builtins.readFile ./miopen-dependency-inputs.json);
       cgetOwnerMap = if cgetOwned then pkgs.writeText "gfx803-miopen-cget-owners.json"
@@ -135,11 +135,14 @@ let
       ${pkgs.python312}/bin/python ${helper} audit --component ${component} \
         --out "$out" --dependencies "$out/share/gfx803/dependency-owners.json" ${lib.optionalString (nativeCompilerRoot != null) "--native-compiler"}
     '';
-  rocblas = buildComponent "rocblas" [] {} [];
+  blasAncillary = lib.optionals (ancillaryOwners != {}) [ ancillaryOwners.rocprim ancillaryOwners.hipblasCommon ];
+  randAncillary = lib.optionals (ancillaryOwners != {}) [ ancillaryOwners.rocrand ];
+  randOwners = lib.optionalAttrs (ancillaryOwners != {}) { librocrand = ancillaryOwners.rocrand; };
+  rocblas = buildComponent "rocblas" blasAncillary {} [];
   miopen = assert miopenDeps != null || miopenDependencyOwners != null;
-    buildComponent "miopen" [] {} (if miopenDependencyOwners == null then [ miopenDeps ]
+    buildComponent "miopen" randAncillary randOwners (if miopenDependencyOwners == null then [ miopenDeps ]
     else builtins.attrValues miopenDependencyOwners);
-  rocsolver = buildComponent "rocsolver" [ rocblas ] { librocblas = rocblas; } [];
+  rocsolver = buildComponent "rocsolver" ([ rocblas ] ++ blasAncillary) { librocblas = rocblas; } [];
 in
 assert valid;
 {

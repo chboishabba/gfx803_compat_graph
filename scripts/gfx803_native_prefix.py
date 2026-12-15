@@ -15,6 +15,8 @@ FAMILIES = {
     'rocblas': ('librocblas',), 'miopen': ('libMIOpen',),
     'rocsolver': ('librocsolver',), 'migraphx': ('libmigraphx', 'libmigraphx_c', 'libmigraphx_gpu', 'libmigraphx_ref', 'libmigraphx_device'),
     'shim': ('libgfx803_sgemm_shim',),
+    'rocrand': ('librocrand',), 'hiprand': ('libhiprand',),
+    'rocprim': (), 'hipblasCommon': (),
 }
 
 
@@ -78,8 +80,9 @@ def compose(base, components, out):
             require(prev is None or prev[0] == 'bootstrap' or sha(prev[1]) == sha(p), 'conflicting native files: ' + str(rel))
             selected[rel] = (owner, p)
     for owner, root in owners.items():
-        primary = FAMILIES[owner][0]
-        alias = Path('lib') / (primary + '.so')
+        header = {'rocprim': 'include/rocprim/rocprim.hpp',
+                  'hipblasCommon': 'include/hipblas-common/hipblas-common.h'}.get(owner)
+        alias = Path(header) if header else Path('lib') / (FAMILIES[owner][0] + '.so')
         require(alias in selected and selected[alias][0] == owner, 'missing selected library alias: ' + str(alias))
     out.mkdir(parents=True, exist_ok=True)
     for rel, (owner, p) in selected.items():

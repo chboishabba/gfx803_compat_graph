@@ -84,7 +84,12 @@ compiler_root = pathlib.Path(receipt["bootstrap"]).resolve().parent
 families = {"libhsa-runtime64": "runtime", "libhsakmt": "runtime", "libamdhip64": "runtime",
             "libhiprtc": "runtime", "libhiprtc-builtins": "runtime", "librocblas": "rocblas", "libMIOpen": "miopen",
             "librocsolver": "rocsolver", "libmigraphx": "migraphx", "libgfx803_sgemm_shim": "shim"}
-assert set(owners) == {"runtime", "rocblas", "miopen", "rocsolver", "migraphx", "shim"}
+for stem, owner in (("librocrand", "rocrand"), ("libhiprand", "hiprand")):
+    if owner in owners:
+        families[stem] = owner
+required = {"runtime", "rocblas", "miopen", "rocsolver", "migraphx", "shim"}
+ancillary = {"rocrand", "rocprim", "hiprand", "hipblasCommon"}
+assert set(owners) in (required, required | ancillary)
 targets = [out / "site/torch/lib/libtorch_hip.so", prefix / "lib/libmigraphx.so",
            prefix / "lib/libgfx803_sgemm_shim.so"]
 targets += sorted((out / "site/onnxruntime").rglob("*migraphx*.so"))

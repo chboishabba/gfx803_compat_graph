@@ -22,6 +22,7 @@ let
   });
   libraries = import ./native-libraries.nix (common // {
     inherit rocmStore nativeCompilerRoot;
+    ancillaryOwners = ancillary;
     miopenDeps = if cgetDeps == null then miopenDeps else null;
     miopenDependencyOwners = if cgetDeps == null then null else cgetDeps.miopen;
     nativeRuntime = runtime.candidate;
@@ -37,7 +38,13 @@ let
   };
   nativeCompilerRoot = if useNativeSdk then prospectiveSdk.candidate else null;
   sdk = if useNativeSdk then nativeCompilerRoot else builtins.storePath rocmStore;
-  owners = {
+  ancillary = if !useNativeSdk then {} else import ./native-ancillary.nix {
+    inherit pkgs sourcePlan buildJobs;
+    librariesHash = sourceHashes.libraries;
+    compilerRoot = nativeCompilerRoot;
+    nativeRuntime = runtime.candidate;
+  };
+  owners = ancillary // {
     runtime = runtime.candidate;
     inherit (libraries) rocblas miopen rocsolver;
   };
@@ -110,7 +117,7 @@ assert finalPython == null || frameworkInputs != null;
   tritonPatchedSource = triton.patchedSource;
   tritonLLVM = triton.llvm;
   tritonWheel = triton.wheel;
-  inherit libraryPrefix;
+  inherit libraryPrefix ancillary;
 } // (if migraphx == null then {} else { inherit migraphx frameworkPrefix; })
   // (if frameworks == null then {} else frameworks)
   // (if final == null then {} else { runtimeCandidate = final; })

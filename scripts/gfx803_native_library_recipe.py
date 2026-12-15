@@ -20,7 +20,7 @@ DRIVERS = {
     "rocsolver": ("rocsolver-wavesize-gfx8",),
     "migraphx": ("gfx-default-rocblas-hipblaslt-off-build-failure",),
 }
-FAMILIES = ("libhsa-runtime64", "libamdhip64", "libhiprtc", "libhsakmt", "librocblas", "libMIOpen", "librocsolver", "libamd_comgr")
+FAMILIES = ("libhsa-runtime64", "libamdhip64", "libhiprtc", "libhsakmt", "librocblas", "libMIOpen", "librocsolver", "libamd_comgr", "librocrand")
 
 
 def require(ok, why):
@@ -134,6 +134,9 @@ def audit(component, out, dependencies, native_compiler=False):
         minimum = 1_000_000 if component == "rocblas" else 100_000
         require((share / "fatbin.bin").stat().st_size >= minimum, "original fatbin size gate failed")
     owners = {family: out}
+    # An imported bootstrap may still supply the unmodified rocRAND donor.
+    if component == "miopen" and not native_compiler and "librocrand" not in dependencies:
+        dependencies = dict(dependencies, librocrand=dependencies["libamd_comgr"])
     for name, path in dependencies.items():
         require(name in FAMILIES and name not in owners, "ambiguous dependency family")
         owners[name] = Path(path).resolve(strict=True)
