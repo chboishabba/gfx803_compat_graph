@@ -4,7 +4,7 @@
 { pkgs ? import <nixpkgs> {}, sourcePlan, sourceHashes, rocmStore ? null, miopenDeps,
   tritonLLVM, tritonBuildPython, extraLibraryBuildInputs ? [], buildJobs ? 2,
   migraphxInputs ? null, frameworkInputs ? null, finalPython ? null,
-  sdkSourceHashes ? null, useNativeSdk ? false }:
+  sdkSourceHashes ? null, useNativeSdk ? false, cgetSourceHashes ? null }:
 let
   plan = builtins.fromJSON (builtins.readFile sourcePlan);
   rev = "8fdcf7b1305d0cfc6fc8c1fc7b1bfb5f73494e78";
@@ -42,6 +42,11 @@ let
   compose = components: import ./native-prefix.nix {
     inherit pkgs components;
     bootstrapPrefix = "${sdk}/core-10.1";
+  };
+  cgetBase = if cgetSourceHashes == null then null else import ./native-cget-base.nix {
+    inherit pkgs buildJobs;
+    recipeHash = cgetSourceHashes.recipes;
+    compilerPrefix = "${sdk}/core-10.1";
   };
   libraryPrefix = compose owners;
   migraphx = if migraphxInputs == null then null else
@@ -98,5 +103,6 @@ assert finalPython == null || frameworkInputs != null;
   // (if frameworks == null then {} else frameworks)
   // (if final == null then {} else { runtimeCandidate = final; })
   // (if prospectiveSdk == null then {} else { nativeCompilerCandidate = prospectiveSdk.candidate; })
+  // (if cgetBase == null then {} else { cgetBzip2 = cgetBase.bzip2; cgetSqlite = cgetBase.sqlite; })
 # No stable release or GPU activation. Native SDK selection is explicit and
 # does not fall back to an imported compiler; ancillary closure still needs build validation.

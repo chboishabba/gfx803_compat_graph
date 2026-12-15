@@ -80,6 +80,7 @@ import json, pathlib, re, subprocess, sys
 out, prefix, ldd = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2]), sys.argv[3]
 receipt = json.loads((prefix / "share/gfx803/prefix.json").read_text())
 owners = {k: pathlib.Path(v).resolve() for k, v in receipt["component_owners"].items()}
+compiler_root = pathlib.Path(receipt["bootstrap"]).resolve().parent
 families = {"libhsa-runtime64": "runtime", "libhsakmt": "runtime", "libamdhip64": "runtime",
             "libhiprtc": "runtime", "libhiprtc-builtins": "runtime", "librocblas": "rocblas", "libMIOpen": "miopen",
             "librocsolver": "rocsolver", "libmigraphx": "migraphx", "libgfx803_sgemm_shim": "shim"}
@@ -95,11 +96,13 @@ for target in targets:
     result = subprocess.check_output([ldd, str(target)], text=True)
     assert "not found" not in result
     for line in result.splitlines():
-        match = re.search(r"=>\s+(/\S+)\s+\(0x[0-9a-fA-F]+\)", line)
+        match = re.search(r"(?:=>\s*)?(/\S+)\s+\(0x[0-9a-fA-F]+\)", line)
         if not match:
             continue
         dep = pathlib.Path(match[1]).resolve(strict=True)
         assert dep.is_relative_to("/nix/store"), str(dep)
+        if dep.name.startswith(("libamd_comgr.so", "libamd_comgr64.so")):
+            assert dep.is_relative_to(compiler_root), f"wrong COMGR owner: {dep}"
         for stem, owner in families.items():
             if dep.name == stem + ".so" or dep.name.startswith(stem + ".so.") or dep.name.startswith(stem + "_"):
                 assert dep.is_relative_to(owners[owner]), f"wrong owner: {dep}"

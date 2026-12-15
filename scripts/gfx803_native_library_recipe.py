@@ -170,6 +170,7 @@ def main():
             q.add_argument("--donor", type=Path, required=True)
         else:
             q.add_argument("--dependencies", type=Path, required=True)
+            q.add_argument("--native-compiler", action="store_true")
     a = p.parse_args()
     if a.action == "stage":
         stage(a.component, a.donor, a.out)
