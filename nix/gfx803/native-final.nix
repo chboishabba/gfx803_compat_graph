@@ -55,14 +55,25 @@ PY
   ${runtimePython}/bin/python -m pip check > "$out/share/gfx803/pip-check.txt"
   ${runtimePython}/bin/python - <<'PY' > "$out/share/gfx803/imports.txt"
 import importlib.metadata as md
+import json, os, pathlib
+root = pathlib.Path(os.environ['out']).resolve()
+receipts = json.loads((root / 'share/gfx803/wheels.json').read_text())
+owners = json.loads((root / 'share/gfx803/prefix.json').read_text())['component_owners']
 import torch
 assert not torch.cuda.is_initialized()
 assert torch.version.hip is not None
 import torchvision, torchaudio, onnxruntime as ort, migraphx, triton
 assert 'MIGraphXExecutionProvider' in ort.get_available_providers()
 assert not torch.cuda.is_initialized()
-for p in ('torch', 'torchvision', 'torchaudio', 'onnxruntime-migraphx', 'triton', 'vllm'):
-    print(p, md.version(p))
+for module in (torch, torchvision, torchaudio, ort, triton):
+    assert pathlib.Path(module.__file__).resolve().is_relative_to(root / 'site'), module.__file__
+assert pathlib.Path(migraphx.__file__).resolve().is_relative_to(pathlib.Path(owners['migraphx']).resolve()), migraphx.__file__
+for row in receipts.values():
+    p = row['distribution']
+    dist = md.distribution(p)
+    assert dist.version == row['version'], p
+    assert pathlib.Path(dist.locate_file('')).resolve().is_relative_to(root / 'site'), p
+    print(p, dist.version)
 PY
   ${pkgs.python312}/bin/python - "$out" "${prefix}" "${pkgs.glibc.bin}/bin/ldd" <<'PY'
 import json, pathlib, re, subprocess, sys
@@ -70,12 +81,13 @@ out, prefix, ldd = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2]), sys.arg
 receipt = json.loads((prefix / "share/gfx803/prefix.json").read_text())
 owners = {k: pathlib.Path(v).resolve() for k, v in receipt["component_owners"].items()}
 families = {"libhsa-runtime64": "runtime", "libhsakmt": "runtime", "libamdhip64": "runtime",
-            "libhiprtc": "runtime", "librocblas": "rocblas", "libMIOpen": "miopen",
+            "libhiprtc": "runtime", "libhiprtc-builtins": "runtime", "librocblas": "rocblas", "libMIOpen": "miopen",
             "librocsolver": "rocsolver", "libmigraphx": "migraphx", "libgfx803_sgemm_shim": "shim"}
 assert set(owners) == {"runtime", "rocblas", "miopen", "rocsolver", "migraphx", "shim"}
 targets = [out / "site/torch/lib/libtorch_hip.so", prefix / "lib/libmigraphx.so",
            prefix / "lib/libgfx803_sgemm_shim.so"]
 targets += sorted((out / "site/onnxruntime").rglob("*migraphx*.so"))
+targets += sorted(owners["migraphx"].rglob("migraphx.cpython-312-*.so"))
 assert len(targets) > 3, "missing MIGraphX provider ELF"
 rows = {}
 for target in targets:
