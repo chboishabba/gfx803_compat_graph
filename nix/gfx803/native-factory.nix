@@ -4,7 +4,9 @@
 { pkgs ? import <nixpkgs> {}, sourcePlan, sourceHashes, rocmStore ? null, miopenDeps ? null,
   tritonLLVM, tritonBuildPython, extraLibraryBuildInputs ? [], buildJobs ? 2,
   migraphxInputs ? null, frameworkInputs ? null, finalPython ? null,
-  sdkSourceHashes ? null, useNativeSdk ? false, cgetSourceHashes ? null, cgetBuildPython ? null, migraphxEigenHash ? null, rocfftSqliteHash ? null, runtimePythonLock ? null }:
+  sdkSourceHashes ? null, useNativeSdk ? false, cgetSourceHashes ? null, cgetBuildPython ? null, migraphxEigenHash ? null, rocfftSqliteHash ? null, runtimePythonLock ? null,
+  runtimePythonWheelhouse ? null, runtimePythonArchiveLock ? null,
+  tritonBuildPythonLock ? null, tritonBuildPythonWheelhouse ? null, tritonBuildPythonArchiveLock ? null }:
 let
   plan = builtins.fromJSON (builtins.readFile sourcePlan);
   rev = "8fdcf7b1305d0cfc6fc8c1fc7b1bfb5f73494e78";
@@ -102,7 +104,7 @@ let
     prefix = frameworkPrefix;
     runtimePython = finalPython;
     schakaSource = schaka;
-    inherit runtimePythonLock;
+    inherit runtimePythonLock runtimePythonWheelhouse runtimePythonArchiveLock;
     wheels = frameworks // { triton = triton.wheel; };
   };
   prospectiveSdk = if sdkSourceHashes == null then null else import ./native-sdk.nix {
@@ -115,6 +117,9 @@ let
     llvmRev = tritonLLVM.rev;
     llvmHash = tritonLLVM.hash;
     buildPython = tritonBuildPython;
+    buildPythonLock = tritonBuildPythonLock;
+    buildPythonWheelhouse = tritonBuildPythonWheelhouse;
+    buildPythonArchiveLock = tritonBuildPythonArchiveLock;
   });
 in
 assert plan.source_revision == rev;

@@ -1,5 +1,5 @@
 # Candidate-only assembly: explicit wheels, no index or promotion.
-{ pkgs, prefix, wheels, runtimePython, schakaSource, runtimePythonLock ? null }:
+{ pkgs, prefix, wheels, runtimePython, schakaSource, runtimePythonLock ? null, runtimePythonWheelhouse ? null, runtimePythonArchiveLock ? null }:
 let
   lib = pkgs.lib;
   names = [ "pytorch" "torchvision" "torchaudio" "ort" "triton" "vllm" ];
@@ -7,6 +7,7 @@ let
   wheelMap = pkgs.writeText "gfx803-native-wheel-owners.json"
     (builtins.toJSON (lib.mapAttrs (_: v: toString v) wheels));
 in
+assert runtimePythonArchiveLock == null || runtimePythonWheelhouse != null;
 assert lib.sort builtins.lessThan (builtins.attrNames wheels) == lib.sort builtins.lessThan names;
 pkgs.runCommand "gfx803-native-runtime-candidate" {
   nativeBuildInputs = [ pkgs.python312 runtimePython pkgs.binutils pkgs.coreutils pkgs.findutils pkgs.gnugrep ];
@@ -41,6 +42,8 @@ PY
   ${runtimePython}/bin/python -c 'import sys; assert sys.version_info[:2] == (3,12)'
   ${runtimePython}/bin/python ${../../scripts/gfx803_python_closure.py} --snapshot \
     ${lib.optionalString (runtimePythonLock != null) "--expect ${runtimePythonLock}"} \
+    ${lib.optionalString (runtimePythonWheelhouse != null) "--archive-dir ${runtimePythonWheelhouse} --archive-out \"$out/share/gfx803/runtime-python-archives.json\""} \
+    ${lib.optionalString (runtimePythonArchiveLock != null) "--archive-lock ${runtimePythonArchiveLock}"} \
     --out "$out/share/gfx803/runtime-python-inputs.json"
   ${runtimePython}/bin/python -m pip install --no-index --no-deps --target "$out/site" "''${wheelFiles[@]}"
   for path in model_executor/layers/libgfx803gemm.so \

@@ -2,8 +2,10 @@
 # Fixed-output input hashes and a complete offline Python build environment
 # must be supplied. Source pin checked against Triton's own llvm-info.json.
 { pkgs ? import <nixpkgs> {}, sourcePlan, schakaHash, tritonHash,
-  llvmRepo, llvmRev, llvmHash, buildPython, buildJobs ? 2 }:
+  llvmRepo, llvmRev, llvmHash, buildPython, buildJobs ? 2,
+  buildPythonLock ? null, buildPythonWheelhouse ? null, buildPythonArchiveLock ? null }:
 let
+  lib = pkgs.lib;
   plan = builtins.fromJSON (builtins.readFile sourcePlan);
   revision = "8fdcf7b1305d0cfc6fc8c1fc7b1bfb5f73494e78";
   tritonRev = plan.sources.TRITON_REF.rev;
@@ -85,7 +87,16 @@ let
     export PATH="${buildPython}/bin:$PATH"
     export CC=clang CXX=clang++
     export PIP_NO_INDEX=1 PIP_DISABLE_PIP_VERSION_CHECK=1 TRITON_OFFLINE_BUILD=1
+    export PYTHONNOUSERSITE=1 PYTHONDONTWRITEBYTECODE=1
+    export CUDA_VISIBLE_DEVICES="" HIP_VISIBLE_DEVICES="" ROCR_VISIBLE_DEVICES=""
+    unset PYTHONPATH PYTHONHOME LD_PRELOAD LD_AUDIT LD_LIBRARY_PATH
     mkdir -p "$out/wheels" "$out/share/gfx803"
+    ${buildPython}/bin/python -c 'import sys; assert sys.version_info[:2] == (3,12)'
+    ${buildPython}/bin/python ${../../scripts/gfx803_python_closure.py} --snapshot \
+      ${lib.optionalString (buildPythonLock != null) "--expect ${buildPythonLock}"} \
+      ${lib.optionalString (buildPythonWheelhouse != null) "--archive-dir ${buildPythonWheelhouse} --archive-out \"$out/share/gfx803/build-python-archives.json\""} \
+      ${lib.optionalString (buildPythonArchiveLock != null) "--archive-lock ${buildPythonArchiveLock}"} \
+      --out "$out/share/gfx803/build-python-inputs.json"
     cp -R --no-preserve=mode,ownership ${patchedSource}/source "$TMPDIR/triton"
     chmod -R u+w "$TMPDIR/triton"
     export GFX803_DONOR="${donor}" GFX803_TRITON_SOURCE="$TMPDIR/triton"
@@ -98,4 +109,5 @@ let
   '';
 in
 assert valid;
+assert buildPythonArchiveLock == null || buildPythonWheelhouse != null;
 { inherit patchedSource llvm wheel; }

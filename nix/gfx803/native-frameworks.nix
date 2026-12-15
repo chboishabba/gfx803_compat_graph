@@ -5,6 +5,7 @@
   eigenRev ? "1d8b82b0740839c0de7f1242a3585e3390ff5f33", eigenHash,
   ortExtraArchiveNames ? [], extraBuildInputs ? [], buildPythonLock ? null,
   buildPythonByComponent ? {}, buildPythonLocks ? {},
+  buildPythonWheelhouses ? {}, buildPythonArchiveLocks ? {},
   buildJobs ? 2 }:
 let
   lib = pkgs.lib;
@@ -53,6 +54,8 @@ let
     && eigenRev == "1d8b82b0740839c0de7f1242a3585e3390ff5f33"
     && lib.all (k: lib.elem k [ "pytorch" "torchvision" "torchaudio" "ort" "vllm" ]) (builtins.attrNames buildPythonByComponent)
     && lib.all (k: lib.elem k [ "pytorch" "torchvision" "torchaudio" "ort" "vllm" ]) (builtins.attrNames buildPythonLocks)
+    && lib.all (k: lib.elem k [ "pytorch" "torchvision" "torchaudio" "ort" "vllm" ]) (builtins.attrNames buildPythonWheelhouses)
+    && lib.all (k: builtins.hasAttr k buildPythonWheelhouses) (builtins.attrNames buildPythonArchiveLocks)
     && builtins.isInt buildJobs && buildJobs > 0;
 
   mk = component: torch:
@@ -61,6 +64,8 @@ let
         needsTorch = torch != null;
         selectedPython = buildPythonByComponent.${component} or buildPython;
         selectedLock = buildPythonLocks.${component} or buildPythonLock;
+        wheelhouse = buildPythonWheelhouses.${component} or null;
+        archiveLock = buildPythonArchiveLocks.${component} or null;
     in pkgs.runCommand "gfx803-${component}-native-wheel-candidate" {
       nativeBuildInputs = (with pkgs; [ bash coreutils findutils git gnugrep gnused gawk
         patch cmake ninja gnumake ccache pkg-config binutils stdenv.cc ]) ++ [ selectedPython ];
@@ -83,6 +88,8 @@ let
       mkdir -p "$out/wheels" "$out/share/gfx803"
       ${selectedPython}/bin/python ${../../scripts/gfx803_python_closure.py} --snapshot \
         ${lib.optionalString (selectedLock != null) "--expect ${selectedLock}"} \
+        ${lib.optionalString (wheelhouse != null) "--archive-dir ${wheelhouse} --archive-out \"$out/share/gfx803/build-python-archives.json\""} \
+        ${lib.optionalString (archiveLock != null) "--archive-lock ${archiveLock}"} \
         --out "$out/share/gfx803/build-python-inputs.json"
       cp -R --no-preserve=mode,ownership "${src}" "$TMPDIR/source"
       chmod -R u+w "$TMPDIR/source"

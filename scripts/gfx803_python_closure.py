@@ -91,17 +91,76 @@ def audit(rows, common, rocm, roots=ROOTS):
                 full_vllm_rocm_extras_qualified=False, release_admitted=False)
 
 
+def archive_inventory(directory, rows):
+    """Bind one compatible wheel archive to each exact installed metadata row.
+
+    This is an archive/metadata correspondence, not installed-file integrity.
+    No dependency resolution, downloading or installation is performed.
+    """
+    from email.parser import BytesParser
+    from zipfile import ZipFile
+    from packaging.tags import sys_tags
+    from packaging.utils import parse_wheel_filename
+
+    require(directory.is_dir(), 'missing offline wheelhouse')
+    supported = set(sys_tags())
+    archives = {}
+    for path in sorted(directory.iterdir()):
+        require(path.is_file() and not path.is_symlink() and path.suffix == '.whl',
+                'unexpected wheelhouse entry: '+path.name)
+        name, version, _, tags = parse_wheel_filename(path.name)
+        require(bool(tags & supported), 'incompatible wheel: '+path.name)
+        require(name in rows and name not in archives, 'extra or duplicate wheel: '+name)
+        with path.open('rb') as f:
+            digest = hashlib.file_digest(f, 'sha256').hexdigest()
+            f.seek(0)
+            with ZipFile(f) as wheel:
+                metadata = [p for p in wheel.namelist() if p.endswith('.dist-info/METADATA')]
+                require(len(metadata) == 1, 'ambiguous wheel metadata: '+path.name)
+                raw = wheel.read(metadata[0])
+        msg = BytesParser().parsebytes(raw)
+        require(len(msg.get_all('Name', [])) == 1 and len(msg.get_all('Version', [])) == 1,
+                'missing or ambiguous wheel identity: '+path.name)
+        require(canonicalize_name(msg['Name']) == name and str(version) == rows[name]['version']
+                and msg['Version'] == rows[name]['version'], 'wheel version/identity mismatch: '+name)
+        normalized = raw.decode('utf-8').replace('\r\n', '\n').replace('\r', '\n')
+        require(hashlib.sha256(normalized.encode()).hexdigest() == rows[name]['metadata_sha256'],
+                'wheel metadata differs from selected environment: '+name)
+        archives[name] = dict(filename=path.name, sha256=digest, version=str(version),
+                              metadata_sha256=rows[name]['metadata_sha256'])
+    require(set(archives) == set(rows), 'wheelhouse missing selected distributions: '+
+            ', '.join(sorted(set(rows)-set(archives))))
+    return dict(schema='gfx803.python-wheel-archive-lock.v1', archives=archives,
+                installed_file_integrity_verified=False, release_admitted=False)
+
+
+def verify_archive_lock(directory, rows, expected=None):
+    lock = archive_inventory(directory, rows)
+    if expected is not None:
+        require(lock == expected, 'wheel archive lock differs from selected bytes')
+    return lock
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--common', type=Path)
     p.add_argument('--rocm', type=Path)
     p.add_argument('--snapshot', action='store_true')
     p.add_argument('--expect', type=Path)
+    p.add_argument('--archive-dir', type=Path)
+    p.add_argument('--archive-lock', type=Path)
+    p.add_argument('--archive-out', type=Path)
     p.add_argument('--out', type=Path)
     a = p.parse_args()
     rows = inventory(md.distributions())
     if a.expect:
         require(json.loads(a.expect.read_text()) == rows, 'Python environment differs from exact snapshot')
+    require((a.archive_dir is None) == (a.archive_out is None), 'archive directory and output must be paired')
+    require(a.archive_lock is None or a.archive_dir is not None, 'archive lock requires wheelhouse')
+    if a.archive_dir:
+        lock = verify_archive_lock(a.archive_dir, rows, json.loads(a.archive_lock.read_text()) if a.archive_lock else None)
+        with a.archive_out.open('x') as f:
+            json.dump(lock, f, indent=2, sort_keys=True); f.write('\n')
     if a.snapshot:
         doc = rows
     else:

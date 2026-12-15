@@ -61,3 +61,9 @@ independent clean Nix client, with the intended cache key already trusted.
 It is CPU-only, bounded and resumable, and does not modify live links.
 The runner's result does not self-certify independent client provenance.
 The two added QI backing/admission patches are also excluded from deployment.
+
+## Python archive correspondence and Triton lock continuation
+
+The existing Python closure auditor now supports `--archive-dir WHEELHOUSE --archive-out RECEIPT` with optional `--archive-lock EXPECTED` on the exact selected interpreter. It refuses missing, extra, duplicate, incompatible or metadata-mismatched wheels and records archive SHA-256. Use distinct offline wheelhouses per environment, containing exactly the distributions in its snapshot. The receipt verifies wheel archive/metadata correspondence, not installed-file integrity or Nix package derivation equivalence. Nix-built packages whose metadata does not match the archive are refused rather than substituted. No resolver or network operation.
+
+Frameworks accept `buildPythonWheelhouses` and `buildPythonArchiveLocks` by component. Triton now snapshots its selected Python, with `tritonBuildPythonLock`, `tritonBuildPythonWheelhouse`, `tritonBuildPythonArchiveLock` factory inputs. Final assembly accepts `runtimePythonWheelhouse` and `runtimePythonArchiveLock`. Omitted locks remain candidate-only, not qualification. Actual resolved archives and hashes remain acquisition obligations. Nix evaluation/build not performed.
