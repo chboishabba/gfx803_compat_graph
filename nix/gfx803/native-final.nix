@@ -17,6 +17,7 @@ pkgs.runCommand "gfx803-native-runtime-candidate" {
   export HOME="$TMPDIR" PYTHONNOUSERSITE=1 PYTHONDONTWRITEBYTECODE=1
   export PIP_NO_INDEX=1 PIP_DISABLE_PIP_VERSION_CHECK=1
   export CUDA_VISIBLE_DEVICES="" HIP_VISIBLE_DEVICES="" ROCR_VISIBLE_DEVICES=""
+  export TORCH_BLAS_PREFER_HIPBLASLT=0
   unset LD_PRELOAD LD_AUDIT LD_LIBRARY_PATH PYTHONPATH
   mkdir -p "$out/site" "$out/share/gfx803"
   cp ${wheelMap} "$out/share/gfx803/wheel-owners.json"
@@ -95,17 +96,17 @@ compiler_root = pathlib.Path(receipt["bootstrap"]).resolve().parent
 families = {"libhsa-runtime64": "runtime", "libhsakmt": "runtime", "libamdhip64": "runtime",
             "libhiprtc": "runtime", "libhiprtc-builtins": "runtime", "librocblas": "rocblas", "libMIOpen": "miopen",
             "librocsolver": "rocsolver", "libmigraphx": "migraphx", "libgfx803_sgemm_shim": "shim"}
-for owner in ("rocrand", "hiprand", "rocfft", "hipfft", "rocsparse", "hipsparse", "hipblas", "hipsolver"):
+for owner in ("rocrand", "hiprand", "rocfft", "hipfft", "rocsparse", "hipsparse", "hipblas", "hipsolver", "hipblaslt", "hipfile"):
     stem = "lib" + owner
     if owner in owners:
         families[stem] = owner
-for stem, owner in (("librocm-core", "rocmCore"), ("libamd_smi", "amdsmi"), ("librocm_smi64", "rocmSmi")):
+for stem, owner in (("librocm-core", "rocmCore"), ("libamd_smi", "amdsmi"), ("librocm_smi64", "rocmSmi"), ("librocprofiler-register", "rocprofilerRegister")):
     if owner in owners:
         families[stem] = owner
 required = {"runtime", "rocblas", "miopen", "rocsolver", "migraphx", "shim"}
 ancillary = {"rocrand", "rocprim", "hiprand", "hipblasCommon", "hipcub", "rocthrust",
              "rocfft", "hipfft", "rocsparse", "hipsparse", "hipblas", "hipsolver",
-             "rocmCore", "amdsmi", "rocminfo", "rocmSmi"}
+             "rocmCore", "amdsmi", "rocminfo", "rocmSmi", "rocprofilerRegister", "hipfile", "hipblaslt"}
 assert set(owners) in (required, required | ancillary)
 targets = [out / "site/torch/lib/libtorch_hip.so", prefix / "lib/libmigraphx.so",
            prefix / "lib/libgfx803_sgemm_shim.so"]

@@ -13,16 +13,23 @@ let
     leaveDotGit = false;
   };
   sdk = "${compilerRoot}/core-10.1";
-  mk = { name, blob, marker, flags ? [], inputs ? [], check ? "" }:
-    pkgs.runCommand "gfx803-${name}-native-system-candidate" {
+  mk = { name, blob, marker, flags ? [], inputs ? [], check ? "", parentOwners ? {}, runtimeRequired ? true }:
+    let
+      view = if !runtimeRequired then sdk else import ./native-prefix.nix {
+        inherit pkgs;
+        bootstrapPrefix = sdk;
+        components = parentOwners // { runtime = nativeRuntime; };
+      };
+      prefixes = lib.concatStringsSep ";" (map toString (builtins.attrValues parentOwners ++ [ view ]));
+    in pkgs.runCommand "gfx803-${name}-native-system-candidate" {
       nativeBuildInputs = with pkgs; [ cmake ninja git coreutils pkg-config python312 stdenv.cc ];
-      buildInputs = inputs;
+      buildInputs = inputs ++ builtins.attrValues parentOwners;
       dontStrip = true;
       dontPatchELF = true;
     } ''
       set -euo pipefail
       export HOME="$TMPDIR" CMAKE_POLICY_VERSION_MINIMUM=3.5
-      export ROCM_PATH="${sdk}" HIP_PATH="${nativeRuntime}"
+      export ROCM_PATH="${view}" HIP_PATH="${view}"
       export CC="${sdk}/llvm/bin/clang" CXX="${sdk}/llvm/bin/clang++"
       export CUDA_VISIBLE_DEVICES="" HIP_VISIBLE_DEVICES="" ROCR_VISIBLE_DEVICES=""
       export PYTHONNOUSERSITE=1 PIP_NO_INDEX=1
@@ -32,7 +39,7 @@ let
       chmod -R u+w "$TMPDIR/source"
       cmake -S "$TMPDIR/source" -B "$TMPDIR/build" -G Ninja \
         -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$out" -DCMAKE_INSTALL_LIBDIR=lib \
-        "-DCMAKE_PREFIX_PATH=${nativeRuntime};${sdk}" -DFETCHCONTENT_FULLY_DISCONNECTED=ON \
+        "-DCMAKE_PREFIX_PATH=${prefixes}" -DFETCHCONTENT_FULLY_DISCONNECTED=ON \
         -DBUILD_SHARED_LIBS=ON -DBUILD_TESTS=OFF -DBUILD_TESTING=OFF \
         ${lib.escapeShellArgs flags}
       cmake --build "$TMPDIR/build" -j${toString buildJobs} 2>&1 | tee "$out/share/gfx803/build.log"
@@ -45,7 +52,7 @@ let
     '';
   rocmCore = mk {
     name = "rocm-core"; blob = "2442ddbb9726c98775913335224c53a128567b15";
-    marker = "lib/librocm-core.so"; flags = [ "-DROCM_VERSION=10.1.0" "-DROCM_LIBPATCH_VERSION=0" "-DDISABLE_CPACK=ON" ];
+    marker = "lib/librocm-core.so"; runtimeRequired = false; flags = [ "-DROCM_VERSION=10.1.0" "-DROCM_LIBPATCH_VERSION=0" "-DDISABLE_CPACK=ON" ];
     check = ''test "$(cat "$out/.info/version")" = 10.1.0'';
   };
   amdsmi = mk {
@@ -68,7 +75,24 @@ let
     marker = "lib/librocm_smi64.so";
     inputs = [ pkgs.libdrm ];
   };
+  rocprofilerRegister = mk {
+    name = "rocprofiler-register"; blob = "b01485ac269664cbfb8fdcd05bcc495415fc3ef0";
+    marker = "lib/librocprofiler-register.so"; runtimeRequired = false;
+    inputs = [ pkgs.glog pkgs.fmt ];
+    flags = [ "-DROCPROFILER_REGISTER_BUILD_GLOG=OFF" "-DROCPROFILER_REGISTER_BUILD_FMT=OFF"
+      "-DROCPROFILER_REGISTER_BUILD_TESTS=OFF" "-DROCPROFILER_REGISTER_BUILD_SAMPLES=OFF" ];
+  };
+  hipfile = mk {
+    name = "hipfile"; blob = "6cfebbb340421b23aed5239fb79d841b519b04df";
+    marker = "lib/libhipfile.so";
+    parentOwners = { inherit rocmCore rocprofilerRegister; };
+    inputs = [ nativeRuntime ];
+    flags = [ "-DROCM_VERSION=10.1.0" "-DCMAKE_HIP_ARCHITECTURES=gfx803"
+      "-DCMAKE_HIP_COMPILER=${sdk}/llvm/bin/clang++"
+      "-DAIS_INSTALL_EXAMPLES=OFF" "-DAIS_INSTALL_TOOLS=OFF"
+      "-DAIS_INSTALL_TESTS=OFF" "-DHIPFILE_ROCPROFILER_REGISTER=ON" ];
+  };
 in
 assert pin.repo == "ROCm/rocm-systems";
 assert pin.rev == "7da43026e4f2ef7600433c38c820732f7a205d22";
-{ inherit rocmCore amdsmi rocminfo rocmSmi; }
+{ inherit rocmCore amdsmi rocminfo rocmSmi rocprofilerRegister hipfile; }

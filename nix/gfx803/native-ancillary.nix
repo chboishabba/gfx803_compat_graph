@@ -1,6 +1,6 @@
 # First ancillary owners required by the source-native SDK lane.
 # Schaka's Docker base supplied these; no historical binary equivalence.
-{ pkgs, sourcePlan, librariesHash, compilerRoot, nativeRuntime, nativeBlas ? null, nativeSolver ? null, rocfftSqliteHash ? null, buildJobs ? 2 }:
+{ pkgs, sourcePlan, librariesHash, compilerRoot, nativeRuntime, nativeBlas ? null, nativeSolver ? null, rocfftSqliteHash ? null, systemOwners ? {}, buildJobs ? 2 }:
 let
   lib = pkgs.lib;
   plan = builtins.fromJSON (builtins.readFile sourcePlan);
@@ -13,7 +13,7 @@ let
     leaveDotGit = false;
   };
   sdk = "${compilerRoot}/core-10.1";
-  mk = { name, blob, marker, parentOwners ? {}, flags ? [], hip ? true, preConfigure ? "", extraInputs ? [] }:
+  mk = { name, blob, marker, parentOwners ? {}, flags ? [], hip ? true, preConfigure ? "", extraInputs ? [], target ? "gfx803" }:
     let
       parents = builtins.attrValues parentOwners;
       view = import ./native-prefix.nix {
@@ -45,7 +45,7 @@ let
       cmake -S "${src}/projects/${name}" -B "$TMPDIR/build" -G Ninja \
         -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$out" -DCMAKE_INSTALL_LIBDIR=lib \
         "-DCMAKE_PREFIX_PATH=${prefixes}" -DFETCHCONTENT_FULLY_DISCONNECTED=ON \
-        -DGPU_TARGETS=gfx803 -DAMDGPU_TARGETS=gfx803 \
+        -DGPU_TARGETS=${target} -DAMDGPU_TARGETS=${target} \
         -DBUILD_TEST=OFF -DBUILD_TESTING=OFF -DBUILD_BENCHMARK=OFF \
         ${lib.escapeShellArgs flags} \
         ${lib.optionalString (name == "rocfft") ''"-DFETCHCONTENT_SOURCE_DIR_SQLITE_LOCAL=$TMPDIR/sqlite"''}
@@ -54,7 +54,8 @@ let
       test -f "$out/${marker}"
       printf '%s\n' "${pin.rev}" > "$out/share/gfx803/upstream-revision"
       printf '%s\n' "${blob}" > "$out/share/gfx803/cmake-blob"
-      printf '%s\n' 'prospective native ancillary; no GPU qualification' > "$out/share/gfx803/ADMISSION"
+      printf '%s\n' '${target}' > "$out/share/gfx803/configured-target"
+      printf '%s\n' '${if name == "hipblaslt" then "host ABI candidate only; no gfx803 hipBLASLt device execution" else "prospective native ancillary; no GPU qualification"}' > "$out/share/gfx803/ADMISSION"
     '';
   rocrand = mk { name = "rocrand"; blob = "9e8d0526b889584f8bf177d41bce08bae1968e12";
     marker = "lib/librocrand.so"; flags = [ "-DBUILD_SHARED_LIBS=ON" "-DBUILD_FORTRAN_WRAPPER=OFF" ]; };
@@ -113,7 +114,24 @@ let
       "-DHIPSOLVER_FIND_PACKAGE_LAPACK_CONFIG=OFF" "-DBUILD_CLIENTS_TESTS=OFF"
       "-DBUILD_CLIENTS_BENCHMARKS=OFF" "-DBUILD_CLIENTS_SAMPLES=OFF" ];
   };
+  # The reviewed Torch build requires the hipBLASLt ABI even though the
+  # original gfx803 configuration does not admit its device kernels.
+  # Build the genuine host implementation, not fabricated API stubs.
+  # gfx942 is a supported metadata target for the host-only build.
+  hipblaslt = assert systemOwners != {} && nativeBlas != null && nativeSolver != null; mk {
+    name = "hipblaslt"; blob = "0e77bbf27c3c9cc8fd903eaacb114389c2fe1e86";
+    marker = "lib/libhipblaslt.so"; target = "gfx942";
+    parentOwners = { inherit hipblasCommon hipblas; rocblas = nativeBlas; rocsolver = nativeSolver; } // systemOwners;
+    extraInputs = with pkgs; [ msgpack boost ];
+    flags = [ "-DHIPBLASLT_ENABLE_HOST=ON" "-DTENSILELITE_ENABLE_HOST=ON"
+      "-DHIPBLASLT_ENABLE_DEVICE=OFF" "-DHIPBLASLT_ENABLE_EXTOPS=OFF"
+      "-DHIPBLASLT_ENABLE_MATRIX_TRANSFORM=OFF" "-DHIPBLASLT_ENABLE_CLIENT=OFF"
+      "-DHIPBLASLT_ENABLE_FETCH=OFF" "-DHIPBLASLT_BUNDLE_PYTHON_DEPS=OFF"
+      "-DHIPBLASLT_ENABLE_ROCROLLER=OFF" "-DHIPBLASLT_ENABLE_MARKER=OFF"
+      "-DHIPBLASLT_ENABLE_OPENMP=OFF" "-DTENSILELITE_BUILD_TESTING=OFF"
+      "-DTENSILELITE_ENABLE_CLIENT=OFF" ];
+  };
 in
 assert pin.repo == "ROCm/rocm-libraries";
 assert pin.rev == "39d8d60365d2272a5366f76ccb3bfba24b219eaf";
-{ inherit rocrand rocprim hiprand hipblasCommon hipcub rocthrust rocfft hipfft rocsparse hipsparse hipblas hipsolver; }
+{ inherit rocrand rocprim hiprand hipblasCommon hipcub rocthrust rocfft hipfft rocsparse hipsparse hipblas hipsolver hipblaslt; }

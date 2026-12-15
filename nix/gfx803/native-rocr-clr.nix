@@ -1,7 +1,7 @@
 # Source-native ROCr/CLR bootstrap, using Schaka's exact ordered recipe.
 # Separate patched-source and compiled-candidate outputs. No GPU or activation.
 { pkgs ? import <nixpkgs> {}, sourcePlan, schakaHash, systemsHash, rocmStore, nativeCompilerRoot ? null,
-  buildJobs ? 2 }:
+  bootstrapOwners ? {}, buildJobs ? 2 }:
 let
   plan = builtins.fromJSON (builtins.readFile sourcePlan);
   schakaRev = "8fdcf7b1305d0cfc6fc8c1fc7b1bfb5f73494e78";
@@ -27,6 +27,8 @@ let
     leaveDotGit = false;
   };
   sdk = if nativeCompilerRoot == null then builtins.storePath rocmStore else nativeCompilerRoot;
+  compilerView = if nativeCompilerRoot == null || bootstrapOwners == {} then "${sdk}/core-10.1" else
+    import ./native-prefix.nix { inherit pkgs; bootstrapPrefix = "${sdk}/core-10.1"; components = bootstrapOwners; };
   python = pkgs.python312.withPackages (ps: [ ps.cppheaderparser ]);
   helper = ../../scripts/gfx803_native_rocr_recipe.py;
   common = with pkgs; [ bash coreutils findutils git gnugrep gnused gawk
@@ -54,7 +56,7 @@ let
     nativeBuildInputs = common ++ [ pkgs.cmake pkgs.gnumake pkgs.pkg-config
       pkgs.ninja pkgs.stdenv.cc pkgs.xxd python ];
     buildInputs = with pkgs; [ numactl libdrm elfutils libGL xorg.libX11
-      libglvnd xorg.libXext xorg.libXrandr xorg.libXi zlib ];
+      libglvnd xorg.libXext xorg.libXrandr xorg.libXi zlib ] ++ builtins.attrValues bootstrapOwners;
     dontStrip = true;
     dontPatchELF = true;
   } ''
@@ -66,7 +68,7 @@ let
     cp ${patchedSource}/share/gfx803/{build.sh,source-owners.json,patch.log,rocm-systems-revision} "$out/share/gfx803/"
     export GFX803_SYSTEMS_SOURCE="$TMPDIR/systems" GFX803_DONOR="${schaka}"
     export GFX803_NATIVE_PREFIX="$out"
-    export GFX803_BOOTSTRAP_PREFIX="${sdk}/core-10.1"
+    export GFX803_BOOTSTRAP_PREFIX="${compilerView}"
     export BUILD_PARALLEL_LEVEL=${toString buildJobs}
     export ROCM_PATH="$GFX803_BOOTSTRAP_PREFIX" HIP_PATH="$GFX803_BOOTSTRAP_PREFIX"
     test -x "$ROCM_PATH/bin/hipcc"

@@ -19,6 +19,7 @@ let
   runtime = import ./native-rocr-clr.nix (common // {
     inherit rocmStore nativeCompilerRoot;
     systemsHash = sourceHashes.systems;
+    bootstrapOwners = builtins.intersectAttrs { rocmCore = null; rocprofilerRegister = null; } systemsAncillary;
   });
   libraries = import ./native-libraries.nix (common // {
     inherit rocmStore nativeCompilerRoot;
@@ -45,6 +46,7 @@ let
     nativeRuntime = runtime.candidate;
     nativeBlas = libraries.rocblas;
     nativeSolver = libraries.rocsolver;
+    systemOwners = builtins.intersectAttrs { rocmCore = null; amdsmi = null; rocprofilerRegister = null; } systemsAncillary;
   };
   systemsAncillary = if !useNativeSdk then {} else import ./native-systems-ancillary.nix {
     inherit pkgs sourcePlan buildJobs;

@@ -22,6 +22,8 @@ FAMILIES = {
     'hipblas': ('libhipblas',), 'hipsolver': ('libhipsolver',),
     'rocmCore': ('librocm-core',), 'amdsmi': ('libamd_smi',),
     'rocmSmi': ('librocm_smi64',), 'rocminfo': (),
+    'rocprofilerRegister': ('librocprofiler-register',), 'hipfile': ('libhipfile',),
+    'hipblaslt': ('libhipblaslt',),
 }
 
 
