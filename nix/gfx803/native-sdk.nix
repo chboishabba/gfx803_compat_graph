@@ -8,6 +8,8 @@ let
     url = "https://github.com/${lock.sources.${name}.repo}.git";
     rev = lock.sources.${name}.rev;
     hash = sourceHashes.${name};
+    fetchSubmodules = false;
+    leaveDotGit = false;
   };
   llvmSource = fetch "llvm";
   spirv = fetch "spirv";

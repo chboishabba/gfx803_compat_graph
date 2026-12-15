@@ -21,16 +21,22 @@ let
     url = "https://github.com/Schaka/rocm-gfx803.git";
     rev = revision;
     hash = schakaHash;
+    fetchSubmodules = false;
+    leaveDotGit = false;
   };
   libraries = pkgs.fetchgit {
     url = "https://github.com/ROCm/rocm-libraries.git";
     rev = librariesRev;
     hash = librariesHash;
+    fetchSubmodules = false;
+    leaveDotGit = false;
   };
   migraphx = pkgs.fetchgit {
     url = "https://github.com/ROCm/AMDMIGraphX.git";
     rev = migraphxRev;
     hash = migraphxHash;
+    fetchSubmodules = false;
+    leaveDotGit = false;
   };
   sdk = builtins.storePath rocmStore;
   helper = ../../scripts/gfx803_native_library_recipe.py;

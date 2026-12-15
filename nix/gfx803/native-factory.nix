@@ -13,6 +13,8 @@ let
     url = "https://github.com/Schaka/rocm-gfx803.git";
     rev = rev;
     hash = sourceHashes.schaka;
+    fetchSubmodules = false;
+    leaveDotGit = false;
   };
   runtime = import ./native-rocr-clr.nix (common // {
     inherit rocmStore;

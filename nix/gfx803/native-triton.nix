@@ -18,17 +18,22 @@ let
     url = "https://github.com/Schaka/rocm-gfx803.git";
     rev = revision;
     hash = schakaHash;
+    fetchSubmodules = false;
+    leaveDotGit = false;
   };
   triton = pkgs.fetchgit {
     url = "https://github.com/triton-lang/triton.git";
     rev = tritonRev;
     hash = tritonHash;
     fetchSubmodules = true;
+    leaveDotGit = false;
   };
   llvmSource = pkgs.fetchgit {
     url = "https://github.com/${llvmRepo}.git";
     rev = llvmRev;
     hash = llvmHash;
+    fetchSubmodules = false;
+    leaveDotGit = false;
   };
   helper = ../../scripts/gfx803_native_triton_recipe.py;
   common = with pkgs; [ bash coreutils findutils git gnugrep gnused gawk binutils python312 ];

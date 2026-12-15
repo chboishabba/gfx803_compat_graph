@@ -16,11 +16,15 @@ let
     url = "https://github.com/Schaka/rocm-gfx803.git";
     rev = schakaRev;
     hash = schakaHash;
+    fetchSubmodules = false;
+    leaveDotGit = false;
   };
   systems = pkgs.fetchgit {
     url = "https://github.com/ROCm/rocm-systems.git";
     rev = systemsRev;
     hash = systemsHash;
+    fetchSubmodules = false;
+    leaveDotGit = false;
   };
   sdk = builtins.storePath rocmStore;
   python = pkgs.python312.withPackages (ps: [ ps.cppheaderparser ]);
