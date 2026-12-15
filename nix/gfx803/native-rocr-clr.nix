@@ -69,6 +69,9 @@ let
     test -x "$ROCM_PATH/llvm/bin/clang++"
     export HIP_CLANG_PATH="$ROCM_PATH/llvm/bin"
     unset LD_PRELOAD LD_AUDIT LD_LIBRARY_PATH PYTHONPATH
+    # Schaka invokes make directly after cmake, so do not allow a Nix
+    # environment generator default to select Ninja.
+    export CMAKE_GENERATOR="Unix Makefiles"
     export CMAKE_PREFIX_PATH="$GFX803_BOOTSTRAP_PREFIX"
     export PATH="${python}/bin:$ROCM_PATH/bin:$HIP_CLANG_PATH:$PATH"
     (
