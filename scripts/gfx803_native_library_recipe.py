@@ -141,12 +141,17 @@ def audit(component, out, dependencies):
         linked.append(str(dep))
     if component == "rocsolver":
         require(any(Path(p).name.startswith("librocblas.so") for p in linked), "rocSOLVER did not load selected rocBLAS")
+    revision = (share / "upstream-revision").read_text().strip()
+    require(re.fullmatch(r"[0-9a-f]{40}", revision) is not None, "invalid upstream source revision")
     receipt = {"schema": "gfx803.native-library-candidate.v1", "component": component,
+               "upstream_repository": "ROCm/rocm-libraries", "upstream_revision": revision,
                "source_repository": "Schaka/rocm-gfx803", "source_revision": REV,
                "library_sha256": digest(lib), "library": str(lib), "linked_dependencies": linked,
                "dependency_owners": {k: str(v) for k, v in owners.items()},
                "source_owners": json.loads((share / "source-owners.json").read_text()),
                "build_recipe_sha256": digest(share / "build.sh"), "build_log_sha256": digest(share / "build.log"),
+               "patch_log_sha256": digest(share / "patch.log"),
+               "dynamic_sha256": digest(share / "dynamic.txt"), "ldd_sha256": digest(share / "ldd.txt"),
                "native_component_built": True, "native_sdk_built": False, "gpu_executed": False, "release_admitted": False}
     with (share / "receipt.json").open("x") as stream:
         json.dump(receipt, stream, sort_keys=True, indent=2)
