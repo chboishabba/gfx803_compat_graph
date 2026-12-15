@@ -3,7 +3,8 @@
 # compiler SDK and explicit offline dependency inputs. No Docker build or GPU.
 { pkgs ? import <nixpkgs> {}, sourcePlan, sourceHashes, rocmStore, miopenDeps,
   tritonLLVM, tritonBuildPython, extraLibraryBuildInputs ? [], buildJobs ? 2,
-  migraphxInputs ? null, frameworkInputs ? null, finalPython ? null }:
+  migraphxInputs ? null, frameworkInputs ? null, finalPython ? null,
+  sdkSourceHashes ? null }:
 let
   plan = builtins.fromJSON (builtins.readFile sourcePlan);
   rev = "8fdcf7b1305d0cfc6fc8c1fc7b1bfb5f73494e78";
@@ -41,24 +42,28 @@ let
   };
   libraryPrefix = compose owners;
   migraphx = if migraphxInputs == null then null else
-    import ./native-migraphx.nix ({
+    import ./native-migraphx.nix (migraphxInputs // {
       inherit pkgs sourcePlan buildJobs;
       schakaHash = sourceHashes.schaka;
       patchedSource = libraries.migraphxPatchedSource;
       buildPrefix = libraryPrefix;
-    } // migraphxInputs);
+    });
   frameworkPrefix = if migraphx == null then null else
     compose (owners // { inherit migraphx; shim = shim; });
   frameworks = if frameworkInputs == null then null else
-    import ./native-frameworks.nix ({
+    import ./native-frameworks.nix (frameworkInputs // {
       inherit pkgs sourcePlan sourceHashes buildJobs;
       buildPrefix = frameworkPrefix;
-    } // frameworkInputs);
+    });
   final = if finalPython == null then null else import ./native-final.nix {
     inherit pkgs;
     prefix = frameworkPrefix;
     runtimePython = finalPython;
     wheels = frameworks // { triton = triton.wheel; };
+  };
+  prospectiveSdk = if sdkSourceHashes == null then null else import ./native-sdk.nix {
+    inherit pkgs buildJobs;
+    sourceHashes = sdkSourceHashes;
   };
   triton = import ./native-triton.nix (common // {
     tritonHash = sourceHashes.triton;
@@ -87,4 +92,5 @@ assert finalPython == null || frameworkInputs != null;
 } // (if migraphx == null then {} else { inherit migraphx frameworkPrefix; })
   // (if frameworks == null then {} else frameworks)
   // (if final == null then {} else { runtimeCandidate = final; })
+  // (if prospectiveSdk == null then {} else { nativeCompilerCandidate = prospectiveSdk.candidate; })
 # No stable release or GPU activation is exposed. Compiler SDK remains imported.
