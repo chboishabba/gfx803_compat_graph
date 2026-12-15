@@ -42,10 +42,14 @@ def replace_exact(source, old, new, count):
     return source.replace(old, new)
 
 
-def relocate(source):
+def relocate(source, native=False):
     source = replace_exact(source, "SHIM=/opt/rocm/lib/libgfx803_sgemm_shim.so",
                            'SHIM="$GFX803_SHIM_OUTPUT"', 1)
-    source = replace_exact(source, "/opt/rocm", "$ROCM_PATH", 3)
+    if native:
+        source = replace_exact(source, "-I/opt/rocm/include", '-I"$GFX803_NATIVE_BLAS/include" -I"$GFX803_NATIVE_RUNTIME/include" -I"$ROCM_PATH/include"', 1)
+        source = replace_exact(source, "-L/opt/rocm/lib -Wl,-rpath,/opt/rocm/lib", '-L"$GFX803_NATIVE_BLAS/lib" -Wl,-rpath,"$GFX803_NATIVE_BLAS/lib"', 1)
+    else:
+        source = replace_exact(source, "/opt/rocm", "$ROCM_PATH", 3)
     source = replace_exact(source, "/patches/rocblas/sgemm-shim/",
                            "$GFX803_SHIM_SOURCE/", 2)
     source = replace_exact(source, "\nhipcc ", '\n"$GFX803_HIPCC" ', 1)
@@ -58,7 +62,7 @@ def relocate(source):
     return source
 
 
-def stage(source_map, out):
+def stage(source_map, out, native=False):
     source_map = json.loads(Path(source_map).read_text())
     require(set(source_map) == set(OWNERS), "exact original file inventory required")
     originals = {}
@@ -66,7 +70,7 @@ def stage(source_map, out):
         raw = Path(source_map[name]).read_bytes()
         require(git_blob(raw) == expected, "original source blob changed: " + name)
         originals[name] = raw
-    recipe = relocate(originals["scripts/build/sgemm-shim.sh"].decode("utf-8"))
+    recipe = relocate(originals["scripts/build/sgemm-shim.sh"].decode("utf-8"), native=native)
     out = Path(out)
     out.mkdir(parents=True, exist_ok=False)
     for name, raw in originals.items():
@@ -90,9 +94,11 @@ def unique_tool(root, relative_paths):
     return paths[0]
 
 
-def linked_dependencies(text, rocm_root, expected_blas):
+def linked_dependencies(text, rocm_root, expected_blas, native_runtime=None):
     root = Path(rocm_root).resolve(strict=True)
     found = set()
+    blas = Path(expected_blas).resolve(strict=True)
+    runtime = Path(native_runtime).resolve(strict=True) if native_runtime else root
     for line in text.splitlines():
         require("not found" not in line, "unresolved library: " + line)
         match = re.search(r"(?:=>\s*)?(/\S+)\s+\(0x[0-9a-fA-F]+\)", line)
@@ -102,16 +108,19 @@ def linked_dependencies(text, rocm_root, expected_blas):
             continue
         p = Path(match[1]).resolve(strict=True)
         require(p.is_relative_to("/nix/store"), "non-Nix loader dependency: " + str(p))
-        if p.name.startswith(("librocblas", "libamdhip64", "libhsa-runtime64",
-                              "libhiprtc", "libhsakmt", "libamd_comgr")):
-            require(p.is_relative_to(root), "mixed ROCm SDK dependency: " + str(p))
+        if p.name.startswith("librocblas"):
+            require(p == blas, "wrong rocBLAS ELF: " + str(p))
+        elif p.name.startswith(("libamdhip64", "libhsa-runtime64", "libhiprtc", "libhsakmt")):
+            require(p.is_relative_to(runtime), "mixed ROCm runtime dependency: " + str(p))
+        elif p.name.startswith("libamd_comgr"):
+            require(p.is_relative_to(root), "mixed ROCm compiler dependency: " + str(p))
         found.add(p)
     require(Path(expected_blas).resolve(strict=True) in found,
             "new shim did not link selected rocBLAS")
     return sorted(map(str, found))
 
 
-def audit(out, rocm_root, compiler):
+def audit(out, rocm_root, compiler, native_blas=None, native_runtime=None):
     out = Path(out)
     root = Path(rocm_root).resolve(strict=True)
     share = out / "share/gfx803"
@@ -121,8 +130,9 @@ def audit(out, rocm_root, compiler):
     require(json.loads((share / "source-owners.json").read_text()) == OWNERS,
             "source inventory changed")
     require(lib.is_file() and lib.stat().st_size > 0, "no compiled shim")
-    deps = linked_dependencies((share / "ldd.txt").read_text(), root,
-                               root / "core-10.1/lib/librocblas.so")
+    require(bool(native_blas) == bool(native_runtime), "both native dependency owners required")
+    expected_blas = (Path(native_blas) / "lib/librocblas.so" if native_blas else root / "core-10.1/lib/librocblas.so")
+    deps = linked_dependencies((share / "ldd.txt").read_text(), root, expected_blas, native_runtime)
     doc = {
         "schema": "gfx803.native-sgemm-shim-candidate.v1",
         "source_repository": "Schaka/rocm-gfx803",
@@ -138,6 +148,8 @@ def audit(out, rocm_root, compiler):
         "ldd_sha256": sha(share / "ldd.txt"),
         "linked_dependencies": deps,
         "bootstrap_imported_sdk": True,
+        "native_blas": str(Path(native_blas).resolve(strict=True)) if native_blas else None,
+        "native_runtime": str(Path(native_runtime).resolve(strict=True)) if native_runtime else None,
         "native_component_built": True,
         "gpu_executed": False,
         "release_admitted": False,
@@ -153,6 +165,7 @@ def main():
     q = sp.add_parser("stage")
     q.add_argument("--source-map", required=True, type=Path)
     q.add_argument("--out", required=True, type=Path)
+    q.add_argument("--native", action="store_true")
     q = sp.add_parser("tool")
     q.add_argument("--rocm-root", required=True, type=Path)
     q.add_argument("paths", nargs="+")
@@ -160,13 +173,15 @@ def main():
     q.add_argument("--out", required=True, type=Path)
     q.add_argument("--rocm-root", required=True, type=Path)
     q.add_argument("--compiler", required=True, type=Path)
+    q.add_argument("--native-blas", type=Path)
+    q.add_argument("--native-runtime", type=Path)
     a = p.parse_args()
     if a.action == "stage":
-        stage(a.source_map, a.out)
+        stage(a.source_map, a.out, native=a.native)
     elif a.action == "tool":
         print(unique_tool(a.rocm_root, a.paths))
     else:
-        audit(a.out, a.rocm_root, a.compiler)
+        audit(a.out, a.rocm_root, a.compiler, a.native_blas, a.native_runtime)
 
 
 if __name__ == "__main__":
