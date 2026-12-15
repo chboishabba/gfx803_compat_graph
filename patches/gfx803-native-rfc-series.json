@@ -68,7 +68,8 @@
       "gfx803-sdma-v3-shutdown-observation-candidate.patch",
       "gfx803-vi-atc-vmid-ownership-candidate.patch",
       "gfx803-vi-atc-process-backing-join-candidate.patch",
-      "gfx803-vi-native-vmid-tlb-consumer-join-candidate.patch"
+      "gfx803-vi-native-vmid-tlb-consumer-join-candidate.patch",
+      "gfx803-polaris10-rlc-queue-reversible-stop-candidate.patch"
     ],
     "qualification_patches": [
       "gfx803-tlb-fence-failure-consumer-rfc.patch",
