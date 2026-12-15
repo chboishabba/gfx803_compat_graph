@@ -45,7 +45,7 @@ diff --git a/drivers/gpu/drm/amd/amdkfd/kfd_device_queue_manager.c b/drivers/gpu
  	ret = set_pasid_vmid_mapping(dqm, 0, qpd->vmid);
  	if (ret && dqm->dev->adev->family == AMDGPU_FAMILY_VI) {
  		amdgpu_amdkfd_gpuvm_record_retirement_error(qpd_to_pdd(qpd)->process->kgd_process_info, ret);
-@@ -1585,10 +1596,15 @@
+@@ -1585,10 +1596,16 @@
  				dqm->dev->adev,
  				qpd->vmid,
  				qpd->page_table_base);
@@ -53,8 +53,9 @@ diff --git a/drivers/gpu/drm/amd/amdkfd/kfd_device_queue_manager.c b/drivers/gpu
 -	}
 -
 -	/* Take a safe reference to the mm_struct, which may otherwise
-+		ret = kfd_flush_tlb(pdd);
-+		if (ret && dqm->dev->adev->family == AMDGPU_FAMILY_VI) {
++		retval = kfd_flush_tlb(pdd);
++		if (retval && dqm->dev->adev->family == AMDGPU_FAMILY_VI) {
++			ret = retval;
 +			amdgpu_amdkfd_gpuvm_record_retirement_error(pdd->process->kgd_process_info, ret);
 +			kfd_gtt_sa_retirement_uncertain(dqm->dev, ret);
 +			goto out;
