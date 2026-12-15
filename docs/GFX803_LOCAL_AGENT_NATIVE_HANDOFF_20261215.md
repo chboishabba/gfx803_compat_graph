@@ -43,3 +43,21 @@ two new physical recovery candidates remain excluded; do not stage them
 into the active ordered series or deploy them. Do not equate a successful
 build or CPU import with a qualified physical recovery or release.
 Preserve existing published reviewed candidate and receipt identities.
+
+## Later continuation
+
+Acquire only the new HIPIFY and libhipcxx hashes in addition to unpaid
+previous inputs. The source-hash helper now accepts an exact monotonic
+inventory extension, not changed prior source rows. The factory wires
+native HIPIFY, libhipcxx headers/config and an explicit gfx803 RCCL
+candidate; report actual compile failures rather than substituting newer
+device architecture. Preserve exact original dependency configurations.
+Final assembly additionally records selected import mappings and expanded
+host ELF linkage checks.
+
+For the separate already-published reviewed wheel, the restore runner
+scripts/gfx803_topk_reviewed_restore.py is available on a genuinely
+independent clean Nix client, with the intended cache key already trusted.
+It is CPU-only, bounded and resumable, and does not modify live links.
+The runner's result does not self-certify independent client provenance.
+The two added QI backing/admission patches are also excluded from deployment.

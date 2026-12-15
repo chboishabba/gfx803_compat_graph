@@ -19,20 +19,20 @@ static void iommu_free_pages(void *p) { assert(!locked&&p==expected_desc&&freed=
 static void kfree(void *p) { assert(!locked&&((freed==1&&p==expected_status)||(freed==2&&p==expected_qi))); ++freed; }
 #include "leaf.inc"
 int main(void) {
-    unsigned desc=0; int status=0;
-    struct q_inval q[2]={{.unresolved_iqe=true,.desc=&desc,.desc_status=&status},{.unresolved_iqe=true,.desc=&desc,.desc_status=&status}};
+    unsigned desc[2]={0}, clean_desc=0; int status[2]={0}, clean_status=0;
+    struct q_inval q[2]={{.unresolved_iqe=true,.desc=&desc[0],.desc_status=&status[0]},{.unresolved_iqe=true,.desc=&desc[1],.desc_status=&status[1]}};
     struct intel_iommu im={0};
     assert(!qi_has_unresolved_iqe(NULL)&&!qi_has_unresolved_iqe(&im));
     qi_release_storage(&im); assert(!freed&&!retained);
     for(unsigned i=0;i<2;i++) {
         im.qi=&q[i]; im.reg_phys=0x1000+0x1000*i; assert(qi_has_unresolved_iqe(&im));
         qi_release_storage(&im); assert(!im.qi&&!locked&&!freed&&retained==i+1);
-        assert(q[i].desc==&desc&&q[i].desc_status==&status&&q[i].retired_reg_phys==im.reg_phys);
+        assert(q[i].desc==&desc[i]&&q[i].desc_status==&status[i]&&q[i].retired_reg_phys==im.reg_phys);
         qi_release_storage(&im); assert(retained==i+1);
     }
     assert(qi_unresolved_storage.next==&q[1].retired_link&&q[1].retired_link.next==&q[0].retired_link);
-    struct q_inval clean={.desc=&desc,.desc_status=&status};
-    expected_desc=&desc; expected_status=&status; expected_qi=&clean;
+    struct q_inval clean={.desc=&clean_desc,.desc_status=&clean_status};
+    expected_desc=&clean_desc; expected_status=&clean_status; expected_qi=&clean;
     im.qi=&clean; assert(!qi_has_unresolved_iqe(&im)); qi_release_storage(&im);
     assert(freed==3&&!im.qi&&retained==2&&!locked);
     qi_release_storage(&im); assert(freed==3&&retained==2);

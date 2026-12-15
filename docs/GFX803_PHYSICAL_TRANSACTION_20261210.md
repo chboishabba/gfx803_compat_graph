@@ -509,3 +509,35 @@ mandatory callers, original remapper lifetime through PM/IRQ reinit and
 destruction, bounded failure containment, GPU-local writer/translation
 cessation and fresh-generation restoration remain open. Neither candidate
 authorizes deployment, GPU fault injection, physical admission or reboot.
+
+### Original QI backing owner and terminal admission — 15 December later continuation
+
+Two additional excluded native candidates extend the earlier IQE retention
+leaf, not the active series:
+
+* [Backing owner](../patches/linux/gfx803-vtd-iqe-backing-owner-candidate.patch):
+  sticky unresolved state is initialized in the original allocation and
+  published under q_lock when a final drain fails. The original destructor
+  transfers the actual q_inval, descriptor pages and status array to a
+  permanent quarantine list rather than freeing these addresses. Fallible
+  enable/re-enable and DRHD hotplug owners refuse sticky unresolved state;
+  IRQ remap re-enable propagates the checked error.
+* [Terminal admission](../patches/linux/gfx803-vtd-iqe-terminal-admission-candidate.patch):
+  a subsequent successful invalidation cannot clear the sticky failure;
+  the original checked terminal-ready callback refuses it. Replacement
+  allocation for the same physical MMIO identity is refused while the
+  original storage is on the quarantine list.
+
+Ten backing-owner and two terminal-admission hunks matched exact original
+preimages (the earlier IQE and pre-detach candidates are prerequisites).
+The CPU release fixture executed null, two distinct retained allocations,
+repeat and clean release controls; the exact leaf is 864 bytes. See
+[receipt](receipts/gfx803_native_backing_sdk_cpu_20261215.json).
+
+Scope: no actual remapper concurrency, no proved PM or IRQ serialization,
+no native kernel build. Quarantine retains original ring backing only,
+not the domain/DID, MMIO, parent device or all DMA allocations. It is
+permanent until a distinct qualified cessation/reclamation owner is
+implemented; resource exhaustion and mandatory failure propagation remain
+open. The three physical cuts, original domain/parent lifetime and
+fresh-generation restoration remain open. Do not deploy these candidates.

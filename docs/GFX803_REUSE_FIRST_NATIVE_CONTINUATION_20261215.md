@@ -539,3 +539,44 @@ AMD SMI, independent ORT provider/module presence and ancillary libraries.
 
 No Nix evaluation, actual native library build, new GPU run, CI,
 reboot, host fallback, release promotion or upstream communication.
+
+## 15 December — backing ownership and remaining SDK integration (current)
+
+The original QI destructor now has an excluded source candidate which
+retains actual backing on unresolved IQE failure. The checked terminal
+consumer and same-MMIO replacement admission consume that sticky failure.
+The three physical cuts and mandatory domain/parent teardown remain open;
+see the [physical transaction](GFX803_PHYSICAL_TRANSACTION_20261210.md).
+
+TheRock-pinned HIPIFY and libhipcxx sources are now in the native SDK
+inventory. HIPIFY is built against the selected LLVM/Clang. libhipcxx
+retains the donor header layout (include/hipccl) and package config,
+with gfx942 configure metadata and no gfx803 device qualification.
+RCCL now has a genuine source-native gfx803 candidate with a configured
+target and offload-object gate; no substitution of a supported newer
+architecture. Device linker and symmetric kernels are disabled for the
+prospective scope. Neither RCCL nor libhipcxx is compiled or qualified here.
+Exact inventory extension preserves already acquired matching source
+hashes; changed prior inputs are refused.
+
+The final assembly now audits actual selected native family mappings
+after imports, explicitly binds AMD SMI's original library, and examines
+installed x86_64 ELF shared objects rather than just the first few target
+libraries. The alias, resolved pathname, expected owner and unresolved
+loader outputs are checked. Four local regression methods passed.
+[Receipt](receipts/gfx803_native_backing_sdk_cpu_20261215.json).
+
+A [bounded independent restore runner](../scripts/gfx803_topk_reviewed_restore.py)
+reuses the exact original published wheel, overlay, embedded build receipt,
+HIP member, closure and CPU import checks. It records initial root absence,
+keeps attempt logs and resumes on matching local store identity. It changes
+no live links or global cache configuration. Independent client provenance
+is externally required; no actual restore or rollback was run here.
+
+Remaining: actual native builds and all transitive dependency/ABI/dispatch
+qualification; complete SDK/profiler/optional coverage and exact resolved
+Python archive locks; actual retained original compatibility failures;
+independent clean-client restoration; three physical recovery cuts and
+mandatory original-owner containment/restoration. Keep the reviewed nine
+candidate case evidence and separate benchmark protocols unchanged.
+No Nix, GPU, CI, reboot, host fallback, release promotion or upstream contact.
