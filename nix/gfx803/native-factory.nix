@@ -2,7 +2,8 @@
 # Invoke with a retained source plan, fixed-output source hashes, an imported
 # compiler SDK and explicit offline dependency inputs. No Docker build or GPU.
 { pkgs ? import <nixpkgs> {}, sourcePlan, sourceHashes, rocmStore, miopenDeps,
-  tritonLLVM, tritonBuildPython, extraLibraryBuildInputs ? [], buildJobs ? 2 }:
+  tritonLLVM, tritonBuildPython, extraLibraryBuildInputs ? [], buildJobs ? 2,
+  migraphxInputs ? null, frameworkInputs ? null, finalPython ? null }:
 let
   plan = builtins.fromJSON (builtins.readFile sourcePlan);
   rev = "8fdcf7b1305d0cfc6fc8c1fc7b1bfb5f73494e78";
@@ -29,6 +30,36 @@ let
     nativeRuntime = runtime.candidate;
     nativeBlas = libraries.rocblas;
   };
+  sdk = builtins.storePath rocmStore;
+  owners = {
+    runtime = runtime.candidate;
+    inherit (libraries) rocblas miopen rocsolver;
+  };
+  compose = components: import ./native-prefix.nix {
+    inherit pkgs components;
+    bootstrapPrefix = "${sdk}/core-10.1";
+  };
+  libraryPrefix = compose owners;
+  migraphx = if migraphxInputs == null then null else
+    import ./native-migraphx.nix ({
+      inherit pkgs sourcePlan buildJobs;
+      schakaHash = sourceHashes.schaka;
+      patchedSource = libraries.migraphxPatchedSource;
+      buildPrefix = libraryPrefix;
+    } // migraphxInputs);
+  frameworkPrefix = if migraphx == null then null else
+    compose (owners // { inherit migraphx; shim = shim; });
+  frameworks = if frameworkInputs == null then null else
+    import ./native-frameworks.nix ({
+      inherit pkgs sourcePlan sourceHashes buildJobs;
+      buildPrefix = frameworkPrefix;
+    } // frameworkInputs);
+  final = if finalPython == null then null else import ./native-final.nix {
+    inherit pkgs;
+    prefix = frameworkPrefix;
+    runtimePython = finalPython;
+    wheels = frameworks // { triton = triton.wheel; };
+  };
   triton = import ./native-triton.nix (common // {
     tritonHash = sourceHashes.triton;
     llvmRepo = tritonLLVM.repo;
@@ -38,6 +69,8 @@ let
   });
 in
 assert plan.source_revision == rev;
+assert frameworkInputs == null || migraphxInputs != null;
+assert finalPython == null || frameworkInputs != null;
 {
   rocrClrPatchedSource = runtime.patchedSource;
   rocrClr = runtime.candidate;
@@ -50,6 +83,8 @@ assert plan.source_revision == rev;
   tritonPatchedSource = triton.patchedSource;
   tritonLLVM = triton.llvm;
   tritonWheel = triton.wheel;
-  # Do not expose a final or stable release while source-native ROCm SDK,
-  # MIGraphX and the other framework build owners remain unimplemented.
-}
+  inherit libraryPrefix;
+} // (if migraphx == null then {} else { inherit migraphx frameworkPrefix; })
+  // (if frameworks == null then {} else frameworks)
+  // (if final == null then {} else { runtimeCandidate = final; })
+# No stable release or GPU activation is exposed. Compiler SDK remains imported.
