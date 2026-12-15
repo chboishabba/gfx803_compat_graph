@@ -1,0 +1,236 @@
+Subject: [EXCLUDED RFC] TTM: refuse original backing gutting and unchecked DMA clear
+
+Requires original HMM physical pin owner, mapped SG escrow and TTM
+retained reservation candidates. Guard direct generic gutting before
+both immediate and ghost paths. Checked DMA clear uses exact BO
+reservation trylock; refuses retained, moving, zero-ref or bulk
+objects without consuming them. Void wrapper honors veto for opted-in
+drivers but cannot contain mandatory parent teardown. No release
+authority, publication exclusion, native compilation or deployment.
+
+diff --git a/include/drm/ttm/ttm_device.h b/include/drm/ttm/ttm_device.h
+--- a/include/drm/ttm/ttm_device.h
++++ b/include/drm/ttm/ttm_device.h
+@@ -59,7 +59,11 @@
+ 	atomic_t bo_count;
+ } ttm_glob;
+ 
+-struct ttm_device_funcs {
++struct ttm_device_funcs {
++	/* Optional original-backing veto. Caller holds the BO reservation.
++	 * Must not sleep or acquire another reservation.
++	 */
++	bool (*backing_retained)(struct ttm_buffer_object *bo);
+ 	/**
+ 	 * ttm_tt_create
+ 	 *
+@@ -302,7 +306,8 @@
+ 		    struct drm_vma_offset_manager *vma_manager,
+ 		    unsigned int alloc_flags);
+ void ttm_device_fini(struct ttm_device *bdev);
+-void ttm_device_clear_dma_mappings(struct ttm_device *bdev);
++int ttm_device_clear_dma_mappings_checked(struct ttm_device *bdev);
++void ttm_device_clear_dma_mappings(struct ttm_device *bdev);
+ bool ttm_device_owned_resv_pending(struct ttm_device *bdev);
+ /* Live native parent, with terminal teardown excluded. */
+ unsigned int ttm_device_retry_owned_resv(struct ttm_device *bdev);
+diff --git a/drivers/gpu/drm/ttm/ttm_bo_util.c b/drivers/gpu/drm/ttm/ttm_bo_util.c
+--- a/drivers/gpu/drm/ttm/ttm_bo_util.c
++++ b/drivers/gpu/drm/ttm/ttm_bo_util.c
+@@ -771,7 +771,16 @@
+ 	struct ttm_tt *ttm;
+ 	int ret;
+ 
+-	/* If already idle, no need for ghost object dance. */
++	/* Empty placement bypasses the driver's ordinary move callback.
++	 * Refuse before either immediate unpopulate or ghost transfer.
++	 */
++	dma_resv_assert_held(bo->base.resv);
++	if (READ_ONCE(bo->retirement_copy_pending) ||
++	    (bo->bdev->funcs->backing_retained &&
++	     bo->bdev->funcs->backing_retained(bo)))
++		return -EBUSY;
++
++	/* If already idle, no need for ghost object dance. */
+ 	if (dma_resv_test_signaled(bo->base.resv, DMA_RESV_USAGE_BOOKKEEP)) {
+ 		if (!bo->ttm) {
+ 			/* See comment below about clearing. */
+diff --git a/drivers/gpu/drm/ttm/ttm_device.c b/drivers/gpu/drm/ttm/ttm_device.c
+--- a/drivers/gpu/drm/ttm/ttm_device.c
++++ b/drivers/gpu/drm/ttm/ttm_device.c
+@@ -280,47 +280,108 @@
+ }
+ EXPORT_SYMBOL(ttm_device_fini);
+ 
+-static void ttm_device_clear_lru_dma_mappings(struct ttm_device *bdev,
+-					      struct list_head *list)
+-{
+-	struct ttm_resource *res;
+-
+-	spin_lock(&bdev->lru_lock);
+-	while ((res = ttm_lru_first_res_or_null(list))) {
+-		struct ttm_buffer_object *bo = res->bo;
+-
+-		/* Take ref against racing releases once lru_lock is unlocked */
+-		if (!ttm_bo_get_unless_zero(bo))
+-			continue;
+-
+-		list_del_init(&bo->resource->lru.link);
+-		spin_unlock(&bdev->lru_lock);
+-
+-		if (bo->ttm)
+-			ttm_tt_unpopulate(bo->bdev, bo->ttm);
+-
+-		ttm_bo_put(bo);
+-		spin_lock(&bdev->lru_lock);
+-	}
+-	spin_unlock(&bdev->lru_lock);
+-}
+-
+-void ttm_device_clear_dma_mappings(struct ttm_device *bdev)
+-{
+-	struct ttm_resource_manager *man;
+-	unsigned int i, j;
+-
+-	ttm_device_clear_lru_dma_mappings(bdev, &bdev->unevictable);
+-
+-	for (i = TTM_PL_SYSTEM; i < TTM_NUM_MEM_TYPES; ++i) {
+-		man = ttm_manager_type(bdev, i);
+-		if (!man || !man->use_tt)
+-			continue;
+-
+-		for (j = 0; j < TTM_MAX_BO_PRIORITY; ++j)
+-			ttm_device_clear_lru_dma_mappings(bdev, &man->lru[j]);
+-	}
+-}
++/* A checked caller must already have excluded new resource publication.
++ * This consumes only the original BO-reservation interval, not physical
++ * DMA cessation. No success receipt after a partial clear.
++ */
++static int ttm_device_clear_lru_dma_mappings(struct ttm_device *bdev,
++					     struct list_head *list,
++					     bool checked)
++{
++	struct ttm_resource *res;
++
++	spin_lock(&bdev->lru_lock);
++	while ((res = ttm_lru_first_res_or_null(list))) {
++		struct ttm_buffer_object *bo = res->bo;
++		struct dma_resv *original = NULL;
++
++		/* Take ref against racing releases once lru_lock is unlocked */
++		if (!ttm_bo_get_unless_zero(bo)) {
++			if (!checked)
++				continue;
++			spin_unlock(&bdev->lru_lock);
++			return -EBUSY;
++		}
++
++		if (checked) {
++			/* The native last-put path changes base.resv under
++			 * lru_lock. Trylock the exact current owner here.
++			 */
++			original = bo->base.resv;
++			if (!dma_resv_trylock(original)) {
++				spin_unlock(&bdev->lru_lock);
++				ttm_bo_put(bo);
++				return -EBUSY;
++			}
++			if (bo->resource != res || bo->bulk_move ||
++			    READ_ONCE(bo->retirement_copy_pending) ||
++			    (bdev->funcs->backing_retained &&
++			     bdev->funcs->backing_retained(bo))) {
++				spin_unlock(&bdev->lru_lock);
++				dma_resv_unlock(original);
++				ttm_bo_put(bo);
++				return -EBUSY;
++			}
++		}
++
++		list_del_init(&bo->resource->lru.link);
++		spin_unlock(&bdev->lru_lock);
++
++		if (bo->ttm)
++			ttm_tt_unpopulate(bo->bdev, bo->ttm);
++
++		if (original)
++			dma_resv_unlock(original);
++		ttm_bo_put(bo);
++		spin_lock(&bdev->lru_lock);
++	}
++	spin_unlock(&bdev->lru_lock);
++	return 0;
++}
++
++static int ttm_device_clear_dma_mappings_internal(struct ttm_device *bdev,
++						  bool checked)
++{
++	struct ttm_resource_manager *man;
++	unsigned int i, j;
++	int ret;
++
++	ret = ttm_device_clear_lru_dma_mappings(bdev, &bdev->unevictable, checked);
++	if (ret)
++		return ret;
++
++	for (i = TTM_PL_SYSTEM; i < TTM_NUM_MEM_TYPES; ++i) {
++		man = ttm_manager_type(bdev, i);
++		if (!man || !man->use_tt)
++			continue;
++
++		for (j = 0; j < TTM_MAX_BO_PRIORITY; ++j) {
++			ret = ttm_device_clear_lru_dma_mappings(bdev, &man->lru[j], checked);
++			if (ret)
++				return ret;
++		}
++	}
++	return 0;
++}
++
++int ttm_device_clear_dma_mappings_checked(struct ttm_device *bdev)
++{
++	return ttm_device_clear_dma_mappings_internal(bdev, true);
++}
++EXPORT_SYMBOL(ttm_device_clear_dma_mappings_checked);
++
++void ttm_device_clear_dma_mappings(struct ttm_device *bdev)
++{
++	int ret;
++
++	/* An opted-in driver must not bypass its backing veto through the
++	 * original void wrapper. The parent still has no failure contract.
++	 */
++	ret = ttm_device_clear_dma_mappings_internal(bdev,
++						    !!bdev->funcs->backing_retained);
++	if (ret)
++		pr_err("retained DMA mappings at void clear boundary: %d\n", ret);
++}
+ EXPORT_SYMBOL(ttm_device_clear_dma_mappings);
+ 
+diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_ttm.c b/drivers/gpu/drm/amd/amdgpu/amdgpu_ttm.c
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu_ttm.c
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_ttm.c
+@@ -1707,7 +1707,22 @@
+ 	amdgpu_bo_move_notify(bo, false, NULL);
+ }
+ 
+-static struct ttm_device_funcs amdgpu_bo_driver = {
++/* The TTM object may be a transfer object, not an amdgpu_bo.
++ * Inspect its original AMDGPU TT owner directly under reservation.
++ */
++static bool amdgpu_ttm_backing_retained(struct ttm_buffer_object *bo)
++{
++	struct amdgpu_ttm_tt *gtt;
++
++	dma_resv_assert_held(bo->base.resv);
++	if (!bo->ttm)
++		return false;
++	gtt = ttm_to_amdgpu_ttm_tt(bo->ttm);
++	return READ_ONCE(gtt->physical_published) || gtt->physical_owner;
++}
++
++static struct ttm_device_funcs amdgpu_bo_driver = {
++	.backing_retained = amdgpu_ttm_backing_retained,
+ 	.ttm_tt_create = &amdgpu_ttm_tt_create,
+ 	.ttm_tt_populate = &amdgpu_ttm_tt_populate,
+ 	.ttm_tt_unpopulate = &amdgpu_ttm_tt_unpopulate,

@@ -71,7 +71,8 @@
       "gfx803-vi-native-vmid-tlb-consumer-join-candidate.patch",
       "gfx803-polaris10-rlc-queue-reversible-stop-candidate.patch",
       "gfx803-vtd-terminal-domain-failure-owner-candidate.patch",
-      "gfx803-vtd-terminal-native-did-hold-candidate.patch"
+      "gfx803-vtd-terminal-native-did-hold-candidate.patch",
+      "gfx803-ttm-original-backing-release-screen-candidate.patch"
     ],
     "qualification_patches": [
       "gfx803-tlb-fence-failure-consumer-rfc.patch",
