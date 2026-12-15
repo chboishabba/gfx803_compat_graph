@@ -458,3 +458,24 @@ existing fixture results. No new kernel patch or physical evidence was
 produced in this factory tranche. Complete local writer and translation
 cessation, original host DMA completion, mandatory failure ownership
 and restoration remain open.
+
+
+### Remapper global lock boundary — native dependency continuation
+
+Original v7.3 dmar.c (ba675b08cd2089b99030124e62df620dc9f9f984)
+places ACPI DRHD hotplug removal under dmar_global_lock write ownership
+(lines 2427–2432); dmar_hp_release_drhd removes the DRHD from its RCU
+list and frees it (2305–2318). This is a relevant forward owner for the
+normal hotplug destruction path. It is not the complete QI lifetime cut.
+Original irq_remapping.c (25c26f706984a403a960c4758657b2cab870a9a4,
+lines 68–77) explicitly relies on single-threaded IRQ-disabled remap
+enable/disable/reenable paths without dmar_global_lock, and the reenable
+path calls dmar_reenable_qi (1033–1040). iommu.c (2e3b3ab216f8f51d1dcfc7f24755f76ed300a561,
+2680–2686) drops dmar_global_lock before device probe to avoid a lock
+order issue. Therefore adding a blocking read acquisition inside the
+group-locked terminal callback is not an established complete solution.
+The scope must include actual PM/IRQ-remap exclusion and the original
+domain/DID release and QI failure owners; a temporary read lock cannot
+dominate later mandatory teardown after failure. No new kernel source
+candidate or qualification promotion. Keep C3 and the other physical
+cuts open.

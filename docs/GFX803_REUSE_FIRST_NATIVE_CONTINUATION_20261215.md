@@ -411,3 +411,79 @@ hash fetch, compilation, native closure or physical GPU qualification.
 
 No publication, activation, host fallback, GPU command, CI request or
 reboot. The published reviewed wheel remains unchanged.
+
+
+## 15 December — native offline dependency producers and consumer binding (current)
+
+The prospective CGet source inventory from the preceding tranche now has
+source-written build owners, rather than merely recorded requirements.
+[Native CGet dependencies](../nix/gfx803/native-cget-deps.nix) provides
+eight MIOpen and nine MIGraphX outputs (SQLite shared; distinct JSON and
+Eigen versions). The additional MIGraphX zlib 1.2.12 owner is from the
+original ROCm recipes protobuf requirements.txt, blob
+66c4b81d69c51826e3ae9ca1a22e74a0153aec5f. Its original package.txt blob
+2d000c29c6c170b9df0c09f3697a14146981cb10 declares the archive SHA256 used
+by the new derivation. The protobuf v30 source's abseil-cpp.cmake accepts
+a local selected Abseil config and supports protobuf_LOCAL_DEPENDENCIES_ONLY.
+The Eigen 5.0.1 archive still requires actual byte acquisition/hash.
+The prospective direct route replaces the online rbuild/cget invocation,
+not historical rbuild resolver equivalence.
+
+[Consumer binding](../scripts/gfx803_cget_closure.py) checks the original
+retained requirements, distinct explicit owner paths and the actual
+configured CMake cache selections for the supported package groups. Both
+consumers call it inside their derivations. The old externally acquired
+dependency-prefix routes remain available, not implicitly promoted to the
+new route. Cache binding does not establish every possible dynamic link,
+system dependency or CMake invocation in a transitive build. Source hashes,
+Nix evaluation and actual compilation remain outstanding.
+
+MIOpen and rocSOLVER adapters previously copied only the shared library,
+relying on the Docker base to provide development exports. The original
+native build flags are retained; these adapters now install their matching
+headers, CMake package exports and libraries to the fresh owner prefixes.
+MIOpen database installation is restricted to gfx803, and FetchContent is
+disconnected. The output audit requires public headers and CMake package
+config files as well as the previously retained ELF/fatbin gates. No claim
+that these install paths have been exercised with actual ROCm sources.
+
+[Native ancillary owners](../nix/gfx803/native-ancillary.nix) uses the
+original rocm-libraries prospective commit and checked top-level CMake blobs
+to source-write rocRAND, rocPRIM, hipRAND and hipBLAS-common derivations.
+The native compiler branch binds these into its library/prefix graph, with
+rocRAND available to MIOpen and rocPRIM/hipBLAS-common available to the
+BLAS/solver consumers. The prefix accepts the two header-only owners by
+their public headers rather than requiring fictitious shared libraries.
+Final loader auditing recognizes the additional RAND families.
+These are uncompiled candidates; the remaining ancillary owners (including
+HIP BLAS/FFT/SOLVER/SPARSE wrappers, rocFFT, rocSPARSE, rocm-core/SMI,
+other original framework dependencies) and exact full SDK coverage remain
+open. No host or imported fallback in the selected native compiler lane
+is introduced by this change. Imported bootstrap mode is unchanged in scope.
+
+[Local CPU receipt](receipts/gfx803_offline_dependency_binding_cpu_20261215.json):
+3/3 test methods (two consumer scopes, missing/aliased/changed/refused cache
+controls), plus two relocated shell bodies and their patch stages checked
+with sh -n, six refusal controls. The tested relocation leaf is 3133 bytes,
+FNV-1a cdf9175, identical to the committed function region. These are
+synthetic shell/cache fixtures, not full actual donor builds. Nix remains
+unavailable, direct clone DNS fails; no Nix build or evaluation claimed.
+
+### Remaining controlling cut
+
+| Priority | Owner | Remaining |
+| --- | --- | --- |
+| P0 | Native recovery | Three physical cuts, original-owner mandatory failure containment and fresh restoration. No new kernel candidate in this tranche. |
+| P0 | ROCm SDK | Native compiler build, source hashes, remaining ancillary owners and historical provenance. First four ancillary owners source-written. |
+| P0 | ROCr/CLR, SGEMM, rocBLAS / rocSOLVER | Native build and qualification, remaining dependencies. Solver development output now source-written. |
+| P0 | MIOpen / MIGraphX | Offline direct dependency producers and consumer cache binding source-written. Acquire hashes including Eigen archive; qualify all dependency outputs, system/transitive inputs, native library and Python ABI. |
+| P0 | Triton | Native LLVM and wheel build. |
+| P0 | Remaining frameworks | Python locks, remaining native SDK closure, actual wheels and qualification. |
+| P0 | Final assembly | Actual runtime closure, imports, loader/ABI qualification. |
+| P1 | Original compatibility | Retain original tests, resolve actual failures without repeating paid TopK work. |
+| P1 | Distribution | Independent clean-client restore and rollback. |
+| P1 | Consolidated testing | Native compilation and applicable physical acceptance. |
+| External | Schaka | Maintainer review after completion; no contact. |
+
+No new GPU dispatch, workstation run request, CI, reboot, release
+promotion or upstream communication. Reviewed wheel remains unchanged.
