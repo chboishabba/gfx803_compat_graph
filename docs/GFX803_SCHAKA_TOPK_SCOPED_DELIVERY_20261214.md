@@ -322,3 +322,27 @@ case metadata was mirrored, not Torch execution. The equivalent
 retained in the test suite. No actual GPU rows were produced here.
 The case-partition Lean proof is written, not kernel-checked.
 The activity diagram was rendered and visually inspected via Graphviz.
+
+### December 15 — all four maintainer-requested cases passed
+
+Operator reports prepare, execution and CSV export exit 0, plus 31/31 CPU
+tests. The [follow-up receipt](receipts/gfx803_topk_reviewed_followup_20261215/operator.json)
+records cases 0, 1, 4 and 5 on the published reviewed binary. The
+[maintainer-format CSV](receipts/gfx803_topk_reviewed_followup_20261215/patched-followup.csv)
+and [observed CSV](receipts/gfx803_topk_reviewed_followup_20261215/observed.csv)
+were reconstructed from the reported measurements and their exact byte
+SHA-256 hashes matched the operator's originals. Raw plan and acceptance
+JSON remain on the workstation; only their reported hashes are retained.
+The [combined nine-case summary](receipts/gfx803_topk_reviewed_followup_20261215/combined-reviewed.csv)
+preserves the two separate campaigns and their different reference and
+warmup settings. It is not a complete matched nine-case A/B.
+
+The original minimal reproducer now passes on the exact final candidate.
+Case 1 is the synthetic short-row MoE-router shape requested by Schaka;
+cases 4/5 are synthetic large-vocabulary sampler shapes, not full model
+benchmarks. Case 5 median 3.2123 ms versus historical November unpatched
+3.7567 ms (14.49% lower latency, cross-run only). No successful comparable
+unpatched timings for 0, 1, 4 are present. Upstream review/merge remains
+external. No repeat benchmark, rebuild, publication or reboot requested.
+General native physical retirement, clean-client restoration and
+whole-stack release remain separate.
