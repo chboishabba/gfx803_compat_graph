@@ -90,7 +90,7 @@ def stage(donor, out):
             stream.write(value)
 
 
-def audit(out, sdk):
+def audit(out, sdk, native_compiler=False):
     out, sdk = out.resolve(strict=True), sdk.resolve(strict=True)
     share = out / "share/gfx803"
     libraries = {}
@@ -127,6 +127,7 @@ def audit(out, sdk):
         "build_log_sha256": sha(share / "build.log"),
         "patch_log_sha256": sha(share / "patch.log"),
         "native_component_built": True, "native_sdk_built": False,
+        "compiler_mode": "prospective-native-subset" if native_compiler else "imported-bootstrap",
         "gpu_executed": False, "release_admitted": False,
     }
     with (share / "receipt.json").open("x") as stream:
@@ -143,11 +144,12 @@ def main():
     a = sub.add_parser("audit")
     a.add_argument("--out", required=True, type=Path)
     a.add_argument("--sdk", required=True, type=Path)
+    a.add_argument("--native-compiler", action="store_true")
     args = parser.parse_args()
     if args.action == "stage":
         stage(args.donor, args.out)
     else:
-        audit(args.out, args.sdk)
+        audit(args.out, args.sdk, args.native_compiler)
 
 
 if __name__ == "__main__":

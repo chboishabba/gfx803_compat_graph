@@ -1,10 +1,10 @@
 # Source-native candidate build DAG. Not an accepted runtime or a release.
 # Invoke with a retained source plan, fixed-output source hashes, an imported
 # compiler SDK and explicit offline dependency inputs. No Docker build or GPU.
-{ pkgs ? import <nixpkgs> {}, sourcePlan, sourceHashes, rocmStore, miopenDeps,
+{ pkgs ? import <nixpkgs> {}, sourcePlan, sourceHashes, rocmStore ? null, miopenDeps,
   tritonLLVM, tritonBuildPython, extraLibraryBuildInputs ? [], buildJobs ? 2,
   migraphxInputs ? null, frameworkInputs ? null, finalPython ? null,
-  sdkSourceHashes ? null }:
+  sdkSourceHashes ? null, useNativeSdk ? false }:
 let
   plan = builtins.fromJSON (builtins.readFile sourcePlan);
   rev = "8fdcf7b1305d0cfc6fc8c1fc7b1bfb5f73494e78";
@@ -17,23 +17,24 @@ let
     leaveDotGit = false;
   };
   runtime = import ./native-rocr-clr.nix (common // {
-    inherit rocmStore;
+    inherit rocmStore nativeCompilerRoot;
     systemsHash = sourceHashes.systems;
   });
   libraries = import ./native-libraries.nix (common // {
-    inherit rocmStore miopenDeps;
+    inherit rocmStore miopenDeps nativeCompilerRoot;
     nativeRuntime = runtime.candidate;
     librariesHash = sourceHashes.libraries;
     migraphxHash = sourceHashes.migraphx;
     extraBuildInputs = extraLibraryBuildInputs;
   });
   shim = import ./native-sgemm-shim.nix {
-    inherit pkgs rocmStore;
+    inherit pkgs rocmStore nativeCompilerRoot;
     schakaSource = schaka;
     nativeRuntime = runtime.candidate;
     nativeBlas = libraries.rocblas;
   };
-  sdk = builtins.storePath rocmStore;
+  nativeCompilerRoot = if useNativeSdk then prospectiveSdk.candidate else null;
+  sdk = if useNativeSdk then nativeCompilerRoot else builtins.storePath rocmStore;
   owners = {
     runtime = runtime.candidate;
     inherit (libraries) rocblas miopen rocsolver;
@@ -76,6 +77,8 @@ let
   });
 in
 assert plan.source_revision == rev;
+assert !useNativeSdk || sdkSourceHashes != null;
+assert useNativeSdk || rocmStore != null;
 assert frameworkInputs == null || migraphxInputs != null;
 assert finalPython == null || frameworkInputs != null;
 {
@@ -95,4 +98,5 @@ assert finalPython == null || frameworkInputs != null;
   // (if frameworks == null then {} else frameworks)
   // (if final == null then {} else { runtimeCandidate = final; })
   // (if prospectiveSdk == null then {} else { nativeCompilerCandidate = prospectiveSdk.candidate; })
-# No stable release or GPU activation is exposed. Compiler SDK remains imported.
+# No stable release or GPU activation. Native SDK selection is explicit and
+# does not fall back to an imported compiler; ancillary closure still needs build validation.

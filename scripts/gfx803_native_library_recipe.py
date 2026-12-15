@@ -102,7 +102,7 @@ def stage(component, donor, out):
             stream.write(value)
 
 
-def audit(component, out, dependencies):
+def audit(component, out, dependencies, native_compiler=False):
     out = out.resolve(strict=True)
     share = out / "share/gfx803"
     family = RECIPES[component][2]
@@ -152,6 +152,7 @@ def audit(component, out, dependencies):
                "build_recipe_sha256": digest(share / "build.sh"), "build_log_sha256": digest(share / "build.log"),
                "patch_log_sha256": digest(share / "patch.log"),
                "dynamic_sha256": digest(share / "dynamic.txt"), "ldd_sha256": digest(share / "ldd.txt"),
+               "compiler_mode": "prospective-native-subset" if native_compiler else "imported-bootstrap",
                "native_component_built": True, "native_sdk_built": False, "gpu_executed": False, "release_admitted": False}
     with (share / "receipt.json").open("x") as stream:
         json.dump(receipt, stream, sort_keys=True, indent=2)
@@ -173,7 +174,7 @@ def main():
     if a.action == "stage":
         stage(a.component, a.donor, a.out)
     else:
-        audit(a.component, a.out, json.loads(a.dependencies.read_text()))
+        audit(a.component, a.out, json.loads(a.dependencies.read_text()), a.native_compiler)
 
 
 if __name__ == "__main__":

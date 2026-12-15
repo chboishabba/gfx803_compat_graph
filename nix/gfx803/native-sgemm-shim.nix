@@ -1,9 +1,9 @@
 # Original Schaka source component against the imported coherent 10.1 SDK.
 # No GPU work, no modification of the published candidate, no host ROCm fallback.
 { pkgs ? import <nixpkgs> {}, rocmStore, schakaSource,
-  nativeBlas ? null, nativeRuntime ? null }:
+  nativeBlas ? null, nativeRuntime ? null, nativeCompilerRoot ? null }:
 let
-  rocm = if builtins.match "/nix/store/[0-9a-z]{32}-[A-Za-z0-9+._?=-]+" rocmStore == null
+  rocm = if nativeCompilerRoot != null then nativeCompilerRoot else if builtins.match "/nix/store/[0-9a-z]{32}-[A-Za-z0-9+._?=-]+" rocmStore == null
     then throw "expected immutable ROCm store root"
     else builtins.storePath rocmStore;
   prefix = "${rocm}/core-10.1";
@@ -68,5 +68,5 @@ pkgs.runCommand "gfx803-sgemm-shim-native-candidate" {
   ${pkgs.binutils}/bin/readelf -d "$GFX803_SHIM_OUTPUT" > "$out/share/gfx803/dynamic.txt"
   LD_LIBRARY_PATH="${ldPaths}" \
     ${pkgs.glibc.bin}/bin/ldd "$GFX803_SHIM_OUTPUT" > "$out/share/gfx803/ldd.txt"
-  ${pkgs.python312}/bin/python ${helper} audit --out "$out" --rocm-root "${rocm}" --compiler "$GFX803_HIPCC" ${pkgs.lib.optionalString native "--native-blas ${blas} --native-runtime ${runtime}"}
+  ${pkgs.python312}/bin/python ${helper} audit --out "$out" --rocm-root "${rocm}" --compiler "$GFX803_HIPCC" ${pkgs.lib.optionalString (nativeCompilerRoot != null) "--native-compiler"} ${pkgs.lib.optionalString native "--native-blas ${blas} --native-runtime ${runtime}"}
 ''

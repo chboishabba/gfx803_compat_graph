@@ -1,6 +1,6 @@
 # Source-native ROCr/CLR bootstrap, using Schaka's exact ordered recipe.
 # Separate patched-source and compiled-candidate outputs. No GPU or activation.
-{ pkgs ? import <nixpkgs> {}, sourcePlan, schakaHash, systemsHash, rocmStore,
+{ pkgs ? import <nixpkgs> {}, sourcePlan, schakaHash, systemsHash, rocmStore, nativeCompilerRoot ? null,
   buildJobs ? 2 }:
 let
   plan = builtins.fromJSON (builtins.readFile sourcePlan);
@@ -10,7 +10,7 @@ let
     && plan.source_revision == schakaRev
     && plan.sources.ROCM_SYSTEMS_REF.repo == "ROCm/rocm-systems"
     && builtins.match "[0-9a-f]{40}" systemsRev != null
-    && builtins.match "/nix/store/[0-9a-z]{32}-[A-Za-z0-9+._?=-]+" rocmStore != null
+    && (nativeCompilerRoot != null || builtins.match "/nix/store/[0-9a-z]{32}-[A-Za-z0-9+._?=-]+" rocmStore != null)
     && builtins.isInt buildJobs && buildJobs > 0;
   schaka = pkgs.fetchgit {
     url = "https://github.com/Schaka/rocm-gfx803.git";
@@ -26,7 +26,7 @@ let
     fetchSubmodules = false;
     leaveDotGit = false;
   };
-  sdk = builtins.storePath rocmStore;
+  sdk = if nativeCompilerRoot == null then builtins.storePath rocmStore else nativeCompilerRoot;
   python = pkgs.python312.withPackages (ps: [ ps.cppheaderparser ]);
   helper = ../../scripts/gfx803_native_rocr_recipe.py;
   common = with pkgs; [ bash coreutils findutils git gnugrep gnused gawk
@@ -89,7 +89,7 @@ let
       LD_LIBRARY_PATH="$out/lib:${sdk}/lib:$ROCM_PATH/lib" \
         ${pkgs.glibc.bin}/bin/ldd "$file" > "$out/share/gfx803/$n.ldd.txt"
     done
-    ${pkgs.python312}/bin/python ${helper} audit --out "$out" --sdk "${sdk}"
+    ${pkgs.python312}/bin/python ${helper} audit --out "$out" --sdk "${sdk}" ${pkgs.lib.optionalString (nativeCompilerRoot != null) "--native-compiler"}
   '';
 in
 assert valid;

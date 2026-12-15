@@ -2,7 +2,7 @@
 # Compiler SDK is a bootstrap dependency; no implicit Nixpkgs ROCm.
 # Fixed-output fetch hashes must be supplied from actual source acquisition.
 { pkgs ? import <nixpkgs> {}, sourcePlan, schakaHash, librariesHash, migraphxHash,
-  rocmStore, nativeRuntime, miopenDeps, extraBuildInputs ? [], buildJobs ? 2 }:
+  rocmStore, nativeCompilerRoot ? null, nativeRuntime, miopenDeps, extraBuildInputs ? [], buildJobs ? 2 }:
 let
   lib = pkgs.lib;
   plan = builtins.fromJSON (builtins.readFile sourcePlan);
@@ -15,7 +15,7 @@ let
     && plan.sources.MIGRAPHX_REF.repo == "ROCm/AMDMIGraphX"
     && builtins.match "[0-9a-f]{40}" librariesRev != null
     && builtins.match "[0-9a-f]{40}" migraphxRev != null
-    && builtins.match "/nix/store/[0-9a-z]{32}-[A-Za-z0-9+._?=-]+" rocmStore != null
+    && (nativeCompilerRoot != null || builtins.match "/nix/store/[0-9a-z]{32}-[A-Za-z0-9+._?=-]+" rocmStore != null)
     && builtins.isInt buildJobs && buildJobs > 0;
   schaka = pkgs.fetchgit {
     url = "https://github.com/Schaka/rocm-gfx803.git";
@@ -38,7 +38,7 @@ let
     fetchSubmodules = false;
     leaveDotGit = false;
   };
-  sdk = builtins.storePath rocmStore;
+  sdk = if nativeCompilerRoot == null then builtins.storePath rocmStore else nativeCompilerRoot;
   helper = ../../scripts/gfx803_native_library_recipe.py;
   python = pkgs.python312.withPackages (ps: [ ps.pyyaml ps.joblib ]);
   common = with pkgs; [ bash coreutils findutils gnugrep gnused gawk patch git binutils ];
@@ -120,7 +120,7 @@ let
       LD_LIBRARY_PATH="$out/lib:${ldPaths}:${sdk}/lib:$GFX803_SDK_PREFIX/lib" \
         ${pkgs.glibc.bin}/bin/ldd "$file" > "$out/share/gfx803/ldd.txt"
       ${pkgs.python312}/bin/python ${helper} audit --component ${component} \
-        --out "$out" --dependencies "$out/share/gfx803/dependency-owners.json"
+        --out "$out" --dependencies "$out/share/gfx803/dependency-owners.json" ${lib.optionalString (nativeCompilerRoot != null) "--native-compiler"}
     '';
   rocblas = buildComponent "rocblas" [] {} [];
   miopen = buildComponent "miopen" [] {} [ miopenDeps ];

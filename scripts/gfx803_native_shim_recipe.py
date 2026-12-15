@@ -120,7 +120,7 @@ def linked_dependencies(text, rocm_root, expected_blas, native_runtime=None):
     return sorted(map(str, found))
 
 
-def audit(out, rocm_root, compiler, native_blas=None, native_runtime=None):
+def audit(out, rocm_root, compiler, native_blas=None, native_runtime=None, native_compiler=False):
     out = Path(out)
     root = Path(rocm_root).resolve(strict=True)
     share = out / "share/gfx803"
@@ -147,7 +147,8 @@ def audit(out, rocm_root, compiler, native_blas=None, native_runtime=None):
         "dynamic_sha256": sha(share / "dynamic.txt"),
         "ldd_sha256": sha(share / "ldd.txt"),
         "linked_dependencies": deps,
-        "bootstrap_imported_sdk": True,
+        "bootstrap_imported_sdk": not native_compiler,
+        "compiler_mode": "prospective-native-subset" if native_compiler else "imported-bootstrap",
         "native_blas": str(Path(native_blas).resolve(strict=True)) if native_blas else None,
         "native_runtime": str(Path(native_runtime).resolve(strict=True)) if native_runtime else None,
         "native_component_built": True,
@@ -175,13 +176,14 @@ def main():
     q.add_argument("--compiler", required=True, type=Path)
     q.add_argument("--native-blas", type=Path)
     q.add_argument("--native-runtime", type=Path)
+    q.add_argument("--native-compiler", action="store_true")
     a = p.parse_args()
     if a.action == "stage":
         stage(a.source_map, a.out, native=a.native)
     elif a.action == "tool":
         print(unique_tool(a.rocm_root, a.paths))
     else:
-        audit(a.out, a.rocm_root, a.compiler, a.native_blas, a.native_runtime)
+        audit(a.out, a.rocm_root, a.compiler, a.native_blas, a.native_runtime, a.native_compiler)
 
 
 if __name__ == "__main__":

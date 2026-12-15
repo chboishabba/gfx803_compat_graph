@@ -106,14 +106,42 @@ let
     test -x "$out/bin/hipconfig"
   '';
   candidate = pkgs.runCommand "gfx803-rocm-compiler-sdk-native-candidate" {
-    nativeBuildInputs = [ pkgs.coreutils ];
+    nativeBuildInputs = [ pkgs.coreutils pkgs.findutils ];
+    dontStrip = true;
+    dontPatchELF = true;
   } ''
     set -euo pipefail
-    mkdir -p "$out/core-10.1/lib" "$out/core-10.1/bin" "$out/share/gfx803"
-    ln -s ${llvm} "$out/core-10.1/lib/llvm"
-    ln -s ${llvm} "$out/core-10.1/llvm"
-    ln -s ${comgr}/lib/libamd_comgr.so* "$out/core-10.1/lib/"
-    ln -s ${hipcc}/bin/hipcc ${hipcc}/bin/hipconfig "$out/core-10.1/bin/"
+    core="$out/core-10.1"
+    mkdir -p "$core/lib/llvm" "$core/bin" "$out/share/gfx803"
+    # Materialize the selected compiler owners only. No imported SDK overlay.
+    # CMake package configs and COMGR headers are part of the compiler input,
+    # not optional metadata. The original component outputs remain dependencies.
+    cp -a --no-preserve=ownership ${llvm}/. "$core/lib/llvm/"
+    chmod -R u+w "$core"
+    for owner in ${comgr} ${hipcc} ${rocmCmake}; do
+      cp -a --no-preserve=ownership "$owner/." "$core/"
+      chmod -R u+w "$core"
+    done
+    ln -s lib/llvm "$core/llvm"
+    for pair in clang:clang clang++:clang++ amdclang:clang amdclang++:clang++ \
+        llvm-config:llvm-config llvm-readobj:llvm-readobj; do
+      aliasName="''${pair%%:*}"; toolName="''${pair#*:}"
+      test ! -e "$core/bin/$aliasName"
+      ln -s "../lib/llvm/bin/$toolName" "$core/bin/$aliasName"
+      test -x "$core/bin/$aliasName"
+    done
+    find "$core/lib/llvm" -type f -name oclc_isa_version_803.bc > "$TMPDIR/bitcode"
+    test "$(wc -l < "$TMPDIR/bitcode")" -eq 1
+    bitcodeDir="$(dirname "$(cat "$TMPDIR/bitcode")")"
+    mkdir -p "$core/amdgcn"
+    ln -s "$(realpath --relative-to="$core/amdgcn" "$bitcodeDir")" "$core/amdgcn/bitcode"
+    test -s "$core/amdgcn/bitcode/oclc_isa_version_803.bc"
+    test -f "$core/lib/libamd_comgr.so"
+    test -x "$core/bin/hipcc"
+    test -x "$core/bin/hipconfig"
+    test "$(realpath "$core/bin/clang++")" = "$(realpath "$core/llvm/bin/clang++")"
+    ROCM_PATH="$core" HIP_CLANG_PATH="$core/llvm/bin" "$core/bin/hipcc" --version > "$out/share/gfx803/hipcc-version"
+
     cp ${./native-sdk-sources.json} "$out/share/gfx803/source-lock.json"
     printf '%s\n' 'prospective source-native compiler subset; not imported binary equivalence or runtime acceptance' > "$out/share/gfx803/ADMISSION"
   '';
