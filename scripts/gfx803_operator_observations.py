@@ -66,12 +66,81 @@ def topk(d):
         "scope": "separate TopK benchmark, not original OpInfo node replay",
         "identity": [d["review_head"], d["wheel_sha256"], d["qualification_boot"]],
         "overlay": d["overlay"], "wheel_sha256": d["wheel_sha256"],
+        "reviewed_artifact": reviewed_artifact(d),
+        "case_signatures": {str(x["case"]): [x["shape"], x["k"], x["dtype"]] for x in rows},
+        "warmups": d["warmups"], "reference": "same-dtype-multiset",
         "qualified_cases": sorted(q), "withheld_cases": sorted(w),
         "medians_ms": {str(x["case"]): x["reviewed_median_ms"] for x in rows if x["case"] in q},
         "cache_publication_reported": d["cache_published"] is True,
         "clean_client_restore_verified": d["clean_client_restore_verified"] is True,
         "complete_schaka_benchmark": False,
     }
+
+
+def topk_followup(d):
+    q = d['qualified_cases']
+    require(q == [0, 1, 4, 5] and all(type(i) is int for i in q) and
+            d['execution_order'] == [0, 1, 5, 4], 'unexpected follow-up case inventory')
+    require(d['arch'] == 'gfx803' and d['warmups'] == 5 and d['timed_iterations'] == 50 and
+            d['reference'] == 'ordered CPU FP32-widened topk with gathered values and distinct indices' and
+            all(type(d[k]) is int and d[k] == 0 for k in ('prep_rc', 'exec_rc', 'export_rc', 'done')),
+            'follow-up execution or protocol mismatch')
+    require(all(d[k] is False for k in ('complete_schaka_benchmark', 'matched_nine_case_ab',
+                'physical_retirement_certified', 'release_admitted')) and
+            d['maintainer_acceptance'] == 'pending', 'unexpected follow-up promotion')
+    require(all(matches(HEX40, d[k]) for k in ('review_head', 'qualification_source_head', 'lease_owner_head')) and
+            all(matches(HEX64, d[k]) for k in ('wheel_sha256', 'hip_member_sha256', 'build_receipt_sha256')) and
+            all(matches(STORE, d[k]) for k in ('overlay', 'wheel_store')), 'follow-up identity missing')
+    rows = d['cases']
+    require(isinstance(rows, list) and all(type(x['case']) is int for x in rows) and
+            sorted(x['case'] for x in rows) == q, 'duplicate or missing follow-up result')
+    for x in rows:
+        require(x['status'] == 'ok' and x['values_ok'] is True and x['indices_ok'] is True and
+                positive(x['median_ms']) and positive(x['min_ms']) and x['min_ms'] <= x['median_ms'],
+                'follow-up result not qualified')
+    for name in ('patched-followup.csv', 'run/observed.csv'):
+        require(matches(HEX64, d['artifacts'][name]['sha256']) and
+                d['artifacts'][name]['reconstructed_hash_match'] is True, 'CSV hash report missing')
+    for name in ('run/accepted.json', 'plan.json'):
+        require(matches(HEX64, d['artifacts'][name]['sha256']) and
+                d['artifacts'][name]['raw_retrieved'] is False, 'raw receipt scope mismatch')
+    return {
+        'layer': 'pytorch-opinfo', 'backend': 'HIP/PyTorch',
+        'scope': 'four-case reviewed TopK follow-up, not original OpInfo replay',
+        'identity': [d['review_head'], d['wheel_sha256'], d['artifacts']['run/accepted.json']['sha256']],
+        'reviewed_artifact': reviewed_artifact(d), 'qualified_cases': q,
+        'medians_ms': {str(x['case']): x['median_ms'] for x in rows},
+        'case_signatures': {str(x['case']): [x['shape'], x['k'], x['dtype']] for x in rows},
+        'warmups': 5, 'timed_iterations': 50, 'reference': d['reference'],
+        'complete_schaka_benchmark': False, 'matched_nine_case_ab': False,
+        'physical_retirement_certified': False, 'raw_plan_and_acceptance_retrieved': False,
+    }
+
+
+def reviewed_artifact(d):
+    return [d[k] for k in ('review_head', 'wheel_store', 'overlay', 'wheel_sha256',
+                            'hip_member_sha256', 'build_receipt_sha256', 'torch', 'hip', 'arch')]
+
+
+def join_reviewed_topk(rows):
+    publications = [r for r in rows if r['schema'] == 'gfx803.topk-reviewed-publication.operator.v1']
+    for followup in (r for r in rows if r['schema'] == 'gfx803.topk-reviewed-followup.operator.v1'):
+        matches_prior = [r for r in publications if r['reviewed_artifact'] == followup['reviewed_artifact']]
+        require(len(matches_prior) <= 1, 'ambiguous reviewed publication identity')
+        if not matches_prior:
+            continue
+        prior = matches_prior[0]
+        require(prior['withheld_cases'] == followup['qualified_cases'] and
+                set(prior['qualified_cases']).isdisjoint(followup['qualified_cases']),
+                'follow-up does not close the original withheld partition')
+        require(all(prior['case_signatures'][k] == v for k, v in followup['case_signatures'].items()),
+                'follow-up case signature differs from publication inventory')
+        followup['combined_reported_case_ids'] = sorted(prior['qualified_cases'] + followup['qualified_cases'])
+        followup['prior_publication_receipt_sha256'] = prior['receipt_sha256']
+        followup['combined_campaign_protocols'] = [
+            {'warmups': prior['warmups'], 'reference': prior['reference']},
+            {'warmups': followup['warmups'], 'reference': followup['reference']},
+        ]
 
 
 def radv(d):
@@ -137,6 +206,7 @@ def postfault(d):
 
 READERS = {
     "gfx803.topk-reviewed-publication.operator.v1": topk,
+    "gfx803.topk-reviewed-followup.operator.v1": topk_followup,
     "x369.nix-radv.full-source-campaign.operator.v1": radv,
     "gfx803.topk-postfault-experiment-operator.v1": postfault,
 }
@@ -162,4 +232,5 @@ def observations(paths):
                    adds_original_ctest_or_opinfo_passes=False,
                    release_admitted=False)
         result.append(row)
+    join_reviewed_topk(result)
     return result
