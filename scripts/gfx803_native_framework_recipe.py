@@ -121,10 +121,16 @@ def wheel(component, directory):
         tag = BytesParser().parsebytes(z.read(tags[0]))
         norm = lambda n: re.sub(r"[-_.]+", "-", n).lower()
         require(norm(m["Name"]) == DISTRIBUTIONS[component], "wrong distribution")
-        require(any(t.startswith("cp312-") or t.startswith("py3-none-") for t in tag.get_all("Tag", [])), "wrong wheel ABI")
+        def compatible(t):
+            match = re.fullmatch(r"cp3(\d+)-(cp312[a-z]*|abi3)-([a-zA-Z0-9_.]+)", t)
+            return bool(match and match[3].endswith("x86_64") and
+                        ((int(match[1]) == 12) or (match[2] == "abi3" and 2 <= int(match[1]) <= 12)))
+        require(any(compatible(t) for t in tag.get_all("Tag", [])), "wrong wheel ABI")
         row = {"distribution": norm(m["Name"]), "version": m["Version"], "sha256": digest(path), "wheel": str(path)}
         if component == "pytorch":
             require(m["Version"] == "2.14.0+gitd70fd61", "wrong reviewed torch version")
+            with z.open("torch/lib/libtorch_hip.so") as f:
+                require(f.read(4) == b"\x7fELF", "invalid torch HIP ELF")
             with z.open("torch/lib/libtorch_hip.so") as f:
                 row["hip_member_sha256"] = hashlib.file_digest(f, "sha256").hexdigest()
         if component in ("ort", "vllm"):
