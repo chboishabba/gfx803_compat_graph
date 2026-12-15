@@ -124,6 +124,13 @@ let
         export LD_LIBRARY_PATH="$out/lib:${ldPaths}:${sdk}/lib:$GFX803_SDK_PREFIX/lib"
         sh "$out/share/gfx803/build.sh"
       ) 2>&1 | tee "$out/share/gfx803/build.log"
+      ${lib.optionalString cgetOwned ''
+        ${pkgs.python312}/bin/python ${../../scripts/gfx803_cget_closure.py} \
+          --component miopen --requirements "$TMPDIR/source/projects/miopen/requirements.txt" \
+          --inventory ${./miopen-dependency-inputs.json} --owners "${cgetOwnerMap}" \
+          --cache "$TMPDIR/source/projects/miopen/build/CMakeCache.txt" \
+          --out "$out/share/gfx803/cget-configured-inputs.json"
+      ''}
       file="$(readlink -e "$out/lib/${family}.so")"
       case "$file" in "$out"/lib/*) ;; *) exit 1 ;; esac
       readelf -d "$file" > "$out/share/gfx803/dynamic.txt"

@@ -83,6 +83,13 @@ pkgs.runCommand "gfx803-migraphx-native-candidate" {
     cmake --build "$TMPDIR/build" -j${toString buildJobs}
     cmake --install "$TMPDIR/build"
   ) 2>&1 | tee "$out/share/gfx803/build.log"
+  ${pkgs.lib.optionalString direct ''
+    ${pkgs.python312}/bin/python ${../../scripts/gfx803_cget_closure.py} \
+      --component migraphx --requirements "$TMPDIR/source/requirements.txt" \
+      --inventory ${./migraphx-dependency-inputs.json} --owners "${ownerMap}" \
+      --cache "$TMPDIR/build/CMakeCache.txt" \
+      --out "$out/share/gfx803/cget-configured-inputs.json"
+  ''}
   find "$out" -name 'migraphx.cpython-312-*.so' -type f > "$TMPDIR/modules"
   test "$(wc -l < "$TMPDIR/modules")" -eq 1
   test -f "$out/lib/libmigraphx.so"
