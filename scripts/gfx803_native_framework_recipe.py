@@ -65,9 +65,10 @@ def relocate(component, text):
         end = 'echo "ONNX Runtime build: arch $ARCH"'
         require(text.count(start) == text.count(end) == 1, "changed Eigen acquisition boundary")
         text = text.split(start)[0] + 'test "$eigen_commit" = "$GFX803_EIGEN_REV"\ntest -d "$GFX803_EIGEN_SOURCE/Eigen"\n\n' + end + text.split(end)[1]
+        text = once(text, '--skip_tests', '--skip_tests --skip_submodule_sync')
         text = once(text, '--use_migraphx --migraphx_home /opt/rocm', '--use_migraphx --migraphx_home "$GFX803_BUILD_PREFIX"')
         text = once(text, 'FETCHCONTENT_SOURCE_DIR_EIGEN=/eigen-src', 'FETCHCONTENT_SOURCE_DIR_EIGEN=$GFX803_EIGEN_SOURCE')
-        text = once(text, '--cmake_extra_defines "onnxruntime_USE_COMPOSABLE_KERNEL=OFF"', '--cmake_extra_defines "onnxruntime_USE_COMPOSABLE_KERNEL=OFF" "FETCHCONTENT_FULLY_DISCONNECTED=ON" "$@"')
+        text = once(text, '--cmake_extra_defines "onnxruntime_USE_COMPOSABLE_KERNEL=OFF"', '--cmake_extra_defines "onnxruntime_USE_COMPOSABLE_KERNEL=OFF" "FETCHCONTENT_TRY_FIND_PACKAGE_MODE=NEVER" "$@"')
         text += '\nmkdir -p "$GFX803_WHEELS"\ncp "$SRC"/dist/*.whl "$GFX803_WHEELS/"\n'
     elif component == "vllm":
         text = once(text, '. /scripts/lib/build-jobs.sh', '. "$GFX803_DONOR/scripts/lib/build-jobs.sh"')

@@ -2,7 +2,8 @@
 # PyTorch uses the separately reviewed patch donor; the other components
 # retain the adopted source graph. No build is claimed by evaluation alone.
 { pkgs, sourcePlan, sourceHashes, buildPrefix, buildPython,
-  eigenRev, eigenHash, ortFetchSources, extraBuildInputs ? [],
+  eigenRev ? "1d8b82b0740839c0de7f1242a3585e3390ff5f33", eigenHash,
+  ortExtraArchiveNames ? [], extraBuildInputs ? [],
   buildJobs ? 2 }:
 let
   lib = pkgs.lib;
@@ -37,16 +38,18 @@ let
     url = "https://gitlab.com/libeigen/eigen.git";
     rev = eigenRev;
     hash = eigenHash;
+    fetchSubmodules = false;
+    leaveDotGit = false;
   };
   helper = ../../scripts/gfx803_native_framework_recipe.py;
-  ortArgs = lib.concatStringsSep " " (lib.mapAttrsToList
-    (name: path: lib.escapeShellArg "FETCHCONTENT_SOURCE_DIR_${name}=${path}") ortFetchSources);
+  ortMirror = import ./native-ort-mirror.nix {
+    inherit pkgs sourcePlan;
+    extraNames = ortExtraArchiveNames;
+  };
   valid = plan.source_repo == "Schaka/rocm-gfx803"
     && plan.source_revision == donorRev
     && plan.sources.PYTORCH_REF.rev == torchRev
-    && builtins.match "[0-9a-f]{40}" eigenRev != null
-    && lib.all (name: builtins.match "[A-Z0-9_]+" name != null && name != "EIGEN")
-       (builtins.attrNames ortFetchSources)
+    && eigenRev == "1d8b82b0740839c0de7f1242a3585e3390ff5f33"
     && builtins.isInt buildJobs && buildJobs > 0;
 
   mk = component: torch:
@@ -113,7 +116,9 @@ let
               "$GFX803_BUILD_PREFIX/lib/cmake/flatbuffers"
             rm -f "$GFX803_BUILD_PREFIX/lib/libflatbuffers.a" "$GFX803_BUILD_PREFIX/lib/pkgconfig/flatbuffers.pc"
             export GFX803_EIGEN_REV="${eigenRev}" GFX803_EIGEN_SOURCE="${eigen}"
-            sh "$out/share/gfx803/build.sh" ${ortArgs}
+            ${pkgs.python312}/bin/python ${../../scripts/gfx803_ort_offline.py} \
+              --deps "$GFX803_SOURCE/cmake/deps.txt" --inventory ${./ort-dependency-inputs.json} --mirror "${ortMirror}"
+            sh "$out/share/gfx803/build.sh"
             ;;
           vllm) sh "$out/share/gfx803/build.sh" ;;
           *) exit 1 ;;
