@@ -1,0 +1,94 @@
+Subject: [EXCLUDED RFC] VI: preserve VMID ownership on native TLB failure
+
+Requires ATC ownership and process backing join, parent retirement
+publication and existing checked kfd_flush_tlb helper (from
+gfx803-kfd-checked-tlb-dma-unmap-candidate.patch). Reuses actual
+native returns and verifies ATC/IH readback. No release authority:
+fresh hardware TLB completion, firmware exclusion and parent lifetime
+remain open. Targeted source replay, not full stack qualification.
+
+diff --git a/drivers/gpu/drm/amd/amdkfd/kfd_device_queue_manager.c b/drivers/gpu/drm/amd/amdkfd/kfd_device_queue_manager.c
+--- a/drivers/gpu/drm/amd/amdkfd/kfd_device_queue_manager.c
++++ b/drivers/gpu/drm/amd/amdkfd/kfd_device_queue_manager.c
+@@ -711,8 +711,14 @@
+ 	dqm->dev->kfd2kgd->set_vm_context_page_table_base(dqm->dev->adev,
+ 			qpd->vmid,
+ 			qpd->page_table_base);
+-	/* invalidate the VM context after pasid and vmid mapping is set up */
+-	kfd_flush_tlb(qpd_to_pdd(qpd));
++	/* No queue publication after a failed native flush. Keep the
++	 * already-installed identity and original backing on uncertainty. */
++	ret = kfd_flush_tlb(pdd);
++	if (ret && dqm->dev->adev->family == AMDGPU_FAMILY_VI) {
++		amdgpu_amdkfd_gpuvm_record_retirement_error(pdd->process->kgd_process_info, ret);
++		kfd_gtt_sa_retirement_uncertain(dqm->dev, ret);
++		return ret;
++	}
+ 
+ 	if (dqm->dev->kfd2kgd->set_scratch_backing_va)
+ 		dqm->dev->kfd2kgd->set_scratch_backing_va(dqm->dev->adev,
+@@ -751,9 +757,14 @@
+ 		if (flush_texture_cache_nocpsch(q->device, qpd))
+ 			dev_err(dev, "Failed to flush TC\n");
+ 
+-	kfd_flush_tlb(qpd_to_pdd(qpd));
+-
+-	/* Release the vmid mapping only on acknowledged detach. */
++	ret = kfd_flush_tlb(qpd_to_pdd(qpd));
++	if (ret && dqm->dev->adev->family == AMDGPU_FAMILY_VI) {
++		amdgpu_amdkfd_gpuvm_record_retirement_error(qpd_to_pdd(qpd)->process->kgd_process_info, ret);
++		kfd_gtt_sa_retirement_uncertain(dqm->dev, ret);
++		return ret;
++	}
++
++	/* Release the vmid mapping only on acknowledged detach. */
+ 	ret = set_pasid_vmid_mapping(dqm, 0, qpd->vmid);
+ 	if (ret && dqm->dev->adev->family == AMDGPU_FAMILY_VI) {
+ 		amdgpu_amdkfd_gpuvm_record_retirement_error(qpd_to_pdd(qpd)->process->kgd_process_info, ret);
+@@ -1585,10 +1596,15 @@
+ 				dqm->dev->adev,
+ 				qpd->vmid,
+ 				qpd->page_table_base);
+-		kfd_flush_tlb(pdd);
+-	}
+-
+-	/* Take a safe reference to the mm_struct, which may otherwise
++		ret = kfd_flush_tlb(pdd);
++		if (ret && dqm->dev->adev->family == AMDGPU_FAMILY_VI) {
++			amdgpu_amdkfd_gpuvm_record_retirement_error(pdd->process->kgd_process_info, ret);
++			kfd_gtt_sa_retirement_uncertain(dqm->dev, ret);
++			goto out;
++		}
++	}
++
++	/* Take a safe reference to the mm_struct, which may otherwise
+ 	 * disappear even while the kfd_process is still referenced.
+ 	 */
+ 	mm = get_task_mm(pdd->process->lead_thread);
+diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gfx_v8.c b/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gfx_v8.c
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gfx_v8.c
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gfx_v8.c
+@@ -124,9 +124,20 @@
+ 	if (status == U32_MAX || (status & bit))
+ 		goto uncertain;
+ 
+-	/* Keep the original IH update after ATC acknowledgement. */
+-	WREG32(mmIH_VMID_0_LUT + vmid, mapping);
+-	ret = 0;
++	/* Check the original mapping identity, not only the status bit.
++	 * This still does not certify physical TLB invalidation. */
++	status = RREG32(mmATC_VMID0_PASID_MAPPING + vmid);
++	if (status == U32_MAX ||
++	    (status & (ATC_VMID0_PASID_MAPPING__PASID_MASK |
++		       ATC_VMID0_PASID_MAPPING__VALID_MASK |
++		       ATC_VMID0_PASID_MAPPING__NO_INVALIDATION_MASK)) != mapping)
++		goto uncertain;
++	WREG32(mmIH_VMID_0_LUT + vmid, mapping);
++	status = RREG32(mmIH_VMID_0_LUT + vmid);
++	if (status == U32_MAX ||
++	    (status & IH_VMID_0_LUT__PASID_MASK) != pasid)
++		goto uncertain;
++	ret = 0;
+ 	goto out;
+ uncertain:
+ 	adev->gmc.vi_atc_uncertain |= bit;
