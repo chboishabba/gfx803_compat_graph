@@ -13,8 +13,15 @@ let
     leaveDotGit = false;
   };
   sdk = "${compilerRoot}/core-10.1";
-  mk = { name, blob, marker, parents ? [], flags ? [], hip ? true, preConfigure ? "", extraInputs ? [] }:
-    let prefixes = lib.concatStringsSep ";" (map toString (parents ++ [ nativeRuntime sdk ]));
+  mk = { name, blob, marker, parentOwners ? {}, flags ? [], hip ? true, preConfigure ? "", extraInputs ? [] }:
+    let
+      parents = builtins.attrValues parentOwners;
+      view = import ./native-prefix.nix {
+        inherit pkgs;
+        bootstrapPrefix = sdk;
+        components = parentOwners // { runtime = nativeRuntime; };
+      };
+      prefixes = lib.concatStringsSep ";" (map toString (parents ++ [ view ]));
     in pkgs.runCommand "gfx803-${name}-native-ancillary" {
       nativeBuildInputs = with pkgs; [ cmake ninja git python312 coreutils
         binutils pkg-config stdenv.cc unzip ];
@@ -24,12 +31,12 @@ let
     } ''
       set -euo pipefail
       export HOME="$TMPDIR" CMAKE_POLICY_VERSION_MINIMUM=3.5
-      export ROCM_PATH="${sdk}" HIP_PATH="${nativeRuntime}"
-      export HIP_CLANG_PATH="${sdk}/llvm/bin"
-      export PATH="${nativeRuntime}/bin:${sdk}/bin:$HIP_CLANG_PATH:$PATH"
-      export LD_LIBRARY_PATH="${nativeRuntime}/lib:${sdk}/lib"
-      export CC="${sdk}/llvm/bin/clang"
-      export CXX="${if hip then "${sdk}/bin/hipcc" else "${sdk}/llvm/bin/clang++"}"
+      export ROCM_PATH="${view}" HIP_PATH="${view}"
+      export HIP_CLANG_PATH="${view}/llvm/bin"
+      export PATH="${view}/bin:$HIP_CLANG_PATH:$PATH"
+      export LD_LIBRARY_PATH="${view}/lib"
+      export CC="${view}/llvm/bin/clang"
+      export CXX="${if hip then "${view}/bin/hipcc" else "${view}/llvm/bin/clang++"}"
       export HIP_PLATFORM=amd
       export CUDA_VISIBLE_DEVICES="" HIP_VISIBLE_DEVICES="" ROCR_VISIBLE_DEVICES=""
       mkdir -p "$out/share/gfx803"
@@ -54,15 +61,15 @@ let
   rocprim = mk { name = "rocprim"; blob = "1857843ce390e936237c92e8cce9b0b6e0205409";
     marker = "include/rocprim/rocprim.hpp"; flags = [ "-DONLY_INSTALL=ON" "-DBUILD_OFFLOAD_COMPRESS=OFF" ]; };
   hiprand = mk { name = "hiprand"; blob = "1239306ab3375a5a5f521485f9a02780d4576bdb";
-    marker = "lib/libhiprand.so"; parents = [ rocrand ];
+    marker = "lib/libhiprand.so"; parentOwners = { inherit rocrand; };
     flags = [ "-DBUILD_SHARED_LIBS=ON" "-DDOWNLOAD_ROCRAND=OFF" "-DROCRAND_FETCH_METHOD=PACKAGE" ]; };
   hipblasCommon = mk { name = "hipblas-common"; blob = "ba54fbace52690ff011736d82458e63b0065ac3e";
     marker = "include/hipblas-common/hipblas-common.h"; hip = false; };
   hipcub = mk { name = "hipcub"; blob = "ccb4b5a11e50233890e8b771bae85e2d3d2b5e6d";
-    marker = "include/hipcub/hipcub.hpp"; parents = [ rocprim ];
+    marker = "include/hipcub/hipcub.hpp"; parentOwners = { inherit rocprim; };
     flags = [ "-DROCPRIM_FETCH_METHOD=PACKAGE" "-DBUILD_OFFLOAD_COMPRESS=OFF" ]; };
   rocthrust = mk { name = "rocthrust"; blob = "c0e579f2457a7a9d5ff18f35ee2137e590dbfcf7";
-    marker = "include/thrust/host_vector.h"; parents = [ rocprim rocrand ];
+    marker = "include/thrust/host_vector.h"; parentOwners = { inherit rocprim rocrand; };
     flags = [ "-DROCPRIM_FETCH_METHOD=PACKAGE" "-DROCRAND_FETCH_METHOD=PACKAGE"
       "-DBUILD_OFFLOAD_COMPRESS=OFF" "-DROCTHRUST_USE_LIBHIPCXX=OFF" ]; };
   fftSqlite = assert rocfftSqliteHash != null; pkgs.fetchurl {
@@ -70,7 +77,7 @@ let
     hash = rocfftSqliteHash;
   };
   rocfft = mk { name = "rocfft"; blob = "4088e21e3893179ec9dde931700b3c3eabdd596d";
-    marker = "lib/librocfft.so"; parents = [ hiprand ];
+    marker = "lib/librocfft.so"; parentOwners = { inherit hiprand rocrand; };
     flags = [ "-DBUILD_SHARED_LIBS=ON" "-DSQLITE_USE_SYSTEM_PACKAGE=OFF"
       "-DUSE_HIPRAND=OFF" "-DROCFFT_MPI_ENABLE=OFF" "-DROCFFT_RCCL_ENABLE=OFF" ];
     preConfigure = ''
@@ -82,24 +89,24 @@ let
     '';
   };
   hipfft = mk { name = "hipfft"; blob = "0dcfac513e31994ef9045fc5ed9a13b0416c0dc5";
-    marker = "lib/libhipfft.so"; parents = [ rocfft hiprand ];
+    marker = "lib/libhipfft.so"; parentOwners = { inherit rocfft hiprand rocrand; };
     flags = [ "-DBUILD_SHARED_LIBS=ON" "-DUSE_HIPRAND=OFF" "-DHIPFFT_MPI_ENABLE=OFF" "-DBUILD_CLIENTS=OFF" ]; };
   rocsparse = assert nativeBlas != null; mk {
     name = "rocsparse"; blob = "7c81992e53113192c8f657141f3212f6ca831373";
-    marker = "lib/librocsparse.so"; parents = [ nativeBlas rocprim ];
+    marker = "lib/librocsparse.so"; parentOwners = { rocblas = nativeBlas; inherit rocprim hipblasCommon; };
     flags = [ "-DBUILD_SHARED_LIBS=ON" "-DBUILD_WITH_ROCBLAS=ON" "-DBUILD_WITH_ROCTX=OFF"
       "-DBUILD_COMPRESSED_DBG=OFF" "-DBUILD_WITH_OFFLOAD_COMPRESS=OFF"
       "-DBUILD_CLIENTS_TESTS=OFF" "-DBUILD_CLIENTS_BENCHMARKS=OFF" "-DBUILD_CLIENTS_SAMPLES=OFF" ]; };
   hipsparse = mk { name = "hipsparse"; blob = "b2d3d0892012953611434d4b8947c286c2f0e57e";
-    marker = "lib/libhipsparse.so"; parents = [ rocsparse ];
+    marker = "lib/libhipsparse.so"; parentOwners = { inherit rocsparse rocprim hipblasCommon; rocblas = nativeBlas; };
     flags = [ "-DHIPSPARSE_ENABLE_HIP=ON" "-DHIPSPARSE_ENABLE_CUDA=OFF" "-DHIPSPARSE_ENABLE_CLIENT=OFF" ]; };
   hipblas = assert nativeBlas != null && nativeSolver != null; mk {
     name = "hipblas"; blob = "4ed583e64d6a94000adf9d2caf72343c75bf8f83";
-    marker = "lib/libhipblas.so"; parents = [ nativeBlas nativeSolver hipblasCommon ];
+    marker = "lib/libhipblas.so"; parentOwners = { rocblas = nativeBlas; rocsolver = nativeSolver; inherit hipblasCommon rocprim; };
     flags = [ "-DBUILD_SHARED_LIBS=ON" "-DBUILD_WITH_SOLVER=ON" "-DBUILD_CLIENTS_TESTS=OFF" "-DBUILD_CLIENTS_BENCHMARKS=OFF" ]; };
   hipsolver = assert nativeBlas != null && nativeSolver != null; mk {
     name = "hipsolver"; blob = "5a8c4e5e0368959a591d6e13f17398f78cf7d31a";
-    marker = "lib/libhipsolver.so"; parents = [ nativeBlas nativeSolver ];
+    marker = "lib/libhipsolver.so"; parentOwners = { rocblas = nativeBlas; rocsolver = nativeSolver; inherit hipblasCommon rocprim; };
     extraInputs = [ pkgs.openblas ];
     flags = [ "-DBUILD_SHARED_LIBS=ON" "-DBUILD_WITH_SPARSE=OFF" "-DBUILD_FORTRAN_BINDINGS=OFF"
       "-DEXPORT_FORTRAN_BINDINGS=OFF" "-DHIPSOLVER_INTERNAL_LAPACK_BUILD=OFF"

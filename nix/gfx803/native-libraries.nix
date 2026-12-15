@@ -75,7 +75,15 @@ let
     let
       family = { rocblas = "librocblas"; miopen = "libMIOpen"; rocsolver = "librocsolver"; }.${component};
       nativePrefixes = [ nativeRuntime ] ++ parents;
-      prefixes = deps ++ nativePrefixes ++ [ "${sdk}/core-10.1" ];
+      neededAncillary = if component == "miopen" then builtins.intersectAttrs { rocrand = null; } ancillaryOwners
+        else builtins.intersectAttrs { rocprim = null; hipblasCommon = null; } ancillaryOwners;
+      view = if nativeCompilerRoot == null then "${sdk}/core-10.1" else import ./native-prefix.nix {
+        inherit pkgs;
+        bootstrapPrefix = "${sdk}/core-10.1";
+        components = neededAncillary // { runtime = nativeRuntime; }
+          // lib.optionalAttrs (component == "rocsolver") { inherit rocblas; };
+      };
+      prefixes = deps ++ nativePrefixes ++ [ view ];
       cmakePrefixes = lib.concatStringsSep ";" (map toString prefixes);
       envPrefixes = lib.concatStringsSep ":" (map toString prefixes);
       ldPaths = lib.concatStringsSep ":" (map (p: "${p}/lib") (nativePrefixes ++ deps));
@@ -109,8 +117,8 @@ let
           --out "$out/share/gfx803/cget-inputs.json"
       ''}
       export GFX803_SOURCE_ROOT="$TMPDIR/source" GFX803_DONOR="${schaka}"
-      export GFX803_NATIVE_PREFIX="$out" GFX803_SDK_PREFIX="${sdk}/core-10.1"
-      export ROCM_PATH="$GFX803_SDK_PREFIX" HIP_PATH="${nativeRuntime}"
+      export GFX803_NATIVE_PREFIX="$out" GFX803_SDK_PREFIX="${view}"
+      export ROCM_PATH="$GFX803_SDK_PREFIX" HIP_PATH="${if nativeCompilerRoot == null then nativeRuntime else view}"
       export ROCM_ARCH=gfx803 BUILD_PARALLEL_LEVEL=${toString buildJobs}
       export CMAKE_POLICY_VERSION_MINIMUM=3.5
       export CMAKE_GENERATOR="Unix Makefiles"
