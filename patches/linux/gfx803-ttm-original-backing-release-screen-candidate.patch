@@ -11,7 +11,7 @@ authority, publication exclusion, native compilation or deployment.
 diff --git a/include/drm/ttm/ttm_device.h b/include/drm/ttm/ttm_device.h
 --- a/include/drm/ttm/ttm_device.h
 +++ b/include/drm/ttm/ttm_device.h
-@@ -59,7 +59,11 @@
+@@ -59,7 +59,12 @@
  	atomic_t bo_count;
  } ttm_glob;
  
@@ -21,10 +21,11 @@ diff --git a/include/drm/ttm/ttm_device.h b/include/drm/ttm/ttm_device.h
 +	 * Must not sleep or acquire another reservation.
 +	 */
 +	bool (*backing_retained)(struct ttm_buffer_object *bo);
++	bool (*checked_dma_clear)(struct ttm_device *bdev);
  	/**
  	 * ttm_tt_create
  	 *
-@@ -302,7 +306,8 @@
+@@ -302,7 +307,8 @@
  		    struct drm_vma_offset_manager *vma_manager,
  		    unsigned int alloc_flags);
  void ttm_device_fini(struct ttm_device *bdev);
@@ -58,7 +59,7 @@ diff --git a/drivers/gpu/drm/ttm/ttm_bo_util.c b/drivers/gpu/drm/ttm/ttm_bo_util
 diff --git a/drivers/gpu/drm/ttm/ttm_device.c b/drivers/gpu/drm/ttm/ttm_device.c
 --- a/drivers/gpu/drm/ttm/ttm_device.c
 +++ b/drivers/gpu/drm/ttm/ttm_device.c
-@@ -280,47 +280,108 @@
+@@ -280,45 +280,107 @@
  }
  EXPORT_SYMBOL(ttm_device_fini);
  
@@ -201,16 +202,16 @@ diff --git a/drivers/gpu/drm/ttm/ttm_device.c b/drivers/gpu/drm/ttm/ttm_device.c
 +	 * original void wrapper. The parent still has no failure contract.
 +	 */
 +	ret = ttm_device_clear_dma_mappings_internal(bdev,
-+						    !!bdev->funcs->backing_retained);
++						    bdev->funcs->checked_dma_clear &&
++						    bdev->funcs->checked_dma_clear(bdev));
 +	if (ret)
 +		pr_err("retained DMA mappings at void clear boundary: %d\n", ret);
 +}
  EXPORT_SYMBOL(ttm_device_clear_dma_mappings);
- 
 diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_ttm.c b/drivers/gpu/drm/amd/amdgpu/amdgpu_ttm.c
 --- a/drivers/gpu/drm/amd/amdgpu/amdgpu_ttm.c
 +++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_ttm.c
-@@ -1707,7 +1707,22 @@
+@@ -1707,7 +1707,30 @@
  	amdgpu_bo_move_notify(bo, false, NULL);
  }
  
@@ -229,8 +230,16 @@ diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_ttm.c b/drivers/gpu/drm/amd/amdgp
 +	return READ_ONCE(gtt->physical_published) || gtt->physical_owner;
 +}
 +
++static bool amdgpu_ttm_checked_dma_clear(struct ttm_device *bdev)
++{
++	struct amdgpu_device *adev = amdgpu_ttm_adev(bdev);
++
++	return adev->family == AMDGPU_FAMILY_VI && !amdgpu_sriov_vf(adev);
++}
++
 +static struct ttm_device_funcs amdgpu_bo_driver = {
 +	.backing_retained = amdgpu_ttm_backing_retained,
++	.checked_dma_clear = amdgpu_ttm_checked_dma_clear,
  	.ttm_tt_create = &amdgpu_ttm_tt_create,
  	.ttm_tt_populate = &amdgpu_ttm_tt_populate,
  	.ttm_tt_unpopulate = &amdgpu_ttm_tt_unpopulate,
