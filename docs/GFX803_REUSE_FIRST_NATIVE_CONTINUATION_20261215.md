@@ -487,3 +487,55 @@ unavailable, direct clone DNS fails; no Nix build or evaluation claimed.
 
 No new GPU dispatch, workstation run request, CI, reboot, release
 promotion or upstream communication. Reviewed wheel remains unchanged.
+
+## 15 December — native retirement and ancillary framework implementation (current)
+
+[Local agent handoff](GFX803_LOCAL_AGENT_NATIVE_HANDOFF_20261215.md) is the
+build boundary. Source implementation remains here; local agent owns Nix
+evaluation and native build evidence. The reviewed TopK wheel is unchanged.
+
+Two excluded native retirement source candidates advance checked detach
+consumption and original IQE batch storage retention after a failed drain;
+see [physical transaction](GFX803_PHYSICAL_TRANSACTION_20261210.md).
+[CPU receipt](receipts/gfx803_native_retirement_framework_cpu_20261215.json)
+records 10 detach leaf controls, 129536 ring controls and 8 Python closure
+tests. No kernel build or hardware acceptance inferred.
+
+The native compiler branch now has thirteen math/ancillary owners
+(including the previous four) and six systems owners. New math owners:
+hipCUB, rocThrust, rocFFT, hipFFT, rocSPARSE, hipSPARSE, hipBLAS,
+hipSOLVER, plus the hipBLASLt host ABI candidate. New systems owners:
+rocm-core, AMD SMI, rocminfo, rocm-smi-lib, rocprofiler-register, hipFile.
+Per-consumer prefixes select actual runtime and library parents.
+rocFFT binds original SQLite 3.51.3 archive SHA3-256; the fixed-output
+SHA256 must be acquired locally. hipSOLVER external OpenBLAS and sparse-off,
+rocSPARSE roctx-off, rocThrust libhipcxx-off, and AMD SMI's GPU-only build
+are prospective configuration decisions, not historical donor equivalence.
+
+Original reviewed Torch LoadHIP requires hipFile and hipBLASLt ABI.
+The latter uses the genuine upstream host implementation with device
+production disabled and gfx942 metadata target; it is not gfx803 device
+support. No ABI link or dispatch safety claim before qualification.
+RCCL/distributed, libhipcxx, remaining profiler and optional SDK components,
+transitive system dependencies and full original compatibility stay open.
+
+Original PyTorch pins CMake 4.4.2/setuptools 81.0.0; vLLM requires CMake
+below 4/setuptools below 81. Per-component Python environments and lock
+inputs are supported, with source manifests and exact metadata snapshots.
+Runtime checks enforce the original vLLM common dependency closure,
+explicitly record only its unselected original ROCm extras, and still
+require all other selected roots and transitive requirements. This is not
+a resolved wheel archive lock. Final import/loader checks now cover vLLM,
+AMD SMI, independent ORT provider/module presence and ancillary libraries.
+
+| Priority | Remaining gate |
+| --- | --- |
+| P0 native recovery | Three physical cuts, mandatory failure ownership, fresh restoration. Both new patches remain excluded. |
+| P0 SDK / native math | Acquire exact hashes, evaluate and build all selected owners, resolve actual failures, prove ABI/dispatch and remaining SDK closure. |
+| P0 MIOpen / MIGraphX / Triton | Compile offline dependency and library graphs, native LLVM and wheel, validate outputs. |
+| P0 frameworks / final | Per-component resolved locks, actual wheels, runtime closure, imports and loader evidence. |
+| P1 compatibility / distribution | Existing suite failure resolution; independent clean-client restore and rollback; no repeat TopK. |
+| External | Schaka review after completion. |
+
+No Nix evaluation, actual native library build, new GPU run, CI,
+reboot, host fallback, release promotion or upstream communication.

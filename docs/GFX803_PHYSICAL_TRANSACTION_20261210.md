@@ -479,3 +479,33 @@ domain/DID release and QI failure owners; a temporary read lock cannot
 dominate later mandatory teardown after failure. No new kernel source
 candidate or qualification promotion. Keep C3 and the other physical
 cuts open.
+
+### Native retirement consumer and IQE storage retention — 15 December
+
+Two excluded native source candidates now advance the original ownership
+path, without changing the active series:
+
+* [Checked detach consumer](../patches/linux/gfx803-vtd-checked-detach-consumer-candidate.patch)
+  follows the pre-detach completion candidate. On positive checked completion,
+  the Intel callback consumes the original cleared context and domain/DID
+  using native removal operations, rather than entering ordinary attachment
+  and issuing a second unchecked context invalidation. Pre-release PCI
+  command/BME readback is retained; generic bookkeeping follows success.
+* [IQE timeout retention](../patches/linux/gfx803-vtd-iqe-timeout-retain-candidate.patch)
+  follows the exact retained upstream IQE drain reference (754d07b9). On
+  failed final drain the original batch is not marked QI_FREE. Late QI_DONE
+  is not QI_FREE. Earlier already-free contiguous slots can still be
+  reclaimed, and failure remains failure.
+
+[CPU receipt](receipts/gfx803_native_retirement_framework_cpu_20261215.json):
+3 detach hunks, 2 upstream IQE reference hunks and 6 retention hunks matched
+their original contexts; compiled leaf fixtures passed 1 positive and 9
+refusal controls, and 129536 ring controls (256 starting indices, 253 batch
+lengths, both outcomes). These are not native kernel compilation or a
+hardware wait proof. No active consumer was changed.
+
+Remaining: a retained failed batch can exhaust the ring; ITE and all
+mandatory callers, original remapper lifetime through PM/IRQ reinit and
+destruction, bounded failure containment, GPU-local writer/translation
+cessation and fresh-generation restoration remain open. Neither candidate
+authorizes deployment, GPU fault injection, physical admission or reboot.

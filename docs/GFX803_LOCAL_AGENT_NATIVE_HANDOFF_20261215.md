@@ -1,0 +1,45 @@
+# Native factory handoff — 15 December 2026
+
+Source implementation: current branch fix/gfx803-c1b-kfd-recovery-model.
+Local agent: acquire exact source inputs, evaluate and compile. Do not
+replace missing native dependencies with stock ROCm or silently choose
+imported SDK mode. All new outputs are candidates, not release evidence.
+
+## Inputs and build frontier
+
+1. Reuse prospective-source-plan.json, native-sdk-sources.json,
+   native-cget-sources.json under nix/gfx803, and the existing
+   scripts/gfx803_native_source_hashes.py acquisition/checkpoint workflow.
+   Retain exact revisions, submodule modes and fixed-output hashes.
+   Acquire the MIGraphX Eigen archive hash and rocFFT SQLite hash;
+   rocFFT additionally checks the upstream SHA3-256 for 3.51.3.
+2. Evaluate nix/gfx803/native-factory.nix with useNativeSdk=true and
+   exact native SDK/CGet inputs. First build compiler and independent
+   rocm-core/rocprofiler-register owners; then ROCr/CLR; early math
+   owners rocRAND/rocPRIM/hipRAND/hipBLAS-common; patched BLAS, MIOpen,
+   solver, SGEMM shim; downstream ancillary math and system owners,
+   MIGraphX and Triton. Respect the evaluated dependency graph rather
+   than forcing a serial rebuild of independent nodes.
+3. Resolve framework Python environments separately using
+   framework-python-source-requirements.json. Use frameworkInputs
+   buildPythonByComponent and buildPythonLocks where appropriate.
+   Keep the reviewed torch source/patch unchanged. Supply runtimePythonLock
+   for final environment snapshot comparison. Record resolved archive
+   hashes separately: metadata snapshots are not package-byte locks.
+4. Build actual framework wheels and final closure. Collect output
+   store paths, derivation and closure identities, source hashes,
+   CMake selections, build logs, ELF/fatbin/ABI evidence and CPU import
+   and loader receipts. Report the first exact failure with component,
+   revision, configuration, stderr and missing owner; do not mask it.
+   hipBLASLt host ABI candidate needs explicit qualification: gfx942
+   metadata is not gfx803 device capability. RCCL and remaining SDK
+   gaps must be tracked, not silently omitted from original compatibility.
+
+## Acceptance limits
+
+No repeated paid TopK benchmark, no GPU execution for factory bring-up,
+no routine restart, host fallback, CI or upstream communication. The
+two new physical recovery candidates remain excluded; do not stage them
+into the active ordered series or deploy them. Do not equate a successful
+build or CPU import with a qualified physical recovery or release.
+Preserve existing published reviewed candidate and receipt identities.
