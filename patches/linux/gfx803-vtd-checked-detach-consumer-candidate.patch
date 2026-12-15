@@ -40,7 +40,7 @@ diff --git a/drivers/iommu/iommu.c b/drivers/iommu/iommu.c
 diff --git a/drivers/iommu/intel/iommu.c b/drivers/iommu/intel/iommu.c
 --- a/drivers/iommu/intel/iommu.c
 +++ b/drivers/iommu/intel/iommu.c
-@@ -2829,74 +2829,108 @@
+@@ -2829,74 +2829,111 @@
  	struct dmar_domain *domain;
  	struct iommu_domain_info *owner;
  	struct context_entry *context;
@@ -114,7 +114,7 @@ diff --git a/drivers/iommu/intel/iommu.c b/drivers/iommu/intel/iommu.c
 -						context, did);
 +	struct qi_desc desc = {};
 +	unsigned long flags;
-+	u16 did;
++	u16 did, command;
 +	int ret;
 +
 +	if (!dev_is_pci(dev) || dev_is_real_dma_subdevice(dev))
@@ -192,6 +192,9 @@ diff --git a/drivers/iommu/intel/iommu.c b/drivers/iommu/intel/iommu.c
 +	 * Remapper lifetime and mandatory failure ownership are still external
 +	 * prerequisites: this candidate is deliberately not deployable.
 +	 */
++	if (pci_read_config_word(to_pci_dev(dev), PCI_COMMAND, &command) ||
++	    command == U16_MAX || (command & PCI_COMMAND_MASTER))
++		return -EIO;
 +	spin_lock(&iommu->lock);
 +	if (iommu_context_addr(iommu, info->bus, info->devfn, 0) != context ||
 +	    context_present(context) || context_domain_id(context) != did) {
@@ -217,3 +220,14 @@ diff --git a/drivers/iommu/intel/iommu.c b/drivers/iommu/intel/iommu.c
  }
  
  static int blocking_domain_attach_dev(struct iommu_domain *domain,
+diff --git a/include/linux/iommu.h b/include/linux/iommu.h
+--- a/include/linux/iommu.h
++++ b/include/linux/iommu.h
+@@ -695,4 +695,7 @@
+ struct iommu_ops {
++	/* validate_only never changes the attachment. A successful commit
++	 * consumes the exact checked native attachment without ordinary attach.
++	 */
+ 	int (*terminal_dma_drain)(struct device *dev, bool validate_only);
+ 	bool (*capable)(struct device *dev, enum iommu_cap);
+ 	void *(*hw_info)(struct device *dev, u32 *length,
