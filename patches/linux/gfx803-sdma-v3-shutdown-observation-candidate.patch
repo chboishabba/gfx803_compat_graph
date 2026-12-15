@@ -1,0 +1,100 @@
+Subject: [EXCLUDED RFC] SDMA v3: bounded all-engine shutdown observation
+
+Original v7.3 blob c390767c9088935dc6f4e722e008138b918f75dc. No new hardware writes.
+RLC stop is still unimplemented. Positive observations are not DMA
+release authority; publication, translation and mandatory containment
+remain open. Do not deploy this partial candidate.
+
+diff --git a/drivers/gpu/drm/amd/amdgpu/sdma_v3_0.c b/drivers/gpu/drm/amd/amdgpu/sdma_v3_0.c
+--- a/drivers/gpu/drm/amd/amdgpu/sdma_v3_0.c
++++ b/drivers/gpu/drm/amd/amdgpu/sdma_v3_0.c
+@@ -1206,15 +1206,88 @@
+ 	return 0;
+ }
+ 
++/*
++ * A bounded observation, not physical backing release authority.
++ * KFD may leave RLC RB enabled after queue destruction.
++ */
++static int sdma_v3_0_shutdown_sample(struct amdgpu_device *adev)
++{
++	static const struct {
++		u32 reg, set, clear;
++	} checks[] = {
++		{ mmSDMA0_CNTL, 0, SDMA0_CNTL__AUTO_CTXSW_ENABLE_MASK },
++		{ mmSDMA0_F32_CNTL, SDMA0_F32_CNTL__HALT_MASK, 0 },
++		{ mmSDMA0_GFX_RB_CNTL, 0, SDMA0_GFX_RB_CNTL__RB_ENABLE_MASK },
++		{ mmSDMA0_GFX_IB_CNTL, 0, SDMA0_GFX_IB_CNTL__IB_ENABLE_MASK },
++		{ mmSDMA0_GFX_CONTEXT_STATUS, SDMA0_GFX_CONTEXT_STATUS__IDLE_MASK, 0 },
++		{ mmSDMA0_RLC0_RB_CNTL, 0, SDMA0_RLC0_RB_CNTL__RB_ENABLE_MASK },
++		{ mmSDMA0_RLC0_IB_CNTL, 0, SDMA0_RLC0_IB_CNTL__IB_ENABLE_MASK },
++		{ mmSDMA0_RLC0_CONTEXT_STATUS, SDMA0_RLC0_CONTEXT_STATUS__IDLE_MASK, 0 },
++		{ mmSDMA0_RLC1_RB_CNTL, 0, SDMA0_RLC1_RB_CNTL__RB_ENABLE_MASK },
++		{ mmSDMA0_RLC1_IB_CNTL, 0, SDMA0_RLC1_IB_CNTL__IB_ENABLE_MASK },
++		{ mmSDMA0_RLC1_CONTEXT_STATUS, SDMA0_RLC1_CONTEXT_STATUS__IDLE_MASK, 0 },
++		{ mmSDMA0_STATUS_REG, SDMA0_STATUS_REG__IDLE_MASK |
++		  SDMA0_STATUS_REG__MC_WR_IDLE_MASK |
++		  SDMA0_STATUS_REG__MC_RD_IDLE_MASK |
++		  SDMA0_STATUS_REG__RB_MC_RREQ_IDLE_MASK |
++		  SDMA0_STATUS_REG__IB_MC_RREQ_IDLE_MASK, 0 },
++	};
++	unsigned int i, j;
++	u32 v;
++	int ret = 0;
++
++	if (!adev->sdma.num_instances ||
++	    adev->sdma.num_instances > ARRAY_SIZE(sdma_offsets))
++		return -EINVAL;
++
++	for (i = 0; i < adev->sdma.num_instances; i++) {
++		for (j = 0; j < ARRAY_SIZE(checks); j++) {
++			v = RREG32(checks[j].reg + sdma_offsets[i]);
++			if (v == U32_MAX)
++				return -EIO;
++			if ((v & checks[j].set) != checks[j].set ||
++			    (v & checks[j].clear))
++				ret = -EBUSY;
++		}
++	}
++
++	v = RREG32(mmSRBM_STATUS2);
++	if (v == U32_MAX)
++		return -EIO;
++	if (v & (SRBM_STATUS2__SDMA_BUSY_MASK |
++		 SRBM_STATUS2__SDMA1_BUSY_MASK))
++		ret = -EBUSY;
++	return ret;
++}
++
++static int sdma_v3_0_wait_shutdown_observation(struct amdgpu_device *adev)
++{
++	unsigned int i, consecutive = 0;
++	int r;
++
++	for (i = 0; i < adev->usec_timeout; i++) {
++		r = sdma_v3_0_shutdown_sample(adev);
++		if (r && r != -EBUSY)
++			return r;
++		if (r)
++			consecutive = 0;
++		else if (++consecutive == 2)
++			return 0;
++		udelay(1);
++	}
++	return -ETIMEDOUT;
++}
++
+ static int sdma_v3_0_hw_fini(struct amdgpu_ip_block *ip_block)
+ {
+ 	struct amdgpu_device *adev = ip_block->adev;
+ 
+ 	sdma_v3_0_ctx_switch_enable(adev, false);
+ 	sdma_v3_0_enable(adev, false);
+ 
+-	return 0;
++	/* Not physical DMA release authority. */
++	return sdma_v3_0_wait_shutdown_observation(adev);
+ }
+ 
+ static int sdma_v3_0_suspend(struct amdgpu_ip_block *ip_block)
+ {
