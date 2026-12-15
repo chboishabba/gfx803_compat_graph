@@ -1,5 +1,7 @@
 # Native factory handoff — 15 December 2026
 
+> **Latest delivery scope (15 December):** [Schaka reuse-first handoff](GFX803_SCHAKA_REUSE_DELIVERY_20261215.md) and [controlling cut](GFX803_EVIDENCE_FIRST_DELIVERY_CUT_20261215.md) supersede earlier mandatory native-source acquisition/build instructions. The full native factory is deferred; preserve it and its checkpoints. Use the existing published reviewed candidate first. No new admission or kernel hardening.
+
 > **Controlling priority correction (15 December):** [Evidence-first delivery cut](GFX803_EVIDENCE_FIRST_DELIVERY_CUT_20261215.md) supersedes earlier P0 assignments. Comprehensive physical teardown is frozen research, not a compatibility delivery gate. Retain historical receipts and excluded candidates; no new admission.
 
 Source implementation: current branch fix/gfx803-c1b-kfd-recovery-model.
