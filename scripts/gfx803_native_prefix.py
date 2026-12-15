@@ -23,7 +23,7 @@ FAMILIES = {
     'rocmCore': ('librocm-core',), 'amdsmi': ('libamd_smi',),
     'rocmSmi': ('librocm_smi64',), 'rocminfo': (),
     'rocprofilerRegister': ('librocprofiler-register',), 'hipfile': ('libhipfile',),
-    'hipblaslt': ('libhipblaslt',),
+    'hipblaslt': ('libhipblaslt',), 'rccl': ('librccl',), 'libhipcxx': (),
 }
 
 
@@ -90,9 +90,13 @@ def compose(base, components, out):
         header = {'rocprim': 'include/rocprim/rocprim.hpp',
                   'hipblasCommon': 'include/hipblas-common/hipblas-common.h',
                   'hipcub': 'include/hipcub/hipcub.hpp', 'rocthrust': 'include/thrust/host_vector.h',
-                  'rocminfo': 'bin/rocminfo'}.get(owner)
+                  'rocminfo': 'bin/rocminfo',
+                  'libhipcxx': 'include/hipccl/hip/std/atomic'}.get(owner)
         alias = Path(header) if header else Path('lib') / (FAMILIES[owner][0] + '.so')
         require(alias in selected and selected[alias][0] == owner, 'missing selected library alias: ' + str(alias))
+        if owner == 'libhipcxx':
+            config = Path('lib/cmake/libhipcxx/libhipcxx-config.cmake')
+            require(config in selected and selected[config][0] == owner, 'missing libhipcxx package config')
     out.mkdir(parents=True, exist_ok=True)
     for rel, (owner, p) in selected.items():
         dest = out / rel

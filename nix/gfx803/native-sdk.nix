@@ -105,6 +105,25 @@ let
     test -x "$out/bin/hipcc"
     test -x "$out/bin/hipconfig"
   '';
+  hipifySource = fetch "hipify";
+  hipify = pkgs.runCommand "gfx803-hipify-native-candidate" {
+    nativeBuildInputs = with pkgs; [ cmake ninja git python312 perl stdenv.cc ];
+    buildInputs = [ llvm rocmCmake ];
+    dontStrip = true;
+  } ''
+    set -euo pipefail
+    test "$(git hash-object ${hipifySource}/CMakeLists.txt)" = "${lock.sources.hipify.cmake_blob}"
+    cmake -S ${hipifySource} -B "$TMPDIR/build" -G Ninja \
+      -DCMAKE_INSTALL_PREFIX="$out" -DCMAKE_BUILD_TYPE=Release \
+      "-DCMAKE_PREFIX_PATH=${llvm};${rocmCmake}" \
+      -DHIPIFY_INSTALL_CLANG_HEADERS=OFF -DHIPIFY_CLANG_TESTS=OFF \
+      -DHIPIFY_CLANG_TESTS_ONLY=OFF -DFETCHCONTENT_FULLY_DISCONNECTED=ON
+    cmake --build "$TMPDIR/build" -j${toString buildJobs}
+    cmake --install "$TMPDIR/build"
+    test -x "$out/bin/hipify-clang"
+    test -x "$out/bin/hipify-perl"
+    "$out/bin/hipify-clang" --version
+  '';
   candidate = pkgs.runCommand "gfx803-rocm-compiler-sdk-native-candidate" {
     nativeBuildInputs = [ pkgs.coreutils pkgs.findutils ];
     dontStrip = true;
@@ -118,7 +137,7 @@ let
     # not optional metadata. The original component outputs remain dependencies.
     cp -a --no-preserve=ownership ${llvm}/. "$core/lib/llvm/"
     chmod -R u+w "$core"
-    for owner in ${comgr} ${hipcc} ${rocmCmake}; do
+    for owner in ${comgr} ${hipcc} ${rocmCmake} ${hipify}; do
       cp -a --no-preserve=ownership "$owner/." "$core/"
       chmod -R u+w "$core"
     done
@@ -147,4 +166,4 @@ let
   '';
 in
 assert builtins.isInt buildJobs && buildJobs > 0;
-{ inherit rocmCmake llvm comgr hipcc candidate; }
+{ inherit rocmCmake llvm comgr hipcc hipify candidate; }

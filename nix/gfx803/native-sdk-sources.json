@@ -29,6 +29,19 @@
     "systems": {
       "repo": "ROCm/rocm-systems",
       "rev": "7da43026e4f2ef7600433c38c820732f7a205d22"
+    },
+    "hipify": {
+      "repo": "ROCm/HIPIFY",
+      "rev": "0e051929fe80ccc0af6dc194ddb990aa82eec97d",
+      "cmake_blob": "6c8fc9dfe558f3806e7e3e81d15127d71d05c791",
+      "therock_recipe_blob": "302aaad85a55efce4de8bd6e99b7680702d564ec"
+    },
+    "libhipcxx": {
+      "repo": "ROCm/libhipcxx",
+      "rev": "4b8124417170bfb869d7ab84f380479cec15d04a",
+      "cmake_blob": "fc937bcc5ce2bbbece774000f36a3b59cec82895",
+      "install_rules_blob": "56c3fdd0f0f01d9ef87065056868da0158ec4376",
+      "therock_recipe_blob": "16cf3e6c405e509e7a84ea0fb7ab47ab883fcab7"
     }
   },
   "imported_binary_equivalence": false,

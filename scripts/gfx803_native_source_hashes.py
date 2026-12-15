@@ -53,7 +53,7 @@ def inventory(plan, sdk, cget=None):
         rows[name] = spec(repo, pin['rev'], sub, git)
     need(rows['pytorch']['rev'] == TORCH and rows['triton']['rev'] == TRITON, 'reviewed torch/triton pair changed')
     rows['tritonLLVM'] = spec('triton-lang/llvm-project', TLLVM)
-    for name in ('llvm', 'spirv', 'rocmCmake', 'systems'):
+    for name in ('llvm', 'spirv', 'rocmCmake', 'systems') + tuple(k for k in ('hipify', 'libhipcxx') if k in sdk['sources']):
         pin = sdk['sources'][name]
         rows['sdk.' + name] = spec(pin['repo'], pin['rev'])
     rows['ortEigen'] = dict(url='https://gitlab.com/libeigen/eigen.git', rev=EIGEN, fetchSubmodules=False, leaveDotGit=False)
@@ -83,9 +83,11 @@ def result(row, raw):
 
 def checked_existing(rows, previous):
     need(previous.get('schema') == 'gfx803.native-source-hashes.v1', 'invalid checkpoint schema')
-    need(previous.get('inventory') == rows, 'checkpoint belongs to another source plan')
+    old = previous.get('inventory')
+    need(isinstance(old, dict) and all(k in rows and rows[k] == v for k, v in old.items()),
+         'checkpoint belongs to another source plan')
     completed = previous['completed']
-    need(set(completed) <= set(rows), 'unexpected checkpoint key')
+    need(set(completed) <= set(old), 'unexpected checkpoint key')
     return {k: result(rows[k], v) for k, v in completed.items()}
 
 

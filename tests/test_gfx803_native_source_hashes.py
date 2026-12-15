@@ -31,6 +31,17 @@ class SourceHashes(unittest.TestCase):
         prev=dict(schema='gfx803.native-source-hashes.v1',inventory=self.rows,completed={'schaka':self.done['schaka']})
         self.assertEqual(checked_existing(self.rows,prev),prev['completed'])
         with self.assertRaises(ValueError): checked_existing({},prev)
+    def test_monotonic_sdk_extension(self):
+        prev = dict(schema='gfx803.native-source-hashes.v1', inventory=self.rows,
+                    completed=self.done)
+        self.sdk['sources']['hipify'] = dict(repo='ROCm/HIPIFY', rev='c'*40)
+        self.sdk['sources']['libhipcxx'] = dict(repo='ROCm/libhipcxx', rev='d'*40)
+        extended = inventory(self.plan,self.sdk)
+        self.assertEqual(len(extended),18)
+        self.assertEqual(checked_existing(extended,prev),self.done)
+        modified = dict(extended, schaka=dict(extended['schaka'], rev='e'*40))
+        with self.assertRaises(ValueError): checked_existing(modified,prev)
+        with self.assertRaises(ValueError): checked_existing(extended,dict(prev, completed=dict(self.done, **{'sdk.hipify':dict(extended['sdk.hipify'],sha256='0'*52)})))
     def test_projection(self):
         self.assertEqual(len(projection(self.rows,self.done)['sourceHashes']),10)
         self.assertEqual(len(projection(self.rows,self.done)['sdkSourceHashes']),4)

@@ -54,7 +54,13 @@ let
     compilerRoot = nativeCompilerRoot;
     nativeRuntime = runtime.candidate;
   };
-  owners = ancillary // systemsAncillary // {
+  libhipcxx = if !useNativeSdk then null else import ./native-libhipcxx.nix {
+    inherit pkgs buildJobs;
+    sourceHash = sdkSourceHashes.libhipcxx;
+    compilerRoot = nativeCompilerRoot;
+    nativeRuntime = runtime.candidate;
+  };
+  owners = ancillary // systemsAncillary // (if libhipcxx == null then {} else { inherit libhipcxx; }) // {
     runtime = runtime.candidate;
     inherit (libraries) rocblas miopen rocsolver;
   };
@@ -134,6 +140,7 @@ assert finalPython == null || frameworkInputs != null;
   // (if frameworks == null then {} else frameworks)
   // (if final == null then {} else { runtimeCandidate = final; })
   // (if prospectiveSdk == null then {} else { nativeCompilerCandidate = prospectiveSdk.candidate; })
+  // (if libhipcxx == null then {} else { inherit libhipcxx; })
   // (if cgetBase == null then {} else { cgetBzip2 = cgetBase.bzip2; cgetSqlite = cgetBase.sqlite; })
   // (if cgetDeps == null then {} else { cgetMiopen = cgetDeps.miopen; cgetMigraphx = cgetDeps.migraphx; })
 # No stable release or GPU activation. Native SDK selection is explicit and

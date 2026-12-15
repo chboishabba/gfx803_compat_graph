@@ -96,7 +96,7 @@ compiler_root = pathlib.Path(receipt["bootstrap"]).resolve().parent
 families = {"libhsa-runtime64": "runtime", "libhsakmt": "runtime", "libamdhip64": "runtime",
             "libhiprtc": "runtime", "libhiprtc-builtins": "runtime", "librocblas": "rocblas", "libMIOpen": "miopen",
             "librocsolver": "rocsolver", "libmigraphx": "migraphx", "libgfx803_sgemm_shim": "shim"}
-for owner in ("rocrand", "hiprand", "rocfft", "hipfft", "rocsparse", "hipsparse", "hipblas", "hipsolver", "hipblaslt", "hipfile"):
+for owner in ("rocrand", "hiprand", "rocfft", "hipfft", "rocsparse", "hipsparse", "hipblas", "hipsolver", "hipblaslt", "hipfile", "rccl"):
     stem = "lib" + owner
     if owner in owners:
         families[stem] = owner
@@ -106,7 +106,7 @@ for stem, owner in (("librocm-core", "rocmCore"), ("libamd_smi", "amdsmi"), ("li
 required = {"runtime", "rocblas", "miopen", "rocsolver", "migraphx", "shim"}
 ancillary = {"rocrand", "rocprim", "hiprand", "hipblasCommon", "hipcub", "rocthrust",
              "rocfft", "hipfft", "rocsparse", "hipsparse", "hipblas", "hipsolver",
-             "rocmCore", "amdsmi", "rocminfo", "rocmSmi", "rocprofilerRegister", "hipfile", "hipblaslt"}
+             "rocmCore", "amdsmi", "rocminfo", "rocmSmi", "rocprofilerRegister", "hipfile", "hipblaslt", "rccl", "libhipcxx"}
 assert set(owners) in (required, required | ancillary)
 targets = [out / "site/torch/lib/libtorch_hip.so", prefix / "lib/libmigraphx.so",
            prefix / "lib/libgfx803_sgemm_shim.so"]

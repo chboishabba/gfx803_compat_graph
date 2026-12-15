@@ -41,7 +41,8 @@ let
         -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$out" -DCMAKE_INSTALL_LIBDIR=lib \
         "-DCMAKE_PREFIX_PATH=${prefixes}" -DFETCHCONTENT_FULLY_DISCONNECTED=ON \
         -DBUILD_SHARED_LIBS=ON -DBUILD_TESTS=OFF -DBUILD_TESTING=OFF \
-        ${lib.escapeShellArgs flags}
+        "-DROCM_PATH=${view}" ${lib.escapeShellArgs flags} 2>&1 | tee "$TMPDIR/configure.log"
+      cp "$TMPDIR/configure.log" "$out/share/gfx803/configure.log"
       cmake --build "$TMPDIR/build" -j${toString buildJobs} 2>&1 | tee "$out/share/gfx803/build.log"
       cmake --install "$TMPDIR/build"
       test -f "$out/${marker}"
@@ -81,6 +82,41 @@ let
     inputs = [ pkgs.glog pkgs.fmt ];
     flags = [ "-DROCPROFILER_REGISTER_BUILD_GLOG=OFF" "-DROCPROFILER_REGISTER_BUILD_FMT=OFF"
       "-DROCPROFILER_REGISTER_BUILD_TESTS=OFF" "-DROCPROFILER_REGISTER_BUILD_SAMPLES=OFF" ];
+  };
+  rccl = mk {
+    name = "rccl"; blob = "03e458c2b0e12ce687c309c3dbd4c8afcb2678e2";
+    marker = "lib/librccl.so";
+    parentOwners = { inherit rocmCore amdsmi rocmSmi rocprofilerRegister; };
+    inputs = with pkgs; [ fmt numactl libdrm ];
+    # Genuine gfx803 attempt, not a supported-architecture substitution.
+    flags = [ "-DGPU_TARGETS=gfx803" "-DAMDGPU_TARGETS=gfx803"
+      "-DCMAKE_HIP_ARCHITECTURES=gfx803" "-DEXPLICIT_ROCM_VERSION=10.1.0"
+      "-DBUILD_LOCAL_GPU_TARGET_ONLY=OFF"
+      "-DINSTALL_DEPENDENCIES=OFF" "-DBUILD_TESTS=OFF"
+      "-DENABLE_MSCCLPP=OFF" "-DENABLE_MSCCL_KERNEL=OFF"
+      "-DENABLE_DEVICE_LINKER=OFF" "-DGENERATE_SYM_KERNELS=OFF"
+      "-DENABLE_ROCSHMEM=OFF" "-DENABLE_ROCSHMEM_GIN=OFF"
+      "-DROCTX=OFF" "-DBUILD_NCCL4PY=OFF" ];
+    check = ''
+      grep -Eq '^GPU_TARGETS:[^=]+=gfx803
+    name = "hipfile"; blob = "6cfebbb340421b23aed5239fb79d841b519b04df";
+    marker = "lib/libhipfile.so";
+    parentOwners = { inherit rocmCore rocprofilerRegister; };
+    inputs = [ nativeRuntime ];
+    flags = [ "-DROCM_VERSION=10.1.0" "-DCMAKE_HIP_ARCHITECTURES=gfx803"
+      "-DCMAKE_HIP_COMPILER=${sdk}/llvm/bin/clang++"
+      "-DAIS_INSTALL_EXAMPLES=OFF" "-DAIS_INSTALL_TOOLS=OFF"
+      "-DAIS_INSTALL_TESTS=OFF" "-DHIPFILE_ROCPROFILER_REGISTER=ON" ];
+  };
+in
+assert pin.repo == "ROCm/rocm-systems";
+assert pin.rev == "7da43026e4f2ef7600433c38c820732f7a205d22";
+{ inherit rocmCore amdsmi rocminfo rocmSmi rocprofilerRegister hipfile rccl; }
+ "$TMPDIR/build/CMakeCache.txt"
+      grep -Fq 'Compiling for gfx803' "$TMPDIR/configure.log"
+      "${sdk}/llvm/bin/llvm-readobj" --sections "$out/lib/librccl.so" > "$out/share/gfx803/sections.txt"
+      grep -Fq .hip_fatbin "$out/share/gfx803/sections.txt"
+    '';
   };
   hipfile = mk {
     name = "hipfile"; blob = "6cfebbb340421b23aed5239fb79d841b519b04df";
