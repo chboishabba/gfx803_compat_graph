@@ -206,3 +206,63 @@ The native recovery source cut is still controlled by
 [GFX803_PHYSICAL_TRANSACTION](GFX803_PHYSICAL_TRANSACTION_20261210.md#15-december--reduced-physical-max-cut-and-exact-checked-snapshot).
 Do not rebuild unchanged profiles, equate an isolated CPU fixture with physical
 completion, or require LILA throughput for the Schaka contribution.
+
+## 15 December — native component DAG continuation (current)
+
+The existing Schaka source plan now has a [single native Nix factory entry](../nix/gfx803/native-factory.nix).
+It returns separate patched-source and build candidates; it does not return
+a final/accepted closure. The already published reviewed TopK wheel is
+unchanged. Actual fixed-output hashes, locked transitive dependencies and
+Nix evaluation/build remain unpaid. No Docker build, GPU execution or CI.
+
+- [Native libraries](../nix/gfx803/native-libraries.nix) and
+  [recipe adapter](../scripts/gfx803_native_library_recipe.py) use Schaka's
+  exact pinned rocBLAS, MIOpen, rocSOLVER and MIGraphX recipe blobs and
+  original ordered patch drivers. rocBLAS preserves original rmake,
+  Tensile logic and fatbin checks. MIOpen and rocSOLVER preserve their
+  original CMake flags and copy their freshly built ELF family into a
+  new empty output rather than overwrite an imported stock library.
+  Loader checks restrict known ROCm families to explicitly selected
+  owners; the audit is scoped to the selected loader environment, not a
+  proof of all link-time CMake inputs. rocSOLVER consumes the new rocBLAS.
+  MIOpen requires a fixed offline dependency prefix. MIGraphX exposes
+  patched source only pending exact rbuild/cget dependency acquisition.
+- The existing SGEMM recipe now supports selected native rocBLAS and
+  ROCr/CLR outputs without silently changing the imported bootstrap
+  mode. The native factory uses that path.
+- [Triton](../nix/gfx803/native-triton.nix) splits the original
+  [build recipe](https://github.com/Schaka/rocm-gfx803/blob/8fdcf7b1305d0cfc6fc8c1fc7b1bfb5f73494e78/scripts/build/triton.sh)
+  into patched source, LLVM/MLIR and wheel candidates. LLVM's immutable
+  revision/repository must match the actual Triton cmake/llvm-info.json.
+  Original four patch drivers, GCC compiler build, RTTI, ABI-breaking
+  setting, FileCheck and GCN3 checks remain. This LLVM is **not** the
+  inherited ROCm compiler/device-library SDK. Schaka's python-base
+  Dockerfile inherits that SDK from BASE_IMAGE; exact ROCm compiler
+  source identity and source-native SDK derivation remain independent
+  obligations, not inferable from the eight original component pins.
+- The [local CPU receipt](receipts/gfx803_native_library_triton_cpu_20261215.json)
+  records six passing synthetic fixture test methods, one exact-donor
+  test skipped. The tested adapter/test Git blobs match the committed
+  sources. Nix is unavailable and direct GitHub clone fails in this
+  environment. No source patch application, Nix syntax/evaluation/build,
+  actual ELF audit, native SGEMM branch test, or full repository tests
+  executed in this tranche.
+
+### Current exact remaining delivery
+
+| Cut | Current status and remaining work |
+| --- | --- |
+| Native recovery P0 | Original QI reclaim and GFX8 invalidation owners re-audited; physical local writer/translation and host DMA completion, original-owner lifetime, mandatory failure disposition and fresh restoration remain open. No new kernel patch. |
+| ROCm compiler/device SDK P0 | Imported bootstrap still required; bind exact compiler/device-library source provenance and implement source-native SDK. Triton LLVM candidate is separate. |
+| ROCr/CLR, rocBLAS, MIOpen, rocSOLVER, SGEMM P0 | Source-written native DAG, including selected dependency owners; exact transitive locks, Nix evaluation and native compilation remain open. |
+| MIGraphX P0 | Original patched-source candidate source-written; rbuild/cget dependency locking and compiled build output open. |
+| Frameworks P0 | Triton source/LLVM/wheel candidate derivations source-written; actual build open. PyTorch (including exact reviewed TopK fix), companion wheels, ORT, vLLM and final assembly still open. |
+| Original qualification P1 | Reuse original source-owned suites and retained receipts; do not reopen the nine reported passing TopK IDs. |
+| Distribution P1 | Independent clean-client restoration, whole-stack admission and actual incremental rollback open. |
+| Testing P1 | Consolidated Nix build and appropriate physical acceptance after source integration; no workstation GPU request yet. |
+| Schaka acceptance | External; no upstream contact. |
+
+Native physical work is controlled by [the original QI/GFX8 producer audit](GFX803_PHYSICAL_TRANSACTION_20261210.md#original-qi-producer-audit--15-december-continuation).
+A new software timeout does not pay the original QI descriptor/status
+backing lifetime obligation. Do not promote a candidate or re-run unchanged
+native builds based on this audit.
