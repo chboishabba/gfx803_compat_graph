@@ -73,7 +73,8 @@
       "gfx803-vtd-terminal-domain-failure-owner-candidate.patch",
       "gfx803-vtd-terminal-native-did-hold-candidate.patch",
       "gfx803-ttm-original-backing-release-screen-candidate.patch",
-      "gfx803-pci-terminal-requester-config-seal-candidate.patch"
+      "gfx803-pci-terminal-requester-config-seal-candidate.patch",
+      "gfx803-terminal-parent-drm-reference-candidate.patch"
     ],
     "qualification_patches": [
       "gfx803-tlb-fence-failure-consumer-rfc.patch",
