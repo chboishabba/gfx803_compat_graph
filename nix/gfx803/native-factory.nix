@@ -4,7 +4,7 @@
 { pkgs ? import <nixpkgs> {}, sourcePlan, sourceHashes, rocmStore ? null, miopenDeps ? null,
   tritonLLVM, tritonBuildPython, extraLibraryBuildInputs ? [], buildJobs ? 2,
   migraphxInputs ? null, frameworkInputs ? null, finalPython ? null,
-  sdkSourceHashes ? null, useNativeSdk ? false, cgetSourceHashes ? null, cgetBuildPython ? null, migraphxEigenHash ? null, rocfftSqliteHash ? null }:
+  sdkSourceHashes ? null, useNativeSdk ? false, cgetSourceHashes ? null, cgetBuildPython ? null, migraphxEigenHash ? null, rocfftSqliteHash ? null, runtimePythonLock ? null }:
 let
   plan = builtins.fromJSON (builtins.readFile sourcePlan);
   rev = "8fdcf7b1305d0cfc6fc8c1fc7b1bfb5f73494e78";
@@ -87,6 +87,8 @@ let
     inherit pkgs;
     prefix = frameworkPrefix;
     runtimePython = finalPython;
+    schakaSource = schaka;
+    inherit runtimePythonLock;
     wheels = frameworks // { triton = triton.wheel; };
   };
   prospectiveSdk = if sdkSourceHashes == null then null else import ./native-sdk.nix {

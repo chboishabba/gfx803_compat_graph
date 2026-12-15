@@ -1,5 +1,5 @@
 # Candidate-only assembly: explicit wheels, no index or promotion.
-{ pkgs, prefix, wheels, runtimePython }:
+{ pkgs, prefix, wheels, runtimePython, schakaSource, runtimePythonLock ? null }:
 let
   lib = pkgs.lib;
   names = [ "pytorch" "torchvision" "torchaudio" "ort" "triton" "vllm" ];
@@ -38,6 +38,9 @@ with (out / "share/gfx803/wheels.list").open("x") as f:
 PY
   mapfile -t wheelFiles < "$out/share/gfx803/wheels.list"
   ${runtimePython}/bin/python -c 'import sys; assert sys.version_info[:2] == (3,12)'
+  ${runtimePython}/bin/python ${../../scripts/gfx803_python_closure.py} --snapshot \
+    ${lib.optionalString (runtimePythonLock != null) "--expect ${runtimePythonLock}"} \
+    --out "$out/share/gfx803/runtime-python-inputs.json"
   ${runtimePython}/bin/python -m pip install --no-index --no-deps --target "$out/site" "''${wheelFiles[@]}"
   for path in model_executor/layers/libgfx803gemm.so \
       model_executor/layers/libgfx803gemv_m.so v1/attention/ops/libgfx803attn.so; do
@@ -52,7 +55,12 @@ PY
   migDirs="$(while IFS= read -r file; do dirname "$file"; done < "$TMPDIR/mig-modules" | sort -u | paste -sd:)"
   export PYTHONPATH="$out/site:$migDirs:${prefix}/lib"
   export LD_LIBRARY_PATH="${prefix}/lib:$out/site/torch/lib"
-  ${runtimePython}/bin/python -m pip check > "$out/share/gfx803/pip-check.txt"
+  # Schaka final-vllm.sh explicitly installs only common requirements,
+  # not the unqualified ROCm extras. Check this exact transitive scope.
+  ${runtimePython}/bin/python ${../../scripts/gfx803_python_closure.py} \
+    --common "${schakaSource}/vllm/requirements/common.txt" \
+    --rocm "${schakaSource}/vllm/requirements/rocm.txt" \
+    --out "$out/share/gfx803/python-selected-closure.json"
   ${runtimePython}/bin/python - <<'PY' > "$out/share/gfx803/imports.txt"
 import importlib.metadata as md
 import json, os, pathlib
@@ -62,10 +70,10 @@ owners = json.loads((root / 'share/gfx803/prefix.json').read_text())['component_
 import torch
 assert not torch.cuda.is_initialized()
 assert torch.version.hip is not None
-import torchvision, torchaudio, onnxruntime as ort, migraphx, triton
+import torchvision, torchaudio, onnxruntime as ort, migraphx, triton, vllm
 assert 'MIGraphXExecutionProvider' in ort.get_available_providers()
 assert not torch.cuda.is_initialized()
-for module in (torch, torchvision, torchaudio, ort, triton):
+for module in (torch, torchvision, torchaudio, ort, triton, vllm):
     assert pathlib.Path(module.__file__).resolve().is_relative_to(root / 'site'), module.__file__
 assert pathlib.Path(migraphx.__file__).resolve().is_relative_to(pathlib.Path(owners['migraphx']).resolve()), migraphx.__file__
 for row in receipts.values():

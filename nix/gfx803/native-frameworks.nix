@@ -3,7 +3,7 @@
 # retain the adopted source graph. No build is claimed by evaluation alone.
 { pkgs, sourcePlan, sourceHashes, buildPrefix, buildPython,
   eigenRev ? "1d8b82b0740839c0de7f1242a3585e3390ff5f33", eigenHash,
-  ortExtraArchiveNames ? [], extraBuildInputs ? [],
+  ortExtraArchiveNames ? [], extraBuildInputs ? [], buildPythonLock ? null,
   buildJobs ? 2 }:
 let
   lib = pkgs.lib;
@@ -76,6 +76,9 @@ let
       unset LD_PRELOAD LD_AUDIT LD_LIBRARY_PATH PYTHONPATH
       python3 -c 'import sys; assert sys.version_info[:2] == (3,12)'
       mkdir -p "$out/wheels" "$out/share/gfx803"
+      ${buildPython}/bin/python ${../../scripts/gfx803_python_closure.py} --snapshot \
+        ${lib.optionalString (buildPythonLock != null) "--expect ${buildPythonLock}"} \
+        --out "$out/share/gfx803/build-python-inputs.json"
       cp -R --no-preserve=mode,ownership "${src}" "$TMPDIR/source"
       chmod -R u+w "$TMPDIR/source"
       # A private prefix permits the original per-file clang++ wrapper and
