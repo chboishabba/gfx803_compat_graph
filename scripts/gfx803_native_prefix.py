@@ -27,6 +27,15 @@ def family(name, names):
     return any(name == n + '.so' or name.startswith(n + '.so.') or name == n + '.a' for n in names)
 
 
+def owned_family(name, owner):
+    if family(name, FAMILIES[owner]):
+        return True
+    if owner == 'migraphx':
+        return ((name.startswith('libmigraphx_') and ('.so' in name or name.endswith('.a')))
+                or (name.startswith('migraphx.') and name.endswith('.so')))
+    return False
+
+
 def walk(root, ancestors=()):
     real = root.resolve(strict=True)
     require(real not in ancestors, 'directory symlink cycle: ' + str(root))
@@ -50,13 +59,12 @@ def compose(base, components, out):
     owners = {k: v.resolve(strict=True) for k, v in components.items()}
     base = base.resolve(strict=True)
     require(len(set(owners.values())) == len(owners) and base not in owners.values(), 'component owners must be distinct')
-    replaced = tuple(n for k in owners for n in FAMILIES[k])
     selected = {}
     # Exclude imported copies of every selected library family, not just .so aliases.
     for rel, p in walk(base):
         if rel.parts[0] not in ('bin', 'include', 'lib', 'lib64', 'libexec', 'llvm', 'share', 'amdgcn', '.info'):
             continue
-        if family(rel.name, replaced):
+        if rel.parts[:2] == ('share', 'gfx803') or any(owned_family(n, k) for k in owners for n in (rel.name, p.name)):
             continue
         selected[rel] = ('bootstrap', p)
     for owner, root in owners.items():
@@ -65,7 +73,7 @@ def compose(base, components, out):
                 continue
             require(p.is_relative_to(root), 'native output escaped owner: ' + str(p))
             for other in owners.keys() - {owner}:
-                require(not family(rel.name, FAMILIES[other]), 'component exports another selected library family: ' + str(rel))
+                require(not any(owned_family(n, other) for n in (rel.name, p.name)), 'component exports another selected library family: ' + str(rel))
             prev = selected.get(rel)
             require(prev is None or prev[0] == 'bootstrap' or sha(prev[1]) == sha(p), 'conflicting native files: ' + str(rel))
             selected[rel] = (owner, p)
@@ -87,7 +95,7 @@ def compose(base, components, out):
     share.mkdir(parents=True, exist_ok=True)
     receipt = {'schema': 'gfx803.native-prefix-candidate.v1', 'bootstrap': str(base),
                'component_owners': {k: str(v) for k, v in owners.items()},
-               'selected_libraries': {str(rel): {'owner': owner, 'file': str(p)} for rel, (owner, p) in selected.items() if family(rel.name, replaced)},
+               'selected_libraries': {str(rel): {'owner': owner, 'file': str(p)} for rel, (owner, p) in selected.items() if any(owned_family(n, k) for k in owners for n in (rel.name, p.name))},
                'source_native_sdk': False, 'gpu_executed': False, 'release_admitted': False}
     with (share / 'prefix.json').open('x') as f:
         json.dump(receipt, f, indent=2, sort_keys=True)
