@@ -1,0 +1,239 @@
+Subject: [RFC CANDIDATE, NOT FOR DEPLOYMENT] drm/amdgpu: observe native ring publication and translation provenance
+
+Apply after gfx803-drm-vm-observation-candidate.patch. Source-only trace instrumentation. No additional MMIO reads, waits, reset or authorization. Distinguish raw fence-word observation from software word writes and queue replay; preserve existing VI invalidation request and sample semantics.
+
+diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_trace.h b/drivers/gpu/drm/amd/amdgpu/amdgpu_trace.h
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu_trace.h
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_trace.h
+@@ -227,7 +227,71 @@
+ 		      __entry->seqno, __get_str(ring), __entry->num_ibs)
+ );
+ 
+-TRACE_EVENT(amdgpu_sched_run_job,
++/* Native provenance only. A fence-word observation is not necessarily a
++ * hardware completion: software writes and queue replay are separate events.
++ */
++TRACE_EVENT(amdgpu_retirement_ring_observe,
++	TP_PROTO(struct amdgpu_ring *ring, const char *phase,
++		 struct dma_fence *sched, struct dma_fence *hw,
++		 u32 word, int error),
++	TP_ARGS(ring, phase, sched, hw, word, error),
++	TP_STRUCT__entry(
++		__string(device, pci_name(ring->adev->pdev))
++		__string(ring, ring->name)
++		__string(phase, phase)
++		__field(int, reset)
++		__field(u64, sched_context)
++		__field(u64, sched_seqno)
++		__field(u64, hw_context)
++		__field(u64, hw_seqno)
++		__field(u32, word)
++		__field(int, error)
++	),
++	TP_fast_assign(
++		__assign_str(device);
++		__assign_str(ring);
++		__assign_str(phase);
++		__entry->reset = atomic_read(&ring->adev->gpu_reset_counter);
++		__entry->sched_context = sched ? sched->context : 0;
++		__entry->sched_seqno = sched ? sched->seqno : 0;
++		__entry->hw_context = hw ? hw->context : 0;
++		__entry->hw_seqno = hw ? hw->seqno : 0;
++		__entry->word = word;
++		__entry->error = error;
++	),
++	TP_printk("device=%s ring=%s phase=%s reset=%d sched=%llu:%llu hw=%llu:%llu word=%u error=%d",
++		__get_str(device), __get_str(ring), __get_str(phase),
++		__entry->reset, __entry->sched_context, __entry->sched_seqno,
++		__entry->hw_context, __entry->hw_seqno, __entry->word,
++		__entry->error)
++);
++
++TRACE_EVENT(amdgpu_retirement_translation_observe,
++	TP_PROTO(struct amdgpu_device *adev, const char *phase,
++		 u32 mask, u32 response, bool sampled),
++	TP_ARGS(adev, phase, mask, response, sampled),
++	TP_STRUCT__entry(
++		__string(device, pci_name(adev->pdev))
++		__string(phase, phase)
++		__field(int, reset)
++		__field(u32, mask)
++		__field(u32, response)
++		__field(bool, sampled)
++	),
++	TP_fast_assign(
++		__assign_str(device);
++		__assign_str(phase);
++		__entry->reset = atomic_read(&adev->gpu_reset_counter);
++		__entry->mask = mask;
++		__entry->response = response;
++		__entry->sampled = sampled;
++	),
++	TP_printk("device=%s phase=%s reset=%d mask=%x response=%x sampled=%d",
++		__get_str(device), __get_str(phase), __entry->reset,
++		__entry->mask, __entry->response, __entry->sampled)
++);
++
++TRACE_EVENT(amdgpu_sched_run_job,
+ 	    TP_PROTO(struct amdgpu_job *job),
+ 	    TP_ARGS(job),
+ 	    TP_STRUCT__entry(
+diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_fence.c b/drivers/gpu/drm/amd/amdgpu/amdgpu_fence.c
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu_fence.c
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_fence.c
+@@ -64,8 +64,11 @@
+ {
+ 	struct amdgpu_fence_driver *drv = &ring->fence_drv;
+ 
+-	if (drv->cpu_addr)
+-		*drv->cpu_addr = cpu_to_le32(seq);
++	if (drv->cpu_addr) {
++		trace_amdgpu_retirement_ring_observe(ring, "cpu_word_write",
++						     NULL, NULL, seq, 0);
++		*drv->cpu_addr = cpu_to_le32(seq);
++	}
+ }
+ 
+ /**
+@@ -240,9 +243,12 @@
+ 		if (!fence)
+ 			continue;
+ 
+-		dma_fence_signal(fence);
+-		dma_fence_put(fence);
+-		pm_runtime_put_autosuspend(adev_to_drm(adev)->dev);
++		trace_amdgpu_retirement_ring_observe(ring, "word_observed",
++						     NULL, fence, (u32)fence->seqno,
++						     READ_ONCE(fence->error));
++		dma_fence_signal(fence);
++		dma_fence_put(fence);
++		pm_runtime_put_autosuspend(adev_to_drm(adev)->dev);
+ 	} while (last_seq != seq);
+ 
+ 	return true;
+@@ -684,9 +690,11 @@
+ 				dma_fence_set_error(fence, -ECANCELED);
+ 		}
+ 	}
+-	spin_unlock_irqrestore(&drv->lock, flags);
+-
+-	amdgpu_fence_write(ring, ring->fence_drv.sync_seq);
++	spin_unlock_irqrestore(&drv->lock, flags);
++
++	trace_amdgpu_retirement_ring_observe(ring, "force_completion",
++					     NULL, NULL, ring->fence_drv.sync_seq, 0);
++	amdgpu_fence_write(ring, ring->fence_drv.sync_seq);
+ 	amdgpu_fence_process(ring);
+ }
+ 
+@@ -722,9 +730,11 @@
+ 	u32 seq, last_seq;
+ 	unsigned int i;
+ 	bool is_guilty_fence;
+-	bool is_guilty_context;
+-
+-	last_seq = amdgpu_fence_read(ring);
++	bool is_guilty_context;
++
++	trace_amdgpu_retirement_ring_observe(ring, "queue_reemit",
++					     NULL, NULL, ring->fence_drv.sync_seq, 0);
++	last_seq = amdgpu_fence_read(ring);
+ 	seq = ring->fence_drv.sync_seq;
+ 
+ 	/* Hardware completion can precede the interrupt which signals fences. */
+diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_ib.c b/drivers/gpu/drm/amd/amdgpu/amdgpu_ib.c
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu_ib.c
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_ib.c
+@@ -344,9 +344,15 @@
+ 
+ 	amdgpu_ring_ib_end(ring);
+ 
+-	af->ib_dw_size = amdgpu_ring_get_dw_distance(ring, af->ib_wptr, ring->wptr);
+-
+-	amdgpu_ring_commit(ring);
++	af->ib_dw_size = amdgpu_ring_get_dw_distance(ring, af->ib_wptr, ring->wptr);
++
++	/* Before the doorbell: the returned hardware fence may complete
++	 * immediately after commit. Do not dereference a job after enqueue. */
++	trace_amdgpu_retirement_ring_observe(ring, "commit_enter",
++					     job && job->base.s_fence ?
++					     &job->base.s_fence->finished : NULL,
++					     *f, (u32)(*f)->seqno, 0);
++	amdgpu_ring_commit(ring);
+ 
+ 	return 0;
+ 
+diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_job.c b/drivers/gpu/drm/amd/amdgpu/amdgpu_job.c
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu_job.c
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_job.c
+@@ -374,9 +374,11 @@
+ 	struct dma_fence *f;
+ 
+ 	drm_sched_job_arm(&job->base);
+-	f = dma_fence_get(&job->base.s_fence->finished);
+-	amdgpu_job_free_resources(job);
+-	drm_sched_entity_push_job(&job->base);
++	f = dma_fence_get(&job->base.s_fence->finished);
++	trace_amdgpu_retirement_ring_observe(to_amdgpu_ring(job->base.sched),
++					     "kernel_enqueue", f, NULL, 0, 0);
++	amdgpu_job_free_resources(job);
++	drm_sched_entity_push_job(&job->base);
+ 
+ 	return f;
+ }
+diff --git a/drivers/gpu/drm/amd/amdgpu/gmc_v8_0.c b/drivers/gpu/drm/amd/amdgpu/gmc_v8_0.c
+--- a/drivers/gpu/drm/amd/amdgpu/gmc_v8_0.c
++++ b/drivers/gpu/drm/amd/amdgpu/gmc_v8_0.c
+@@ -26,7 +26,8 @@
+ #include <linux/pci.h>
+ 
+ #include <drm/drm_cache.h>
+-#include "amdgpu.h"
++#include "amdgpu.h"
++#include "amdgpu_trace.h"
+ #include "gmc_v8_0.h"
+ #include "amdgpu_ucode.h"
+ #include "amdgpu_amdkfd.h"
+@@ -593,8 +594,16 @@
+ 			mask |= 1 << vmid;
+ 	}
+ 
+-	WREG32(mmVM_INVALIDATE_REQUEST, mask);
+-	RREG32(mmVM_INVALIDATE_RESPONSE);
++	trace_amdgpu_retirement_translation_observe(adev, "pasid_request",
++						    mask, 0, false);
++	WREG32(mmVM_INVALIDATE_REQUEST, mask);
++	/* Preserve the original read; this is a sample, not a checked ack. */
++	{
++		u32 response = RREG32(mmVM_INVALIDATE_RESPONSE);
++
++		trace_amdgpu_retirement_translation_observe(adev, "pasid_response_sample",
++							    mask, response, true);
++	}
+ }
+ 
+ /*
+@@ -618,8 +627,10 @@
+ 					uint32_t vmhub, uint32_t flush_type)
+ {
+ 	/* bits 0-15 are the VM contexts0-15 */
+-	WREG32(mmVM_INVALIDATE_REQUEST, 1 << vmid);
+-}
++	trace_amdgpu_retirement_translation_observe(adev, "vmid_request",
++						    1U << vmid, 0, false);
++	WREG32(mmVM_INVALIDATE_REQUEST, 1 << vmid);
++}
+ 
+ static uint64_t gmc_v8_0_emit_flush_gpu_tlb(struct amdgpu_ring *ring,
+ 					    unsigned int vmid, uint64_t pd_addr)
+@@ -633,7 +644,9 @@
+ 	amdgpu_ring_emit_wreg(ring, reg, pd_addr >> 12);
+ 
+ 	/* bits 0-15 are the VM contexts0-15 */
+-	amdgpu_ring_emit_wreg(ring, mmVM_INVALIDATE_REQUEST, 1 << vmid);
++	trace_amdgpu_retirement_translation_observe(ring->adev, "vmid_emit",
++						    1U << vmid, 0, false);
++	amdgpu_ring_emit_wreg(ring, mmVM_INVALIDATE_REQUEST, 1 << vmid);
+ 
+ 	return pd_addr;
+ }

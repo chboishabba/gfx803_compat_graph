@@ -1,0 +1,159 @@
+Subject: [EXCLUDED RFC] AMDGPU: join late terminal parent debt to original backing and DRM reference
+
+Apply after joined parent status, TTM checked clear, and original DRM
+reference transfer candidates. Scope to non-VF VI mandatory PCI remove.
+Preserve first error, retain dummy backing on checked clear refusal,
+consume late debt before driver-core devres. No physical authority:
+the checked clear remains conditional on publication exclusion and
+can partially clear; earlier hardware callbacks and other devres
+remain outside this cut. No deployment.
+
+diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_device.c b/drivers/gpu/drm/amd/amdgpu/amdgpu_device.c
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu_device.c
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_device.c
+@@ -4274,8 +4274,42 @@
+ 	}
+ }
+ 
+-/**
+- * amdgpu_device_fini_hw - tear down the driver
++/* Called only on the opted-in mandatory PCI remove path.
++ * A zero stop result is software status, never a physical receipt.
++ */
++static int amdgpu_terminal_parent_backing_fini(struct amdgpu_device *adev,
++					      int stop_error)
++{
++	int ret;
++
++	if (stop_error)
++		cmpxchg(&adev->terminal_parent_error, 0, stop_error);
++	if (amdgpu_amdkfd_terminal_dma_needed(adev))
++		cmpxchg(&adev->terminal_parent_error, 0, -EBUSY);
++	if (adev->mman.initialized &&
++	    ttm_device_owned_resv_pending(&adev->mman.bdev))
++		cmpxchg(&adev->terminal_parent_error, 0, -EBUSY);
++
++	ret = READ_ONCE(adev->terminal_parent_error);
++	if (ret)
++		return ret;
++
++	if (adev->mman.initialized) {
++		ret = ttm_device_clear_dma_mappings_checked(&adev->mman.bdev);
++		if (ret)
++			cmpxchg(&adev->terminal_parent_error, 0, ret);
++	}
++	/* A refusal may follow an earlier successful clear. Do not release
++	 * the additional GART dummy owner in that case.
++	 */
++	ret = READ_ONCE(adev->terminal_parent_error);
++	if (!ret)
++		amdgpu_gart_dummy_page_fini(adev);
++	return ret;
++}
++
++/**
++ * amdgpu_device_fini_hw - tear down the driver
+  *
+  * @adev: amdgpu_device pointer
+  *
+@@ -4324,8 +4358,19 @@
+ 
+ 	amdgpu_ttm_disable_buffer_funcs(adev);
+ 
+-	/*
+-	 * device went through surprise hotplug; we need to destroy topology
++	/* Snapshot known debt before the surprise path may consume kfd.dev.
++	 * Preserve the original topology cleanup below; it is not covered
++	 * by this backing disposition.
++	 */
++	if (adev->terminal_parent_remove) {
++		if (amdgpu_amdkfd_terminal_dma_needed(adev))
++			cmpxchg(&adev->terminal_parent_error, 0, -EBUSY);
++		if (pci_dev_is_disconnected(adev->pdev))
++			cmpxchg(&adev->terminal_parent_error, 0, -ENODEV);
++	}
++
++	/*
++	 * device went through surprise hotplug; we need to destroy topology
+ 	 * before ip_fini_early to prevent kfd locking refcount issues by calling
+ 	 * amdgpu_amdkfd_suspend()
+ 	 */
+@@ -4339,10 +4384,15 @@
+ 
+ 	amdgpu_irq_fini_hw(adev);
+ 
+-	if (adev->mman.initialized)
+-		ttm_device_clear_dma_mappings(&adev->mman.bdev);
+-
+-	amdgpu_gart_dummy_page_fini(adev);
++	if (adev->terminal_parent_remove) {
++		r = amdgpu_terminal_parent_backing_fini(adev, r);
++		if (r)
++			dev_err(adev->dev, "terminal parent backing retained: %d\n", r);
++	} else {
++		if (adev->mman.initialized)
++			ttm_device_clear_dma_mappings(&adev->mman.bdev);
++		amdgpu_gart_dummy_page_fini(adev);
++	}
+ 
+ 	if (pci_dev_is_disconnected(adev->pdev))
+ 		amdgpu_device_unmap_mmio(adev);
+diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_drv.c b/drivers/gpu/drm/amd/amdgpu/amdgpu_drv.c
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu_drv.c
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_drv.c
+@@ -2583,8 +2583,10 @@
+ 	/* Preserve the original DRM container on known VI debt before
+ 	 * ordinary unload. This is not a veto of hardware teardown.
+ 	 */
+-	if (adev->family == AMDGPU_FAMILY_VI &&
+-	    amdgpu_amdkfd_terminal_dma_needed(adev)) {
++	adev->terminal_parent_remove = adev->family == AMDGPU_FAMILY_VI &&
++					!amdgpu_sriov_vf(adev);
++	if (adev->terminal_parent_remove &&
++	    amdgpu_amdkfd_terminal_dma_needed(adev)) {
+ 		int retain = amdgpu_terminal_retain_drm_ref(adev);
+ 
+ 		if (retain)
+@@ -2603,9 +2605,24 @@
+ 	 * StatusTransactions Pending bit.
+ 	 */
+ 	pci_disable_device(pdev);
+-	if (!pci_wait_for_pending_transaction(pdev) &&
+-	    adev->family == AMDGPU_FAMILY_VI)
+-		dev_err(&pdev->dev, "PCI pending transaction check failed after unload\n");
++	if (!pci_wait_for_pending_transaction(pdev) &&
++	    adev->family == AMDGPU_FAMILY_VI) {
++		dev_err(&pdev->dev, "PCI pending transaction check failed after unload\n");
++		if (adev->terminal_parent_remove)
++			cmpxchg(&adev->terminal_parent_error, 0, -ETIMEDOUT);
++	}
++
++	/* Consume late debt while the original managed action still exists.
++	 * Driver-core unbind follows this callback regardless of the result.
++	 */
++	if (adev->terminal_parent_remove &&
++	    READ_ONCE(adev->terminal_parent_error)) {
++		int retain = amdgpu_terminal_retain_drm_ref(adev);
++
++		if (retain)
++			dev_err(adev->dev, "late terminal DRM reference transfer failed: %d\n",
++				retain);
++	}
+ }
+ 
+ static void
+diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu.h b/drivers/gpu/drm/amd/amdgpu/amdgpu.h
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu.h
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu.h
+@@ -642,7 +642,10 @@
+ 	const struct amdgpu_asic_funcs	*asic_funcs;
+ 	bool				shutdown;
+ 	/* Original devres DRM reference held permanently on terminal debt. */
+-	bool				terminal_drm_ref_retained;
++	bool				terminal_drm_ref_retained;
++	/* Scoped PCI remove only; first negative parent disposition. */
++	bool				terminal_parent_remove;
++	int				terminal_parent_error;
+ 	bool				need_swiotlb;
+ 	bool				accel_working;
+ 	struct notifier_block		acpi_nb;

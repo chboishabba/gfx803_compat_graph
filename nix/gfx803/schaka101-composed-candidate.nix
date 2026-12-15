@@ -4,6 +4,7 @@
 , rocmStore
 , venvStore
 , wheelStore
+, reviewedBuildReceipt ? null
 }:
 let
   assertStore = s:
@@ -15,6 +16,29 @@ let
   wheel = assertStore wheelStore;
   expectedWheel =
     "/nix/store/0l9bysk6xfx9dsndx9diwqf44x0h6zf2-torch-2.14.0-gfx803-topk-sort-fallback-20261110";
+  reviewReceiptFile = if reviewedBuildReceipt == null then null else
+    builtins.path { path = reviewedBuildReceipt; name = "gfx803-reviewed-build-receipt.json"; };
+  review = if reviewReceiptFile == null then null
+           else builtins.fromJSON (builtins.readFile reviewReceiptFile);
+  selectedHash = if review == null then
+    "0968548982ba69858d2dfe4ec0090ef1ce41ed610f0f9b3b9f38aebe0f0319eb"
+    else review.wheel_sha256;
+  reviewOK = review != null
+    && review.schema == "gfx803.topk-reviewed-build.v1"
+    && review.review_head == "31606972555846a3d5ba15fc4abcc1d01cb09ef7"
+    && review.pytorch_source == "d70fd61bab718a3d49b053efa8058efc0566b2b0"
+    && review.topk_opt == "-O0"
+    && review.build_returncode == 0
+    && review.gpu_executed == false
+    && review.release_admitted == false
+    && review.wheel_store == wheelStore
+    && review.rocm_store == rocmStore
+    && review.venv_store == venvStore
+    && review.wheel.sha256 == selectedHash
+    && builtins.match "[0-9a-f]{64}" selectedHash != null
+    && builtins.match "[0-9a-f]{64}" review.hip_member_sha256 != null
+    && review.source_owners."patches/pytorch/gfx803-topk-sort-fallback.patch".git_blob
+       == "1b92f9a5edf1166a345ce8ef80b2f4ea8147de25";
   # Keep test tooling outside the imported virtual environment.  The latter
   # is an immutable upstream artifact and deliberately contains only its
   # shipped runtime dependencies.  This interpreter provides the upstream
@@ -32,7 +56,7 @@ let
     fsspec
   ]);
 in
-assert wheelStore == expectedWheel;
+assert (if review == null then wheelStore == expectedWheel else reviewOK);
 pkgs.runCommand "gfx803-schaka101-torch-candidate-overlay" {
   nativeBuildInputs = [ pkgs.unzip pkgs.coreutils pkgs.findutils ];
 } ''
@@ -51,9 +75,13 @@ pkgs.runCommand "gfx803-schaka101-torch-candidate-overlay" {
     }
     wheelFile="$(cat "$TMPDIR/wheel-list")"
   fi
-  printf '%s  %s\n' '0968548982ba69858d2dfe4ec0090ef1ce41ed610f0f9b3b9f38aebe0f0319eb' "$wheelFile" | sha256sum -c -
+  printf '%s  %s\n' '${selectedHash}' "$wheelFile" | sha256sum -c -
   unzip -q "$wheelFile" -d "$out/torch-site"
   test -f "$out/torch-site/torch/__init__.py"
+  ${if review == null then "" else ''
+    printf '%s  %s\n' '${review.hip_member_sha256}' "$out/torch-site/torch/lib/libtorch_hip.so" | sha256sum -c -
+    cp ${reviewReceiptFile} "$out/share/gfx803/reviewed-build-receipt.json"
+  ''} 
   test -d "${rocm}/core-10.1/lib"
   test -f "${rocm}/lib/libgfx803_sgemm_shim.so"
   test -x "${venv}/bin/python"

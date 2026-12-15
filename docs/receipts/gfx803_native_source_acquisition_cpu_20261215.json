@@ -1,0 +1,25 @@
+{
+  "date": "2026-12-15",
+  "scope": "local CPU-only acquisition and archive-binding fixtures",
+  "test_methods": 9,
+  "passed": 9,
+  "elapsed_seconds": 0.008,
+  "git_blobs": {
+    "scripts/gfx803_native_source_hashes.py": "9823b8896a2f043793f9eaa0218c7e2b6bc8ddba",
+    "scripts/gfx803_ort_offline.py": "fc9242b32b44253e6fb88397ce7f9d95641f5340",
+    "tests/test_gfx803_native_source_hashes.py": "83137e50d0e33990138e35db1dd362a340697856",
+    "tests/test_gfx803_ort_offline.py": "6bb7918448d1a2904b1f592c02040afb404f205b"
+  },
+  "cmake_fixture": {
+    "version": "3.31",
+    "local_archive_sha1_checked": true,
+    "patch_command_applied": true,
+    "scope": "synthetic project, not ORT build; first configure had fixture quoting error corrected on rerun"
+  },
+  "limitations": [
+    "Nix not installed; no Nix evaluation, source hash acquisition, compiler/runtime compilation or native imports performed",
+    "Direct clone unavailable due DNS/network restriction; source manifests and pins read via GitHub",
+    "No new native physical recovery implementation, GPU execution, or publication"
+  ],
+  "release_admitted": false
+}

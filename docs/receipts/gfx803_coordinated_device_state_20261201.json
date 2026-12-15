@@ -1,0 +1,724 @@
+{
+  "source_commit": "b3be72865bfad416ff9e769b0703c4acd890b88c",
+  "source_blob": "c26f8b400618dcbbd95916c2495b4848578742b6",
+  "source_path": "docs/receipts/gfx803_topk_pr8_review_safe_20261114/kernel-previous-boot.log",
+  "clock": "wall seconds only",
+  "wave_boundaries": [
+    37,
+    350
+  ],
+  "tail_records": 86,
+  "signaled_steps": {
+    "2": 80,
+    "3": 5
+  },
+  "rows": [
+    {
+      "line": 11,
+      "wall": "Nov 14 12:39:28",
+      "ring": "gfx",
+      "signaled": 131707128,
+      "emitted": 131707130,
+      "gap": 2
+    },
+    {
+      "line": 58,
+      "wall": "Nov 14 12:39:34",
+      "ring": "gfx",
+      "signaled": 131707140,
+      "emitted": 131707143,
+      "gap": 3
+    },
+    {
+      "line": 356,
+      "wall": "Nov 14 12:40:57",
+      "ring": "gfx",
+      "signaled": 131707266,
+      "emitted": 131707268,
+      "gap": 2
+    },
+    {
+      "line": 367,
+      "wall": "Nov 14 12:41:00",
+      "ring": "gfx",
+      "signaled": 131707268,
+      "emitted": 131707271,
+      "gap": 3
+    },
+    {
+      "line": 378,
+      "wall": "Nov 14 12:41:02",
+      "ring": "gfx",
+      "signaled": 131707271,
+      "emitted": 131707273,
+      "gap": 2
+    },
+    {
+      "line": 389,
+      "wall": "Nov 14 12:41:04",
+      "ring": "gfx",
+      "signaled": 131707273,
+      "emitted": 131707275,
+      "gap": 2
+    },
+    {
+      "line": 400,
+      "wall": "Nov 14 12:41:06",
+      "ring": "gfx",
+      "signaled": 131707275,
+      "emitted": 131707277,
+      "gap": 2
+    },
+    {
+      "line": 411,
+      "wall": "Nov 14 12:41:08",
+      "ring": "gfx",
+      "signaled": 131707277,
+      "emitted": 131707280,
+      "gap": 3
+    },
+    {
+      "line": 422,
+      "wall": "Nov 14 12:41:10",
+      "ring": "gfx",
+      "signaled": 131707280,
+      "emitted": 131707283,
+      "gap": 3
+    },
+    {
+      "line": 433,
+      "wall": "Nov 14 12:41:12",
+      "ring": "gfx",
+      "signaled": 131707283,
+      "emitted": 131707285,
+      "gap": 2
+    },
+    {
+      "line": 444,
+      "wall": "Nov 14 12:41:14",
+      "ring": "gfx",
+      "signaled": 131707285,
+      "emitted": 131707287,
+      "gap": 2
+    },
+    {
+      "line": 455,
+      "wall": "Nov 14 12:41:17",
+      "ring": "gfx",
+      "signaled": 131707287,
+      "emitted": 131707290,
+      "gap": 3
+    },
+    {
+      "line": 466,
+      "wall": "Nov 14 12:41:19",
+      "ring": "gfx",
+      "signaled": 131707290,
+      "emitted": 131707292,
+      "gap": 2
+    },
+    {
+      "line": 477,
+      "wall": "Nov 14 12:41:21",
+      "ring": "gfx",
+      "signaled": 131707292,
+      "emitted": 131707294,
+      "gap": 2
+    },
+    {
+      "line": 488,
+      "wall": "Nov 14 12:41:23",
+      "ring": "gfx",
+      "signaled": 131707294,
+      "emitted": 131707296,
+      "gap": 2
+    },
+    {
+      "line": 499,
+      "wall": "Nov 14 12:41:25",
+      "ring": "gfx",
+      "signaled": 131707296,
+      "emitted": 131707299,
+      "gap": 3
+    },
+    {
+      "line": 510,
+      "wall": "Nov 14 12:41:27",
+      "ring": "gfx",
+      "signaled": 131707299,
+      "emitted": 131707301,
+      "gap": 2
+    },
+    {
+      "line": 521,
+      "wall": "Nov 14 12:41:29",
+      "ring": "gfx",
+      "signaled": 131707301,
+      "emitted": 131707303,
+      "gap": 2
+    },
+    {
+      "line": 532,
+      "wall": "Nov 14 12:41:31",
+      "ring": "gfx",
+      "signaled": 131707303,
+      "emitted": 131707305,
+      "gap": 2
+    },
+    {
+      "line": 543,
+      "wall": "Nov 14 12:41:34",
+      "ring": "gfx",
+      "signaled": 131707305,
+      "emitted": 131707307,
+      "gap": 2
+    },
+    {
+      "line": 554,
+      "wall": "Nov 14 12:41:36",
+      "ring": "gfx",
+      "signaled": 131707307,
+      "emitted": 131707309,
+      "gap": 2
+    },
+    {
+      "line": 565,
+      "wall": "Nov 14 12:41:38",
+      "ring": "gfx",
+      "signaled": 131707309,
+      "emitted": 131707311,
+      "gap": 2
+    },
+    {
+      "line": 576,
+      "wall": "Nov 14 12:41:40",
+      "ring": "gfx",
+      "signaled": 131707311,
+      "emitted": 131707313,
+      "gap": 2
+    },
+    {
+      "line": 587,
+      "wall": "Nov 14 12:41:42",
+      "ring": "gfx",
+      "signaled": 131707313,
+      "emitted": 131707315,
+      "gap": 2
+    },
+    {
+      "line": 598,
+      "wall": "Nov 14 12:41:44",
+      "ring": "gfx",
+      "signaled": 131707315,
+      "emitted": 131707317,
+      "gap": 2
+    },
+    {
+      "line": 609,
+      "wall": "Nov 14 12:41:46",
+      "ring": "gfx",
+      "signaled": 131707317,
+      "emitted": 131707319,
+      "gap": 2
+    },
+    {
+      "line": 620,
+      "wall": "Nov 14 12:41:48",
+      "ring": "gfx",
+      "signaled": 131707319,
+      "emitted": 131707321,
+      "gap": 2
+    },
+    {
+      "line": 631,
+      "wall": "Nov 14 12:41:51",
+      "ring": "gfx",
+      "signaled": 131707321,
+      "emitted": 131707323,
+      "gap": 2
+    },
+    {
+      "line": 642,
+      "wall": "Nov 14 12:41:53",
+      "ring": "gfx",
+      "signaled": 131707323,
+      "emitted": 131707325,
+      "gap": 2
+    },
+    {
+      "line": 653,
+      "wall": "Nov 14 12:41:55",
+      "ring": "gfx",
+      "signaled": 131707325,
+      "emitted": 131707327,
+      "gap": 2
+    },
+    {
+      "line": 664,
+      "wall": "Nov 14 12:41:57",
+      "ring": "gfx",
+      "signaled": 131707327,
+      "emitted": 131707329,
+      "gap": 2
+    },
+    {
+      "line": 675,
+      "wall": "Nov 14 12:41:59",
+      "ring": "gfx",
+      "signaled": 131707329,
+      "emitted": 131707331,
+      "gap": 2
+    },
+    {
+      "line": 686,
+      "wall": "Nov 14 12:42:01",
+      "ring": "gfx",
+      "signaled": 131707331,
+      "emitted": 131707333,
+      "gap": 2
+    },
+    {
+      "line": 697,
+      "wall": "Nov 14 12:42:03",
+      "ring": "gfx",
+      "signaled": 131707333,
+      "emitted": 131707335,
+      "gap": 2
+    },
+    {
+      "line": 708,
+      "wall": "Nov 14 12:42:06",
+      "ring": "gfx",
+      "signaled": 131707335,
+      "emitted": 131707337,
+      "gap": 2
+    },
+    {
+      "line": 719,
+      "wall": "Nov 14 12:42:08",
+      "ring": "gfx",
+      "signaled": 131707337,
+      "emitted": 131707339,
+      "gap": 2
+    },
+    {
+      "line": 730,
+      "wall": "Nov 14 12:42:10",
+      "ring": "gfx",
+      "signaled": 131707339,
+      "emitted": 131707341,
+      "gap": 2
+    },
+    {
+      "line": 741,
+      "wall": "Nov 14 12:42:12",
+      "ring": "gfx",
+      "signaled": 131707341,
+      "emitted": 131707343,
+      "gap": 2
+    },
+    {
+      "line": 752,
+      "wall": "Nov 14 12:42:14",
+      "ring": "gfx",
+      "signaled": 131707343,
+      "emitted": 131707345,
+      "gap": 2
+    },
+    {
+      "line": 763,
+      "wall": "Nov 14 12:42:16",
+      "ring": "gfx",
+      "signaled": 131707345,
+      "emitted": 131707347,
+      "gap": 2
+    },
+    {
+      "line": 774,
+      "wall": "Nov 14 12:42:18",
+      "ring": "gfx",
+      "signaled": 131707347,
+      "emitted": 131707349,
+      "gap": 2
+    },
+    {
+      "line": 785,
+      "wall": "Nov 14 12:42:21",
+      "ring": "gfx",
+      "signaled": 131707349,
+      "emitted": 131707351,
+      "gap": 2
+    },
+    {
+      "line": 796,
+      "wall": "Nov 14 12:42:23",
+      "ring": "gfx",
+      "signaled": 131707351,
+      "emitted": 131707353,
+      "gap": 2
+    },
+    {
+      "line": 807,
+      "wall": "Nov 14 12:42:25",
+      "ring": "gfx",
+      "signaled": 131707353,
+      "emitted": 131707355,
+      "gap": 2
+    },
+    {
+      "line": 818,
+      "wall": "Nov 14 12:42:27",
+      "ring": "gfx",
+      "signaled": 131707355,
+      "emitted": 131707357,
+      "gap": 2
+    },
+    {
+      "line": 829,
+      "wall": "Nov 14 12:42:29",
+      "ring": "gfx",
+      "signaled": 131707357,
+      "emitted": 131707359,
+      "gap": 2
+    },
+    {
+      "line": 840,
+      "wall": "Nov 14 12:42:31",
+      "ring": "gfx",
+      "signaled": 131707359,
+      "emitted": 131707361,
+      "gap": 2
+    },
+    {
+      "line": 851,
+      "wall": "Nov 14 12:42:33",
+      "ring": "gfx",
+      "signaled": 131707361,
+      "emitted": 131707363,
+      "gap": 2
+    },
+    {
+      "line": 862,
+      "wall": "Nov 14 12:42:36",
+      "ring": "gfx",
+      "signaled": 131707363,
+      "emitted": 131707365,
+      "gap": 2
+    },
+    {
+      "line": 873,
+      "wall": "Nov 14 12:42:38",
+      "ring": "gfx",
+      "signaled": 131707365,
+      "emitted": 131707367,
+      "gap": 2
+    },
+    {
+      "line": 884,
+      "wall": "Nov 14 12:42:40",
+      "ring": "gfx",
+      "signaled": 131707367,
+      "emitted": 131707369,
+      "gap": 2
+    },
+    {
+      "line": 895,
+      "wall": "Nov 14 12:42:42",
+      "ring": "gfx",
+      "signaled": 131707369,
+      "emitted": 131707371,
+      "gap": 2
+    },
+    {
+      "line": 916,
+      "wall": "Nov 14 12:42:44",
+      "ring": "gfx",
+      "signaled": 131707371,
+      "emitted": 131707373,
+      "gap": 2
+    },
+    {
+      "line": 927,
+      "wall": "Nov 14 12:42:46",
+      "ring": "gfx",
+      "signaled": 131707373,
+      "emitted": 131707375,
+      "gap": 2
+    },
+    {
+      "line": 938,
+      "wall": "Nov 14 12:42:48",
+      "ring": "gfx",
+      "signaled": 131707375,
+      "emitted": 131707377,
+      "gap": 2
+    },
+    {
+      "line": 949,
+      "wall": "Nov 14 12:42:50",
+      "ring": "gfx",
+      "signaled": 131707377,
+      "emitted": 131707379,
+      "gap": 2
+    },
+    {
+      "line": 960,
+      "wall": "Nov 14 12:42:53",
+      "ring": "gfx",
+      "signaled": 131707379,
+      "emitted": 131707381,
+      "gap": 2
+    },
+    {
+      "line": 971,
+      "wall": "Nov 14 12:42:55",
+      "ring": "gfx",
+      "signaled": 131707381,
+      "emitted": 131707383,
+      "gap": 2
+    },
+    {
+      "line": 982,
+      "wall": "Nov 14 12:42:57",
+      "ring": "gfx",
+      "signaled": 131707383,
+      "emitted": 131707385,
+      "gap": 2
+    },
+    {
+      "line": 993,
+      "wall": "Nov 14 12:42:59",
+      "ring": "gfx",
+      "signaled": 131707385,
+      "emitted": 131707387,
+      "gap": 2
+    },
+    {
+      "line": 1004,
+      "wall": "Nov 14 12:43:01",
+      "ring": "gfx",
+      "signaled": 131707387,
+      "emitted": 131707389,
+      "gap": 2
+    },
+    {
+      "line": 1015,
+      "wall": "Nov 14 12:43:03",
+      "ring": "gfx",
+      "signaled": 131707389,
+      "emitted": 131707391,
+      "gap": 2
+    },
+    {
+      "line": 1026,
+      "wall": "Nov 14 12:43:05",
+      "ring": "gfx",
+      "signaled": 131707391,
+      "emitted": 131707393,
+      "gap": 2
+    },
+    {
+      "line": 1037,
+      "wall": "Nov 14 12:43:08",
+      "ring": "gfx",
+      "signaled": 131707393,
+      "emitted": 131707395,
+      "gap": 2
+    },
+    {
+      "line": 1048,
+      "wall": "Nov 14 12:43:10",
+      "ring": "gfx",
+      "signaled": 131707395,
+      "emitted": 131707397,
+      "gap": 2
+    },
+    {
+      "line": 1059,
+      "wall": "Nov 14 12:43:12",
+      "ring": "gfx",
+      "signaled": 131707397,
+      "emitted": 131707399,
+      "gap": 2
+    },
+    {
+      "line": 1070,
+      "wall": "Nov 14 12:43:14",
+      "ring": "gfx",
+      "signaled": 131707399,
+      "emitted": 131707401,
+      "gap": 2
+    },
+    {
+      "line": 1081,
+      "wall": "Nov 14 12:43:16",
+      "ring": "gfx",
+      "signaled": 131707401,
+      "emitted": 131707403,
+      "gap": 2
+    },
+    {
+      "line": 1092,
+      "wall": "Nov 14 12:43:18",
+      "ring": "gfx",
+      "signaled": 131707403,
+      "emitted": 131707405,
+      "gap": 2
+    },
+    {
+      "line": 1103,
+      "wall": "Nov 14 12:43:20",
+      "ring": "gfx",
+      "signaled": 131707405,
+      "emitted": 131707407,
+      "gap": 2
+    },
+    {
+      "line": 1114,
+      "wall": "Nov 14 12:43:22",
+      "ring": "gfx",
+      "signaled": 131707407,
+      "emitted": 131707409,
+      "gap": 2
+    },
+    {
+      "line": 1125,
+      "wall": "Nov 14 12:43:25",
+      "ring": "gfx",
+      "signaled": 131707409,
+      "emitted": 131707411,
+      "gap": 2
+    },
+    {
+      "line": 1136,
+      "wall": "Nov 14 12:43:27",
+      "ring": "gfx",
+      "signaled": 131707411,
+      "emitted": 131707413,
+      "gap": 2
+    },
+    {
+      "line": 1147,
+      "wall": "Nov 14 12:43:29",
+      "ring": "gfx",
+      "signaled": 131707413,
+      "emitted": 131707415,
+      "gap": 2
+    },
+    {
+      "line": 1158,
+      "wall": "Nov 14 12:43:31",
+      "ring": "gfx",
+      "signaled": 131707415,
+      "emitted": 131707417,
+      "gap": 2
+    },
+    {
+      "line": 1169,
+      "wall": "Nov 14 12:43:33",
+      "ring": "gfx",
+      "signaled": 131707417,
+      "emitted": 131707419,
+      "gap": 2
+    },
+    {
+      "line": 1180,
+      "wall": "Nov 14 12:43:35",
+      "ring": "gfx",
+      "signaled": 131707419,
+      "emitted": 131707421,
+      "gap": 2
+    },
+    {
+      "line": 1191,
+      "wall": "Nov 14 12:43:37",
+      "ring": "gfx",
+      "signaled": 131707421,
+      "emitted": 131707423,
+      "gap": 2
+    },
+    {
+      "line": 1202,
+      "wall": "Nov 14 12:43:39",
+      "ring": "gfx",
+      "signaled": 131707423,
+      "emitted": 131707425,
+      "gap": 2
+    },
+    {
+      "line": 1213,
+      "wall": "Nov 14 12:43:42",
+      "ring": "gfx",
+      "signaled": 131707425,
+      "emitted": 131707427,
+      "gap": 2
+    },
+    {
+      "line": 1224,
+      "wall": "Nov 14 12:43:44",
+      "ring": "gfx",
+      "signaled": 131707427,
+      "emitted": 131707429,
+      "gap": 2
+    },
+    {
+      "line": 1235,
+      "wall": "Nov 14 12:43:46",
+      "ring": "gfx",
+      "signaled": 131707429,
+      "emitted": 131707431,
+      "gap": 2
+    },
+    {
+      "line": 1246,
+      "wall": "Nov 14 12:43:48",
+      "ring": "gfx",
+      "signaled": 131707431,
+      "emitted": 131707433,
+      "gap": 2
+    },
+    {
+      "line": 1257,
+      "wall": "Nov 14 12:43:50",
+      "ring": "gfx",
+      "signaled": 131707433,
+      "emitted": 131707435,
+      "gap": 2
+    },
+    {
+      "line": 1268,
+      "wall": "Nov 14 12:43:52",
+      "ring": "gfx",
+      "signaled": 131707435,
+      "emitted": 131707437,
+      "gap": 2
+    },
+    {
+      "line": 1279,
+      "wall": "Nov 14 12:43:54",
+      "ring": "gfx",
+      "signaled": 131707437,
+      "emitted": 131707439,
+      "gap": 2
+    },
+    {
+      "line": 1290,
+      "wall": "Nov 14 12:43:57",
+      "ring": "gfx",
+      "signaled": 131707439,
+      "emitted": 131707441,
+      "gap": 2
+    },
+    {
+      "line": 1301,
+      "wall": "Nov 14 12:43:59",
+      "ring": "gfx",
+      "signaled": 131707441,
+      "emitted": 131707443,
+      "gap": 2
+    }
+  ],
+  "root_cause": "unresolved",
+  "hardware_completion": "unobserved",
+  "execution": "connector text scan"
+}

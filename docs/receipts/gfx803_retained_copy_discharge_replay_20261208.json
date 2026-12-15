@@ -1,0 +1,35 @@
+{
+  "schema": "gfx803.retained-copy-discharge-replay.v1",
+  "candidate_head": "4fc8e0ce6c3446ceb7c0cf62317150dc5e7c2230",
+  "reference": "torvalds/linux:v7.3",
+  "scope": "exact ordered contextual replay of three TTM/PM candidates in seven relevant donor files; excludes AMDGPU object constructor already replayed at 8d065de3, not a native build or full KFD stack",
+  "file_hunks": {
+    "include/drm/ttm/ttm_bo.h": 3,
+    "drivers/gpu/drm/ttm/ttm_bo.c": 14,
+    "drivers/gpu/drm/ttm/ttm_resource.c": 1,
+    "drivers/gpu/drm/ttm/ttm_bo_util.c": 2,
+    "include/drm/ttm/ttm_device.h": 2,
+    "drivers/gpu/drm/ttm/ttm_device.c": 2,
+    "drivers/gpu/drm/amd/amdgpu/amdgpu_device.c": 3
+  },
+  "hunks": 27,
+  "postimage_controls": {
+    "worker_no_transfer": true,
+    "worker_waits_actual_source": true,
+    "worker_no_reservation_lock": true,
+    "worker_error_retains_reference": true,
+    "release_clears_after_copy": true,
+    "retry_failed_only": true,
+    "init_once": true,
+    "parent_list_init": true,
+    "transfer_not_inherit": true,
+    "pm_refusals": true
+  },
+  "compiled": false,
+  "kunit_executed": false,
+  "terminal_containment": false,
+  "physical_retirement_certified": false,
+  "same_boot_admitted": false,
+  "gpu_executed": false,
+  "deployment_authorized": false
+}

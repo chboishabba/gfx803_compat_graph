@@ -1,0 +1,18 @@
+{
+  "schema": "gfx803.original-dependency-inputs.v1",
+  "repo": "ROCm/rocm-libraries",
+  "revision": "39d8d60365d2272a5366f76ccb3bfba24b219eaf",
+  "path": "projects/miopen/requirements.txt",
+  "git_blob": "226e32915316539e0831c8969a62cc6886b130c8",
+  "entries": [
+    "bzip2@1.0.8",
+    "sqlite3@3.50.4 -DCMAKE_POSITION_INDEPENDENT_CODE=On",
+    "facebook/zstd@v1.4.5 -X subdir -DCMAKE_DIR=build/cmake",
+    "nlohmann/json@v3.11.2 -DJSON_MultipleHeaders=ON -DJSON_BuildTests=Off",
+    "ROCm/FunctionalPlus@v0.2.22",
+    "ROCm/eigen@3.4.0",
+    "ROCm/frugally-deep@38c52448b1a4996b3e0e435a877d02441098b1dd",
+    "google/googletest@v1.14.0"
+  ],
+  "acquisition_complete": false
+}

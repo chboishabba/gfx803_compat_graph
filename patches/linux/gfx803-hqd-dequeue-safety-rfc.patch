@@ -1,0 +1,49 @@
+Subject: [RFC ONLY] amdgpu/gfx8: refuse HQD dequeue after safety polling timeout
+
+Linux v7.3 reference dc74fa26cf022f2055e0ac6f84209448cc5c5236. Existing comments identify IQ timer and pending request constraints as required for safe dequeue. Do not issue the register command when either predicate remains false.
+
+NOT independently deployable: current DQM/PQM destruction can release resources on -ETIME. Requires native retention/MMU weld first. No physical retirement or initiating-fault attribution claimed.
+
+diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gfx_v8.c b/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gfx_v8.c
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gfx_v8.c
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gfx_v8.c
+@@ -451,6 +451,7 @@
+ loop:
+ 		if (!retry) {
+-			pr_err("CP HQD IQ timer status time out\n");
+-			break;
++			pr_err("CP HQD IQ timer status time out: pipe=%u queue=%u iq=0x%08x\n",
++			       pipe_id, queue_id, temp);
++			goto unsafe_dequeue;
+ 		}
+ 		ndelay(100);
+@@ -465,6 +466,7 @@
+ 
+ 		if (!retry) {
+-			pr_err("CP HQD dequeue request time out\n");
+-			break;
++			pr_err("CP HQD dequeue request time out: pipe=%u queue=%u request=0x%08x\n",
++			       pipe_id, queue_id, temp);
++			goto unsafe_dequeue;
+ 		}
+ 		ndelay(100);
+@@ -489,8 +491,15 @@
+ 	}
+ 
+-	release_queue(adev);
+-	return 0;
+-}
+-
++	release_queue(adev);
++	return 0;
++
++unsafe_dequeue:
++	/* Do not issue the dequeue command after its safety conditions failed. */
++	local_irq_restore(flags);
++	preempt_enable();
++	release_queue(adev);
++	return -ETIME;
++}
++
+ static int kgd_hqd_sdma_destroy(struct amdgpu_device *adev, void *mqd,
+ 				unsigned int utimeout)

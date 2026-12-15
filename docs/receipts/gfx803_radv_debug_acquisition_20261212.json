@@ -1,0 +1,31 @@
+{
+  "schema": "gfx803.radv.debug-acquisition-report.v1",
+  "evidence_class": "operator-reported local package provenance and HTTP results",
+  "elf_sha256": "0580ed99c59877b82218f842bbbc3625ee5e3b1230d0290176b016cc51bb445b",
+  "build_id": "a25872a9e22dc4cd4a2ebb9a49170caa56dcd54c",
+  "package": {
+    "name": "vulkan-radeon",
+    "version": "3:26.2.5-1",
+    "arch": "x86_64_v3",
+    "packager": "CachyOS"
+  },
+  "lookups": [
+    {
+      "service": "https://debuginfod.cachyos.org",
+      "http_status": 404
+    },
+    {
+      "service": "https://debuginfod.archlinux.org",
+      "http_status": 404
+    }
+  ],
+  "local_cache_matching_package": false,
+  "matching_debug_found": false,
+  "debug_search_disposition": "bounded acquisition exhausted; historical internal attribution remains open, independent workload lane proceeds",
+  "causal_repair_proven": false,
+  "historical_shader_identified": false,
+  "gpu_executed": false,
+  "physical_retirement_certified": false,
+  "lease_modified": false,
+  "deployment_authorized": false
+}

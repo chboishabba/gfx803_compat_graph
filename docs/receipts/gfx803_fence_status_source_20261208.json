@@ -1,0 +1,15 @@
+{
+  "schema": "gfx803.native-fence-status-source.v1",
+  "parent": "f8b9dcc2fa50722a475ccc7edbc7f01f991ea9bd",
+  "reference": "torvalds/linux:v7.3",
+  "donor_blobs": {
+    "include/trace/events/dma_fence.h": "5b10a9e06fb4ec97ce15b1fb47ec0ddad46eea1f",
+    "drivers/dma-buf/dma-fence.c": "bd58688b81a72c0c080e20d662c985e79c59b68a",
+    "drivers/gpu/drm/scheduler/gpu_scheduler_trace.h": "261713dd7d5a119ad1d0356c261d91cc41af9e9b",
+    "drivers/gpu/drm/scheduler/sched_entity.c": "673ca9cbf36283b83e8ef15548802c4b98ffb8be"
+  },
+  "hunks": 4,
+  "scope": "exact anchor matching and contextual hunk generation only",
+  "compiled": false,
+  "physical_retirement_certified": false
+}

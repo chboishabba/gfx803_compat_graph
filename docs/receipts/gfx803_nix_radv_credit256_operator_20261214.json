@@ -1,0 +1,62 @@
+{
+  "schema": "gfx803.nix-radv-credit256-operator.v1",
+  "evidence_class": "operator report; original workstation files and reported hashes not independently retrieved",
+  "boot_id": "bb27d9b1-729c-466c-8d97-a66d619811a7",
+  "prior_incident": {
+    "pid": 28131,
+    "exit_returncode": -11,
+    "stage": "resident_x369_build",
+    "reported_fault_lines": [],
+    "historical_driver_offset": "0x192966",
+    "historical_driver": "/var/tmp/radv_26_2_5_isolated/usr/lib/libvulkan_radeon.so",
+    "historical_llvm": "system libLLVM.so.23.1",
+    "causal_attribution": "unresolved; old mixed dependency runtime retired from this lane"
+  },
+  "execution": {
+    "gfx803": "501da429080f29a40bd122051e36d83064d8d315",
+    "core": "0a89656d52f440f2afa4b08d5dbfb1b5c013562e",
+    "lila": "393f5c420bfe1ce16ab259bb93b469470c53efff",
+    "closure": "/nix/store/gcsd5if1qbzlwq477ya4hpi5qwxv7vc6-gfx803-radv-nix-closure",
+    "mesa": "26.0.2",
+    "llvm": "21.1",
+    "loader": "1.4.341.0",
+    "exit": 0,
+    "display_positive_during": true,
+    "display_positive_after": true,
+    "native_device_execution": true,
+    "full_table_parity": true,
+    "kernel_faults": 0,
+    "windows": 256,
+    "tokens": 504,
+    "trit_loss": 1854,
+    "verified_gpu_rows": 567,
+    "readback_bytes": 2268,
+    "represented_member_rows": 275562,
+    "submit_to_fence_ms": 0.454,
+    "wall_ms": 0.689,
+    "submissions": 1,
+    "fence_waits": 1,
+    "end_to_end_seconds": 2.715,
+    "transitions_per_second_reported": 185.66,
+    "checkpoint": "credit_00000256.x369",
+    "checkpoint_sha256": "79a3be6c02fa1a57d73ccab3a77e46d9de91605edfee212ec6da53f2361d8f75",
+    "observer_id": "ec25c024356247a1bc35c6e905d18741",
+    "observer_finish_sha256": "f9295f73f79642d0750ecf479455aa7dc6962b9efa3f1f58e69122bf467c3796"
+  },
+  "intermediate_fixes": [
+    {
+      "core": "d682cd254ad6516a6b6bc04e72de57360833fb06",
+      "description": "retain parent CFFI physical device properties object"
+    },
+    {
+      "core": "0a89656d52f440f2afa4b08d5dbfb1b5c013562e",
+      "description": "use CFFI uint32_t[4] push constants"
+    }
+  ],
+  "historical_topk_boot": "3d4da2d4-d328-475a-afe7-086738b6740f",
+  "cross_boot_claim": false,
+  "physical_retirement_certified": false,
+  "whole_stack_release_admitted": false,
+  "schaka_reviewed_wheel_built": false,
+  "disposition": "credit256 accepted per operator; proceed existing generation then bounded 5/10/30 minute campaign gates; no routine reboot, no repeat mixed runtime"
+}

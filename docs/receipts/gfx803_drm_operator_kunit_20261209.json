@@ -1,0 +1,35 @@
+{
+  "schema": "gfx803.drm.operator-kunit-report.v1",
+  "candidate_pin": "54e1c0d35008ab63bb07b454df5019fffe62a495",
+  "runner_pin": "1870491eb484a2f008f5421d41ba23b0131cde3c",
+  "operator_report_section": 98,
+  "task": "task-9591",
+  "evidence_class": "operator-reported local execution; raw KTAP, effective configuration, staged source hashes and log not independently retrieved",
+  "build_dir": "/mnt/truenas/comet-net/gfx803_dmabuf_kunit_54e1c0d3",
+  "suite": "dma-buf-fence",
+  "test": "test_array_poll_status",
+  "exit_code": 0,
+  "passed": 1,
+  "failed": 0,
+  "elapsed_seconds": {
+    "total": 251.588,
+    "configuring": 42.94,
+    "building": 207.577,
+    "running": 0.926
+  },
+  "environment": {
+    "qemu": "11.1.2",
+    "bc": "1.08.2",
+    "architecture": "x86_64",
+    "scope": "minimal separate guest, not full linked host configuration"
+  },
+  "kunit_executed": true,
+  "targeted_kunit_pass": true,
+  "full_suite_executed": false,
+  "gpu_executed": false,
+  "deployment_authorized": false,
+  "physical_retirement_certified": false,
+  "same_boot_admitted": false,
+  "lease_modified": false,
+  "raw_log_sha256": null
+}

@@ -1,0 +1,194 @@
+Subject: [RFC CANDIDATE, NOT FOR DEPLOYMENT] retain mapped USERPTR SG in existing HMM pin escrow
+
+Retain the actual successful DMA map and device object alongside the
+physical page owner. Refuse optional movement and re-population and
+keep ordinary unbind/unpopulate from consuming the escrowed SG.
+No domain lifetime, physical cessation, or mandatory parent teardown
+postcondition is established. No mapped escrow release is authorized.
+
+diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_hmm.h b/drivers/gpu/drm/amd/amdgpu/amdgpu_hmm.h
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu_hmm.h
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_hmm.h
+@@ -24,7 +24,11 @@
+ #ifndef __AMDGPU_MN_H__
+ #define __AMDGPU_MN_H__
+ 
+-#include <linux/types.h>
++#include <linux/types.h>
++#include <linux/dma-direction.h>
++
++struct device;
++struct sg_table;
+ #include <linux/hmm.h>
+ #include <linux/rwsem.h>
+ #include <linux/workqueue.h>
+@@ -46,8 +50,12 @@
+  * must hold notifier user_lock for the identity check and commit.
+  * Not a substitute for mapping retirement.
+  */
+-struct amdgpu_hmm_pin_batch {
+-	struct list_head escrow_link;
++struct amdgpu_hmm_pin_batch {
++	/* Original mapped SG, not a copy of DMA addresses. */
++	struct sg_table *dma_sg;
++	struct device *dma_device;
++	enum dma_data_direction dma_direction;
++	struct list_head escrow_link;
+ 	struct mm_struct *mm;
+ 	struct page **pages;
+ 	unsigned long start;
+diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_hmm.c b/drivers/gpu/drm/amd/amdgpu/amdgpu_hmm.c
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu_hmm.c
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_hmm.c
+@@ -456,8 +456,11 @@
+ 	struct amdgpu_hmm_pin_batch *batch = prepared ? *prepared : NULL;
+ 	bool linked;
+ 
+-	if (!batch)
+-		return;
++	if (!batch)
++		return;
++	/* Mapped backing has no qualified release producer in this RFC. */
++	if (WARN_ON_ONCE(batch->dma_sg || batch->dma_device))
++		return;
+ 	linked = amdgpu_hmm_pin_escrow_detach(batch);
+ 	*prepared = NULL;
+ 	unpin_user_pages(batch->pages, batch->npages);
+@@ -501,8 +504,10 @@
+ 	struct amdgpu_hmm_pin_batch *batch = owner ? *owner : NULL;
+ 	bool linked;
+ 
+-	if (!batch)
+-		return;
++	if (!batch)
++		return;
++	if (WARN_ON_ONCE(batch->dma_sg || batch->dma_device))
++		return;
+ 	linked = amdgpu_hmm_pin_escrow_detach(batch);
+ 	*owner = NULL;
+ 	unpin_user_pages_dirty_lock(batch->pages, batch->npages,
+diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_ttm.c b/drivers/gpu/drm/amd/amdgpu/amdgpu_ttm.c
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu_ttm.c
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_ttm.c
+@@ -521,9 +521,14 @@
+ 	struct amdgpu_device *adev;
+ 	struct amdgpu_bo *abo;
+ 	struct ttm_resource *old_mem = bo->resource;
+-	int r;
+-
+-	if (new_mem->mem_type == TTM_PL_TT ||
++	int r;
++
++	/* No replacement of a published physical pin's resource. */
++	if (amdgpu_bo_is_amdgpu_bo(bo) &&
++	    amdgpu_ttm_kfd_pin_live(ttm_to_amdgpu_bo(bo)))
++		return -EBUSY;
++
++	if (new_mem->mem_type == TTM_PL_TT ||
+ 	    new_mem->mem_type == AMDGPU_PL_PREEMPT) {
+ 		if (old_mem && (old_mem->mem_type == TTM_PL_TT ||
+ 				old_mem->mem_type == AMDGPU_PL_PREEMPT)) {
+@@ -956,8 +961,15 @@
+ 		for (i = 0; i < ttm->num_pages; i++)
+ 			if (gtt->physical_pin->pages[i] != ttm->pages[i])
+ 				return -EAGAIN;
+-		i = 0;
+-#else
++		/* Existing map must be the very same escrowed SG and device. */
++		if (gtt->userptr_dma_mapped != !!gtt->physical_pin->dma_sg ||
++		    (gtt->physical_pin->dma_sg &&
++		     (gtt->physical_pin->dma_sg != ttm->sg ||
++		      gtt->physical_pin->dma_device != adev->dev ||
++		      gtt->physical_pin->dma_direction != direction)))
++			return -EIO;
++		i = 0;
++#else
+ 		return -EOPNOTSUPP;
+ #endif
+ 	}
+@@ -1016,9 +1028,18 @@
+ 		r = -EIO;
+ 		goto release_unpublished_dma;
+ 	}
+-	gtt->userptr_dma_mapped = true;
+-	if (gtt->physical_pin)
+-		WRITE_ONCE(gtt->physical_published, true);
++	/* Validated extent; transfer the original SG to the linked batch.
++	 * The device ref is object lifetime only, not a domain reference. */
++#if defined(CONFIG_HMM_MIRROR)
++	if (gtt->physical_pin) {
++		gtt->physical_pin->dma_device = get_device(adev->dev);
++		gtt->physical_pin->dma_direction = direction;
++		gtt->physical_pin->dma_sg = ttm->sg;
++	}
++#endif
++	gtt->userptr_dma_mapped = true;
++	if (gtt->physical_pin)
++		WRITE_ONCE(gtt->physical_published, true);
+ 	return 0;
+ 
+ release_unpublished_dma:
+@@ -1046,7 +1067,11 @@
+ 	enum dma_data_direction direction = write ?
+ 		DMA_BIDIRECTIONAL : DMA_TO_DEVICE;
+ 
+-	/* Mapping existence is independent of GART binding. */
++	/* An ordinary unbind cannot consume an escrowed mapping. */
++	if (READ_ONCE(gtt->physical_published))
++		return;
++
++	/* Mapping existence is independent of GART binding. */
+ 	if (!gtt->userptr_dma_mapped)
+ 		return;
+ 	if (WARN_ON_ONCE(!ttm->sg || !ttm->sg->sgl))
+@@ -1268,7 +1293,11 @@
+ 	struct amdgpu_device *adev = amdgpu_ttm_adev(bdev);
+ 	struct amdgpu_ttm_tt *gtt = ttm_to_amdgpu_ttm_tt(ttm);
+ 
+-	/* if the pages have userptr pinning then clear that first */
++	/* Keep the original mapping; void unbind cannot certify cessation. */
++	if (READ_ONCE(gtt->physical_published))
++		return;
++
++	/* if the pages have userptr pinning then clear that first */
+ 	if (gtt->userptr) {
+ 		amdgpu_ttm_tt_unpin_userptr(bdev, ttm);
+ 	} else if (ttm->sg && drm_gem_is_imported(gtt->gobj)) {
+@@ -1437,7 +1466,11 @@
+ 	pgoff_t i;
+ 	int ret;
+ 
+-	/* user pages are bound by amdgpu_ttm_tt_pin_userptr() */
++	/* A destroyed borrowed view must not be reconstructed over escrow. */
++	if (READ_ONCE(gtt->physical_published))
++		return -EBUSY;
++
++	/* user pages are bound by amdgpu_ttm_tt_pin_userptr() */
+ 	if (gtt->userptr) {
+ 		ttm->sg = kzalloc_obj(struct sg_table);
+ 		if (!ttm->sg)
+@@ -1476,9 +1509,21 @@
+ 	struct ttm_pool *pool;
+ 	pgoff_t i;
+ 
+-	amdgpu_ttm_backend_unbind(bdev, ttm);
+-
+-	if (gtt->userptr) {
++	/* Generic TTM still clears its populated bit after this void
++	 * callback. Detach only its borrowed pointer, retain the mapping,
++	 * and refuse subsequent population. This is not safe parent fini. */
++	if (READ_ONCE(gtt->physical_published)) {
++#if defined(CONFIG_HMM_MIRROR)
++		WARN_ON_ONCE(!gtt->physical_pin ||
++			     gtt->physical_pin->dma_sg != ttm->sg);
++#endif
++		ttm->sg = NULL;
++		return;
++	}
++
++	amdgpu_ttm_backend_unbind(bdev, ttm);
++
++	if (gtt->userptr) {
+ 		amdgpu_ttm_tt_set_user_pages(ttm, NULL);
+ 		kfree(ttm->sg);
+ 		ttm->sg = NULL;

@@ -1,0 +1,197 @@
+{
+  "artifacts": {
+    "rocr-build/libhsakmt/archive/libhsakmt.a": "0701f1102e085579010b9e686af464232bac32fdd759aaf5641f3077b57f49f4",
+    "rocr-build/rocr/lib/libhsa-runtime64.so.1": "76f4b9ed582403bfd5f4be2c667a8944e6db61d3267aa2b8e94f10d317cc33d2",
+    "rocr-build/rocr/lib/libhsa-runtime64.so.1.21.0": "76f4b9ed582403bfd5f4be2c667a8944e6db61d3267aa2b8e94f10d317cc33d2"
+  },
+  "build_pass": true,
+  "cmake_cache_sha256": "a276061cc89e3747ca392c5be14561f2329f745977286043982d9ef5c5afe005",
+  "deployed_source_equivalence": false,
+  "deployment_authorized": false,
+  "gpu_executed": false,
+  "kernel_linked": false,
+  "kunit_executed": false,
+  "phases": [
+    {
+      "command": [
+        "cmake",
+        "-S",
+        "/var/tmp/gfx803_rocr_qual_20261212_134108/rocr-source/projects/rocr-runtime",
+        "-B",
+        "/var/tmp/gfx803_rocr_qual_20261212_134108/rocr-build",
+        "-DBUILD_ROCR=ON",
+        "-DBUILD_SHARED_LIBS=ON",
+        "-DEXPORT_TO_USER_PACKAGE_REGISTRY=OFF"
+      ],
+      "log": "rocr-config.log",
+      "log_sha256": "c7209f62ea3be1cd8ecfb5b706b1f7d8f21313436976f7ec4961e1007418441d",
+      "phase": "rocr-config",
+      "returncode": 0,
+      "seconds": 2.82,
+      "status": "pass"
+    },
+    {
+      "command": [
+        "cmake",
+        "--build",
+        "/var/tmp/gfx803_rocr_qual_20261212_134108/rocr-build",
+        "--parallel",
+        "6",
+        "--target",
+        "hsakmt",
+        "hsa-runtime64"
+      ],
+      "log": "rocr-build.log",
+      "log_sha256": "2c4fd417602552021ebbb3883f3572cccf1f94d1ef7f866325a4fd1b906ff600",
+      "phase": "rocr-build",
+      "returncode": 0,
+      "seconds": 44.036,
+      "status": "pass"
+    }
+  ],
+  "physical_retirement_certified": false,
+  "profile": "rocr-qualification-only",
+  "rocr_build_pass": true,
+  "rocr_full_tree_verified": {
+    "directories": 125,
+    "files": 775,
+    "schema": 1,
+    "sha256": "d02b077961c67258aac435f78590379cf8f346ebbef14231a425e1b9df286de8",
+    "symlinks": 0
+  },
+  "rocr_stage": {
+    "build_pass": false,
+    "deployed_source_equivalence": false,
+    "deployment_authorized": false,
+    "exact_context_replay": false,
+    "full_input_tree": {
+      "directories": 125,
+      "files": 775,
+      "schema": 1,
+      "sha256": "9462f0731a9040eb646ecf2db9aef19522fa5c64b113d9b08d9b54d13a7c0b3e",
+      "symlinks": 0
+    },
+    "full_output_tree": {
+      "directories": 125,
+      "files": 775,
+      "schema": 1,
+      "sha256": "d02b077961c67258aac435f78590379cf8f346ebbef14231a425e1b9df286de8",
+      "symlinks": 0
+    },
+    "full_tree": true,
+    "gpu_executed": false,
+    "input_sha256": {
+      "projects/rocr-runtime/libhsakmt/src/fmm.c": "1d9aff73afdcd1f06d7bfd162165e1432a3870c0cb3b5b8693d0da162886386b",
+      "projects/rocr-runtime/libhsakmt/src/queues.c": "1a9d1377f37e48af5967311905a36ecb52cd39eb5c4e4d3ed747966b9c0d4d04",
+      "projects/rocr-runtime/runtime/hsa-runtime/core/common/hsa_table_interface.cpp": "9e50302e8320834f9029c4f1e17e933162d5e67e755b9eb6739a9d63923bc213",
+      "projects/rocr-runtime/runtime/hsa-runtime/core/inc/agent.h": "8e4b0aef6fd88523fce85788a439b5b2e0209c3fc9e9eb7807d37a3a4aeddb46",
+      "projects/rocr-runtime/runtime/hsa-runtime/core/inc/amd_aql_queue.h": "4134d594ac8b6e7262fc98d7d908d4025a4d031c6f7ef99cc56bee17719a4565",
+      "projects/rocr-runtime/runtime/hsa-runtime/core/inc/amd_blit_kernel.h": "039bde21ad555e8ea7bfb305c3ac3948be778c212e67c906484c363537866b04",
+      "projects/rocr-runtime/runtime/hsa-runtime/core/inc/amd_gpu_agent.h": "e394d7d88a4fedf48bd60cd3f525a3a825385158f91f1ffad2cb95ccdbd48673",
+      "projects/rocr-runtime/runtime/hsa-runtime/core/inc/blit.h": "dbe81b7f913d17d588b9753ee86db9cbfe09f908a92629079369d8b3834d03ef",
+      "projects/rocr-runtime/runtime/hsa-runtime/core/inc/hsa_table_interface.h": "0b0301f52478377b3b129ff0898b90b0105762d5afeb80765ff2a848416a6c53",
+      "projects/rocr-runtime/runtime/hsa-runtime/core/inc/runtime.h": "506fa6f53815100e0008884a317210462159aab37ffc3a6163fd3ccb2603b7f8",
+      "projects/rocr-runtime/runtime/hsa-runtime/core/runtime/amd_aql_queue.cpp": "11a0310bc25ec6f5d714cf36429face9695185eec5d795f62cc08ad34d205b71",
+      "projects/rocr-runtime/runtime/hsa-runtime/core/runtime/amd_blit_kernel.cpp": "0dae9bca551bd3d82f67cce04ffab5440464a06a5c4d784a96219fdff3760b8e",
+      "projects/rocr-runtime/runtime/hsa-runtime/core/runtime/amd_gpu_agent.cpp": "71da1ddad8354a3e13a520c3909bf987ab7eed772010a150495d23884609f698",
+      "projects/rocr-runtime/runtime/hsa-runtime/core/runtime/amd_loader_context.cpp": "9d0d050ee4c9d291eb01cd2f8af4f88a15df00205ba044e2aacfff441e42d546",
+      "projects/rocr-runtime/runtime/hsa-runtime/core/runtime/hsa.cpp": "486ff7b40cb9435b76f1155e3d042971a165024c3971b365a6831208024952f3",
+      "projects/rocr-runtime/runtime/hsa-runtime/core/runtime/runtime.cpp": "9e4450bec2c7cea5c6c93a72b5fedff8d15d1122d2a7fe52dc3cd017008c537a",
+      "projects/rocr-runtime/runtime/hsa-runtime/loader/executable.cpp": "bbdddac554b82c94e72b308a31bedf86d9fda70164e9da670137dcb56b3ca979",
+      "projects/rocr-runtime/runtime/hsa-runtime/loader/executable.hpp": "b7256e27a41456340a1a7aa0d7b77ffbfe7d9d3ad1be89f2147079bf37ea31ff"
+    },
+    "input_source": "/var/tmp/rocm_systems_donor",
+    "manifest_sha256": "c2fa7f6fb5cbc5d9f8835c4317a833f98e3be5b06f7a6f6e0c1641b95483f9d3",
+    "output_sha256": {
+      "projects/rocr-runtime/libhsakmt/src/fmm.c": "a25a657ab4df46caaf0fc8cee72d0b0e7053452e9653f460ef092104513c50c9",
+      "projects/rocr-runtime/libhsakmt/src/queues.c": "b6c45d820e1e094f7b3e26182be7909ab47191a92cca75da58043bdeddef5dd7",
+      "projects/rocr-runtime/runtime/hsa-runtime/core/common/hsa_table_interface.cpp": "03f09923ce339fc5e785ed06614350a4e76ced1605cb9c4cba7aa0201f9d17b8",
+      "projects/rocr-runtime/runtime/hsa-runtime/core/inc/agent.h": "0f5236eb4b5f9a6b22319cb4b4c0020cb2b24fa300664425c201377733c4fbec",
+      "projects/rocr-runtime/runtime/hsa-runtime/core/inc/amd_aql_queue.h": "c1c6d318fd1f86679d9b139d27c84df84487993f1edfcd840f58623b8348422f",
+      "projects/rocr-runtime/runtime/hsa-runtime/core/inc/amd_blit_kernel.h": "e82e99bd1212fa5b95290458244797f3336ed3e68352827200f491be1c191c5d",
+      "projects/rocr-runtime/runtime/hsa-runtime/core/inc/amd_gpu_agent.h": "cd32ef1a32d1698c2ce6be6b0a1ab1b410a696b38def1a660845d5e9b00e066a",
+      "projects/rocr-runtime/runtime/hsa-runtime/core/inc/blit.h": "90610eaceb3215e816b7b1408c46b12b16cb1e0f4dee13e7d7f7382d48df8e7c",
+      "projects/rocr-runtime/runtime/hsa-runtime/core/inc/hsa_table_interface.h": "655838b354bfc371985f00d5c01e634e0ffdff234aed3744640ff8eb661993b6",
+      "projects/rocr-runtime/runtime/hsa-runtime/core/inc/runtime.h": "f980ea980f22e4071ca2403b25443c78857a9c5fae7bf8dbac1c7a1f03eb3303",
+      "projects/rocr-runtime/runtime/hsa-runtime/core/runtime/amd_aql_queue.cpp": "b52dfdc6ed15ac4c6ad6660f63b21997d525a4ebda50d6b6c9bb1361349f8a43",
+      "projects/rocr-runtime/runtime/hsa-runtime/core/runtime/amd_blit_kernel.cpp": "97098bba416e89c746c96445c143b6ea8c02cc7c4b2095a6eab4543520908e5c",
+      "projects/rocr-runtime/runtime/hsa-runtime/core/runtime/amd_gpu_agent.cpp": "e91d5ff6a5eb4e98cb9be9315856dceb838b15099e46515f4de6c53462fbfccc",
+      "projects/rocr-runtime/runtime/hsa-runtime/core/runtime/amd_loader_context.cpp": "4b05599722bb3172bb6325624bd02a0405ad4bbe522350e60dabfceb996efda5",
+      "projects/rocr-runtime/runtime/hsa-runtime/core/runtime/hsa.cpp": "0d49fc0a32b7641ebd7019e2c453421300358b69406912c4f27f23c777e4a151",
+      "projects/rocr-runtime/runtime/hsa-runtime/core/runtime/runtime.cpp": "a38807f49a0bfa8f2919dedb74945b6d834905a354910c3a82a8e8ac86273fa7",
+      "projects/rocr-runtime/runtime/hsa-runtime/loader/executable.cpp": "267d5e5230ae463ba43689d5f2a2c131865dc393b2d75d0bb65d79d460ec064c",
+      "projects/rocr-runtime/runtime/hsa-runtime/loader/executable.hpp": "d5336350dc4a4b02b665eab5f6fb5f75ddc58c827c5ae356d0083e3e8791a862"
+    },
+    "patches": [
+      {
+        "name": "gfx803-schaka-ring-extent-rfc.patch",
+        "sha256": "69d67dbdda950bf843059511e76f14e81b18d802c235245e03e65491589b075d"
+      },
+      {
+        "name": "gfx803-schaka-allocation-extent-rfc.patch",
+        "sha256": "3597c2507eea07e8bbd4ff08a70f6804deb44a044391ef817745a8b411aa9b74"
+      },
+      {
+        "name": "gfx803-schaka-blit-kernarg-retirement-rfc.patch",
+        "sha256": "e3ec47f40518ac87cb1657aa22f1a2cdad3f014259ebc223585540950d567445"
+      },
+      {
+        "name": "gfx803-schaka-loader-disposition-rfc.patch",
+        "sha256": "271797fdcfceaa2ffa0c347c19da43d976dc36555da14f1388a34cae6244d804"
+      },
+      {
+        "name": "gfx803-schaka-bounded-ring-reservation-rfc.patch",
+        "sha256": "3c117677af292ee859803c0f964e04f6c835abf9b4cdf9b898546e5ee9fb2914"
+      },
+      {
+        "name": "gfx803-schaka-blit-runtime-retirement-rfc.patch",
+        "sha256": "68cf68b83fd99ceb469fec55838c3c5e939fd9631af3b81e64974ee271c06f32"
+      },
+      {
+        "name": "gfx803-schaka-retained-loader-copy-deadline-rfc.patch",
+        "sha256": "fb44aeb2b4aacd44f27c1d78a88ee38c2924ac96c3c37aadb4418c3cc52e731b"
+      },
+      {
+        "name": "gfx803-schaka-aql-explicit-retirement-rfc.patch",
+        "sha256": "66051d46dd622fa676c0185b6a885e7890bc5257e8a1bad3f3de11494e627706"
+      },
+      {
+        "name": "gfx803-schaka-parent-and-sync-retirement-rfc.patch",
+        "sha256": "9e1356e64be2f198fc619e4df330dd8e679c401c7c9becb487a8f3a16a4b9f2e"
+      },
+      {
+        "name": "gfx803-schaka-constructor-publication-owner-rfc.patch",
+        "sha256": "be0fdf5e4712657d8c37ad4dad41d5f6fae04faf5e1711910dadf8320901eb70"
+      },
+      {
+        "name": "gfx803-schaka-ambiguous-create-retention-rfc.patch",
+        "sha256": "50f205fae42d81e3cfdead326474b8cf6fb6d2ec27ef613dd3556bc2d6bf743f"
+      },
+      {
+        "name": "gfx803-public-status-api-rundown-rfc.patch",
+        "sha256": "1d6f6cb685a91e0737cb2846313a2480fdfc77ff7933b21e12eaa359f6c63f52"
+      },
+      {
+        "name": "gfx803-static-extension-rundown-rfc.patch",
+        "sha256": "bbd1e3cba251d9c3a77d8e7b1d015edd4dc422872062b090e2527b1e1d109210"
+      },
+      {
+        "name": "gfx803-pm4-prepublication-reservation-rfc.patch",
+        "sha256": "e8466aba80aa93e110464de8f7215e44754b170741f494c93c21cb1e24f6822b"
+      },
+      {
+        "name": "gfx803-fmm-retirement-transaction-candidate.patch",
+        "sha256": "7bf56524b0776686f8d44b13ae8e2b152acef35c1f54cc8cfe4500fa496847aa"
+      }
+    ],
+    "physical_retirement_certified": false,
+    "profile": "qualification-only",
+    "reference": "ROCm/rocm-systems:2b22ab0195cc1461cd9abf3b969e9dd7c10af350",
+    "schema": 1,
+    "source_context_pass": true,
+    "target": "rocr"
+  },
+  "same_boot_admitted": false,
+  "schema": 1,
+  "scope": "ROCr linked artifacts only; no kernel build or GPU execution"
+}

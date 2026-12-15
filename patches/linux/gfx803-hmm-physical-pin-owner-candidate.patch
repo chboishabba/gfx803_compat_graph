@@ -1,0 +1,595 @@
+Subject: [RFC, NOT IN ACTIVE SERIES] HMM physical pin owner and native GFX8 publication
+
+Native GUP acquisition, partial rollback, exact notifier-locked identity and
+transfer into the actual TTM owner before initial GPU DMA publication.
+This candidate retains a GEM reference and fixed TTM placement once published;
+restore and free deliberately refuse until a real retirement producer exists.
+A separate module-held page escrow retains GUP ownership if the TTM/PCI parent is lost. DMA/SG/IOVA and semantic retirement, device lifetime, and replacement remain unqualified. Not for deployment.
+
+diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_hmm.h b/drivers/gpu/drm/amd/amdgpu/amdgpu_hmm.h
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu_hmm.h
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_hmm.h
+@@ -44,3 +44,26 @@
+ #if defined(CONFIG_HMM_MIRROR)
++/* Pre-publication DMA pin acquisition. Caller owns the pin budget and
++ * must hold notifier user_lock for the identity check and commit.
++ * Not a substitute for mapping retirement.
++ */
++struct amdgpu_hmm_pin_batch {
++	struct list_head escrow_link;
++	struct mm_struct *mm;
++	struct page **pages;
++	unsigned long start;
++	unsigned long npages;
++	bool writable;
++};
++int amdgpu_hmm_pin_prepare(struct mm_struct *mm, unsigned long start,
++			   unsigned long npages, bool writable,
++			   struct amdgpu_hmm_pin_batch **out);
++bool amdgpu_hmm_pin_matches(struct amdgpu_hmm_pin_batch *batch,
++			   struct amdgpu_hmm_range *range);
++void amdgpu_hmm_pin_abort_unpublished(struct amdgpu_hmm_pin_batch **prepared);
++int amdgpu_hmm_pin_commit(struct amdgpu_hmm_pin_batch **prepared,
++			 struct amdgpu_hmm_range *range,
++			 struct amdgpu_hmm_pin_batch **owner);
++/* Caller must already own a positive physical-retirement receipt. */
++void amdgpu_hmm_pin_release_retired(struct amdgpu_hmm_pin_batch **owner);
+ bool amdgpu_hmm_range_valid(struct amdgpu_hmm_range *range);
+ struct amdgpu_hmm_range *amdgpu_hmm_range_alloc(struct amdgpu_bo *bo);
+diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_hmm.c b/drivers/gpu/drm/amd/amdgpu/amdgpu_hmm.c
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu_hmm.c
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_hmm.c
+@@ -46,3 +46,9 @@
++#include <linux/mm.h>
++#include <linux/list.h>
++#include <linux/spinlock.h>
++#include <linux/capability.h>
++#include <linux/resource.h>
++#include <linux/sched/signal.h>
+ #include <linux/firmware.h>
+ #include <linux/module.h>
+ #include <drm/drm.h>
+@@ -286,3 +292,225 @@
+ 	amdgpu_bo_unref(&range->bo);
+ 	kfree(range);
+ }
++
++/* Retain actual GUP and mm ownership independently of the TTM/PCI parent.
++ * The batch contains no device/BO pointer. Only the original serialized
++ * owner may detach it, through the existing abort/retired paths.
++ * This list is not a new release producer, and no device-removal hook
++ * drains it. Unknown retirement intentionally leaves the batch charged.
++ */
++static LIST_HEAD(amdgpu_hmm_pin_escrow);
++static DEFINE_SPINLOCK(amdgpu_hmm_pin_escrow_lock);
++
++static int amdgpu_hmm_pin_escrow_take(struct amdgpu_hmm_pin_batch *batch)
++{
++	int ret = 0;
++
++	if (!try_module_get(THIS_MODULE))
++		return -ENODEV;
++	spin_lock(&amdgpu_hmm_pin_escrow_lock);
++	if (!list_empty(&batch->escrow_link))
++		ret = -EALREADY;
++	else
++		list_add(&batch->escrow_link, &amdgpu_hmm_pin_escrow);
++	spin_unlock(&amdgpu_hmm_pin_escrow_lock);
++	if (ret)
++		module_put(THIS_MODULE);
++	return ret;
++}
++
++static bool amdgpu_hmm_pin_escrow_detach(struct amdgpu_hmm_pin_batch *batch)
++{
++	bool linked;
++
++	spin_lock(&amdgpu_hmm_pin_escrow_lock);
++	linked = !list_empty(&batch->escrow_link);
++	if (linked)
++		list_del_init(&batch->escrow_link);
++	spin_unlock(&amdgpu_hmm_pin_escrow_lock);
++	return linked;
++}
++
++/*
++ * Prepare a real FOLL_PIN/FOLL_LONGTERM page owner before DMA publication.
++ * Caller must reserve its pin/memory budget and hold a stable mm reference.
++ * Do not call with notifier_lock held: GUP may fault and notify.
++ */
++int amdgpu_hmm_pin_prepare(struct mm_struct *mm, unsigned long start,
++			   unsigned long npages, bool writable,
++			   struct amdgpu_hmm_pin_batch **out)
++{
++	struct amdgpu_hmm_pin_batch *batch;
++	unsigned int flags = FOLL_LONGTERM | (writable ? FOLL_WRITE : 0);
++	int locked = 1;
++	long got;
++	int ret;
++	s64 charged, next;
++	unsigned long limit;
++
++	if (!out || *out || !mm || !npages || !PAGE_ALIGNED(start) ||
++	    npages > (ULONG_MAX - start) / PAGE_SIZE || npages > LONG_MAX)
++		return -EINVAL;
++	/* Initial publication only. A worker must not borrow its own
++	 * credentials/rlimit for a remote application's pin charge.
++	 */
++	if (mm != current->mm)
++		return -EPERM;
++	if (!mmget_not_zero(mm))
++		return -ESRCH;
++
++	/* Follow ib_umem's pinned_vm/RLIMIT_MEMLOCK ownership, with
++	 * overflow-safe reservation. The existing KFD allocation budget
++	 * is a separate requirement and remains charged by the caller.
++	 */
++	limit = rlimit(RLIMIT_MEMLOCK) >> PAGE_SHIFT;
++	charged = atomic64_read(&mm->pinned_vm);
++	do {
++		if (charged < 0 || npages > S64_MAX - charged) {
++			ret = -EOVERFLOW;
++			goto put_mm;
++		}
++		next = charged + npages;
++		if ((u64)next > limit && !capable(CAP_IPC_LOCK)) {
++			ret = -ENOMEM;
++			goto put_mm;
++		}
++	} while (!atomic64_try_cmpxchg(&mm->pinned_vm, &charged, next));
++
++	batch = kzalloc(sizeof(*batch), GFP_KERNEL);
++	if (!batch) {
++		ret = -ENOMEM;
++		goto uncharge;
++	}
++	INIT_LIST_HEAD(&batch->escrow_link);
++	batch->pages = kvmalloc_array(npages, sizeof(*batch->pages), GFP_KERNEL);
++	if (!batch->pages) {
++		ret = -ENOMEM;
++		goto free_batch;
++	}
++
++	mmap_read_lock(mm);
++	got = pin_user_pages_remote(mm, start, npages, flags,
++				    batch->pages, &locked);
++	if (locked)
++		mmap_read_unlock(mm);
++
++	if (got < 0 || (unsigned long)got != npages) {
++		/* Positive partial GUP results carry actual pin ownership. */
++		if (got > 0)
++			unpin_user_pages(batch->pages, got);
++		ret = got < 0 ? got : -EFAULT;
++		goto free_pages;
++	}
++
++	mmgrab(mm);
++	batch->mm = mm;
++	batch->start = start;
++	batch->npages = npages;
++	batch->writable = writable;
++	*out = batch;
++	mmput(mm);
++	return 0;
++
++free_pages:
++	kvfree(batch->pages);
++free_batch:
++	kfree(batch);
++uncharge:
++	atomic64_sub(npages, &mm->pinned_vm);
++put_mm:
++	mmput(mm);
++	return ret;
++}
++
++/* Under the notifier user_lock: compare exact page identities rather than
++ * treating a successful HMM snapshot or successful GUP as interchangeable.
++ */
++bool amdgpu_hmm_pin_matches(struct amdgpu_hmm_pin_batch *batch,
++			   struct amdgpu_hmm_range *range)
++{
++	struct hmm_range *hmm;
++	unsigned long i;
++
++	if (!batch || !range || !range->hmm_range.notifier || !amdgpu_hmm_range_valid(range))
++		return false;
++	hmm = &range->hmm_range;
++	if (!hmm->hmm_pfns || hmm->notifier->mm != batch->mm ||
++	    hmm->start != batch->start ||
++	    hmm->end != batch->start + batch->npages * PAGE_SIZE)
++		return false;
++	for (i = 0; i < batch->npages; i++) {
++		unsigned long pfn = hmm->hmm_pfns[i];
++
++		if (!(pfn & HMM_PFN_VALID) ||
++		    (batch->writable && !(pfn & HMM_PFN_WRITE)) ||
++		    hmm_pfn_to_page(pfn) != batch->pages[i])
++			return false;
++	}
++	return true;
++}
++
++/* Only the PREPARED slot may be aborted; it has never been DMA-published. */
++void amdgpu_hmm_pin_abort_unpublished(struct amdgpu_hmm_pin_batch **prepared)
++{
++	struct amdgpu_hmm_pin_batch *batch = prepared ? *prepared : NULL;
++	bool linked;
++
++	if (!batch)
++		return;
++	linked = amdgpu_hmm_pin_escrow_detach(batch);
++	*prepared = NULL;
++	unpin_user_pages(batch->pages, batch->npages);
++	atomic64_sub(batch->npages, &batch->mm->pinned_vm);
++	mmdrop(batch->mm);
++	kvfree(batch->pages);
++	kfree(batch);
++	if (linked)
++		module_put(THIS_MODULE);
++}
++
++/* This transfers, not releases, the pins. The published owner must survive
++ * every GPUVM/SG/IOVA attachment and be consumed by a qualified retirement
++ * transaction. The release primitive below does not produce or validate
++ * that receipt; no native caller has yet qualified.
++ */
++int amdgpu_hmm_pin_commit(struct amdgpu_hmm_pin_batch **prepared,
++			 struct amdgpu_hmm_range *range,
++			 struct amdgpu_hmm_pin_batch **owner)
++{
++	int ret;
++
++	if (!prepared || !owner || prepared == owner || *owner ||
++	    !amdgpu_hmm_pin_matches(*prepared, range))
++		return -EAGAIN;
++	/* Allocation-free registration before any native DMA publication. */
++	ret = amdgpu_hmm_pin_escrow_take(*prepared);
++	if (ret)
++		return ret;
++	*owner = *prepared;
++	*prepared = NULL;
++	return 0;
++}
++
++/* Only callable after every DMA mapping and device reference to this
++ * generation has been physically retired. A timeout, fence signal or
++ * logical queue removal does not meet that precondition.
++ */
++void amdgpu_hmm_pin_release_retired(struct amdgpu_hmm_pin_batch **owner)
++{
++	struct amdgpu_hmm_pin_batch *batch = owner ? *owner : NULL;
++	bool linked;
++
++	if (!batch)
++		return;
++	linked = amdgpu_hmm_pin_escrow_detach(batch);
++	*owner = NULL;
++	unpin_user_pages_dirty_lock(batch->pages, batch->npages,
++				    batch->writable);
++	atomic64_sub(batch->npages, &batch->mm->pinned_vm);
++	mmdrop(batch->mm);
++	kvfree(batch->pages);
++	kfree(batch);
++	if (linked)
++		module_put(THIS_MODULE);
++}
+
+diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_ttm.c b/drivers/gpu/drm/amd/amdgpu/amdgpu_ttm.c
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu_ttm.c
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_ttm.c
+@@ -737,11 +737,76 @@
+ 	uint32_t		userflags;
+ 	bool			bound;
+ 	/* DMA mapping can exist with no GART address and bound == false. */
+-	bool			userptr_dma_mapped;
+-	int32_t			pool_id;
+-};
+-
+-#define ttm_to_amdgpu_ttm_tt(ptr)	container_of(ptr, struct amdgpu_ttm_tt, ttm)
++	bool			userptr_dma_mapped;
++	struct amdgpu_hmm_pin_batch *physical_pin;
++	struct amdgpu_bo *physical_owner;
++	bool			physical_published;
++	int32_t			pool_id;
++};
++
++#define ttm_to_amdgpu_ttm_tt(ptr)	container_of(ptr, struct amdgpu_ttm_tt, ttm)
++
++bool amdgpu_ttm_kfd_pin_required(struct amdgpu_bo *bo)
++{
++	struct amdgpu_device *adev = amdgpu_ttm_adev(bo->tbo.bdev);
++	u32 gc = amdgpu_ip_version(adev, GC_HWIP, 0);
++
++	return (bo->flags & AMDGPU_AMDKFD_CREATE_USERPTR_BO) &&
++	       gc >= IP_VERSION(8, 0, 0) && gc < IP_VERSION(9, 0, 0);
++}
++
++bool amdgpu_ttm_kfd_pin_live(struct amdgpu_bo *bo)
++{
++	struct ttm_tt *ttm = bo->tbo.ttm;
++
++	return ttm && READ_ONCE(ttm_to_amdgpu_ttm_tt(ttm)->physical_published);
++}
++
++#if defined(CONFIG_HMM_MIRROR)
++/* Caller holds BO reservation and notifier_lock. */
++int amdgpu_ttm_kfd_pin_commit(struct amdgpu_bo *bo,
++			      struct amdgpu_hmm_range *range,
++			      struct amdgpu_hmm_pin_batch **prepared)
++{
++	struct amdgpu_ttm_tt *gtt = ttm_to_amdgpu_ttm_tt(bo->tbo.ttm);
++	int ret;
++
++	dma_resv_assert_held(bo->tbo.base.resv);
++	if (gtt->bound || gtt->userptr_dma_mapped || gtt->physical_owner)
++		return -EBUSY;
++	if (!prepared || !*prepared || (*prepared)->npages != gtt->ttm.num_pages ||
++	    (*prepared)->start != gtt->userptr)
++		return -EINVAL;
++	ret = amdgpu_hmm_pin_commit(prepared, range, &gtt->physical_pin);
++	if (ret)
++		return ret;
++	gtt->physical_owner = amdgpu_bo_ref(bo);
++	return 0;
++}
++
++/* The initial caller owns another BO reference and still holds resv. */
++int amdgpu_ttm_kfd_pin_finish_initial(struct amdgpu_bo *bo, int ret)
++{
++	struct amdgpu_ttm_tt *gtt = ttm_to_amdgpu_ttm_tt(bo->tbo.ttm);
++
++	dma_resv_assert_held(bo->tbo.base.resv);
++	if (!gtt->physical_pin)
++		return ret ? ret : -EINVAL;
++	if (gtt->physical_published) {
++		/* Retain the fixed TTM placement. Terminal release is not
++		 * qualified and cannot be inferred from a signaled fence.
++		 */
++		ttm_bo_pin(&bo->tbo);
++		return ret;
++	}
++	if (WARN_ON_ONCE(gtt->userptr_dma_mapped || gtt->bound))
++		return -EIO;
++	amdgpu_ttm_tt_set_user_pages(&gtt->ttm, NULL);
++	amdgpu_hmm_pin_abort_unpublished(&gtt->physical_pin);
++	amdgpu_bo_unref(&gtt->physical_owner);
++	return ret ? ret : -EIO;
++}
++#endif
+ 
+ #ifdef CONFIG_DRM_AMDGPU_USERPTR
+ /*
+@@ -832,8 +897,22 @@
+ 	unsigned long i = 0;
+ 	int r;
+ 
+-	if (!ttm->num_pages || !ttm->pages || !ttm->dma_address)
+-		return -EINVAL;
++	if (!ttm->num_pages || !ttm->pages || !ttm->dma_address)
++		return -EINVAL;
++
++	if (amdgpu_ttm_kfd_pin_required(gem_to_amdgpu_bo(gtt->gobj))) {
++#if defined(CONFIG_HMM_MIRROR)
++		if (!gtt->physical_pin || !gtt->physical_owner ||
++		    gtt->physical_pin->npages != ttm->num_pages)
++			return -EPERM;
++		for (i = 0; i < ttm->num_pages; i++)
++			if (gtt->physical_pin->pages[i] != ttm->pages[i])
++				return -EAGAIN;
++		i = 0;
++#else
++		return -EOPNOTSUPP;
++#endif
++	}
+ 
+ 	/* No second dma_map_sgtable on an existing live SG.  In particular,
+ 	 * the GPUVM-only placement need not have a GART address.
+@@ -889,10 +968,12 @@
+ 		r = -EIO;
+ 		goto release_unpublished_dma;
+ 	}
+-	gtt->userptr_dma_mapped = true;
+-	return 0;
+-
+-release_unpublished_dma:
++	gtt->userptr_dma_mapped = true;
++	if (gtt->physical_pin)
++		WRITE_ONCE(gtt->physical_published, true);
++	return 0;
++
++release_unpublished_dma:
+ 	/* No GART/PTE publication has occurred on this bind attempt. */
+ 	dma_unmap_sgtable(adev->dev, ttm->sg, direction, 0);
+ 	memset(ttm->dma_address, 0,
+
+diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_ttm.h b/drivers/gpu/drm/amd/amdgpu/amdgpu_ttm.h
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu_ttm.h
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_ttm.h
+@@ -240,7 +240,16 @@
+ 	return gtt_node->start * (u64)PAGE_SIZE;
+ }
+ 
+-void amdgpu_ttm_tt_set_user_pages(struct ttm_tt *ttm, struct amdgpu_hmm_range *range);
++struct amdgpu_hmm_pin_batch;
++bool amdgpu_ttm_kfd_pin_required(struct amdgpu_bo *bo);
++bool amdgpu_ttm_kfd_pin_live(struct amdgpu_bo *bo);
++#if defined(CONFIG_HMM_MIRROR)
++int amdgpu_ttm_kfd_pin_commit(struct amdgpu_bo *bo,
++			      struct amdgpu_hmm_range *range,
++			      struct amdgpu_hmm_pin_batch **prepared);
++int amdgpu_ttm_kfd_pin_finish_initial(struct amdgpu_bo *bo, int ret);
++#endif
++void amdgpu_ttm_tt_set_user_pages(struct ttm_tt *ttm, struct amdgpu_hmm_range *range);
+ int amdgpu_ttm_tt_get_userptr(const struct ttm_buffer_object *tbo,
+ 			      uint64_t *user_addr);
+ int amdgpu_ttm_tt_set_userptr(struct ttm_buffer_object *bo,
+
+diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.c b/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.c
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.c
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.c
+@@ -1071,11 +1071,18 @@
+ {
+ 	struct amdkfd_process_info *process_info = mem->process_info;
+ 	struct amdgpu_bo *bo = mem->bo;
+-	struct ttm_operation_ctx ctx = { true, false };
+-	struct amdgpu_hmm_range *range;
+-	int ret = 0;
+-
+-	mutex_lock(&process_info->lock);
++	struct ttm_operation_ctx ctx = { true, false };
++	struct amdgpu_hmm_range *range;
++#if defined(CONFIG_HMM_MIRROR)
++	struct amdgpu_hmm_pin_batch *prepared = NULL;
++#endif
++	bool physical_pin = amdgpu_ttm_kfd_pin_required(bo);
++	int ret = 0;
++
++	/* Restore workers must not charge their own credentials. */
++	if (physical_pin && criu_resume)
++		return -EOPNOTSUPP;
++	mutex_lock(&process_info->lock);
+ 
+ 	ret = amdgpu_ttm_tt_set_userptr(&bo->tbo, user_addr, 0);
+ 	if (ret) {
+@@ -1104,11 +1111,26 @@
+ 		return 0;
+ 	}
+ 
+-	range = amdgpu_hmm_range_alloc(NULL);
+-	if (unlikely(!range)) {
+-		ret = -ENOMEM;
+-		goto unregister_out;
+-	}
++	/* GUP before snapshot and DMA publication, outside notifier_lock. */
++#if defined(CONFIG_HMM_MIRROR)
++	if (physical_pin) {
++		ret = amdgpu_hmm_pin_prepare(bo->notifier.mm, user_addr,
++					      bo->tbo.ttm->num_pages, true,
++					      &prepared);
++		if (ret)
++			goto unregister_out;
++	}
++#else
++	if (physical_pin) {
++		ret = -EOPNOTSUPP;
++		goto unregister_out;
++	}
++#endif
++	range = amdgpu_hmm_range_alloc(NULL);
++	if (unlikely(!range)) {
++		ret = -ENOMEM;
++		goto unregister_out;
++	}
+ 
+ 	ret = amdgpu_ttm_tt_get_user_pages(bo, range);
+ 	if (ret) {
+@@ -1136,24 +1158,44 @@
+ 		amdgpu_bo_unreserve(bo);
+ 		goto release_out;
+ 	}
+-	amdgpu_ttm_tt_set_user_pages(bo->tbo.ttm, range);
+-	mutex_unlock(&process_info->notifier_lock);
+-
+-	amdgpu_bo_placement_from_domain(bo, mem->domain);
+-	ret = ttm_bo_validate(&bo->tbo, &bo->placement, &ctx);
+-	if (ret)
+-		pr_err("%s: failed to validate BO\n", __func__);
+-	amdgpu_bo_unreserve(bo);
+-
+-release_out:
+-	amdgpu_hmm_range_free(range);
+-unregister_out:
+-	if (ret)
+-		amdgpu_hmm_unregister(bo);
+-out:
+-	mutex_unlock(&process_info->lock);
+-	return ret;
+-}
++#if defined(CONFIG_HMM_MIRROR)
++	if (physical_pin) {
++		ret = amdgpu_ttm_kfd_pin_commit(bo, range, &prepared);
++		if (ret) {
++			mutex_unlock(&process_info->notifier_lock);
++			amdgpu_bo_unreserve(bo);
++			goto release_out;
++		}
++	}
++#endif
++	amdgpu_ttm_tt_set_user_pages(bo->tbo.ttm, range);
++	mutex_unlock(&process_info->notifier_lock);
++
++	amdgpu_bo_placement_from_domain(bo, mem->domain);
++	ret = ttm_bo_validate(&bo->tbo, &bo->placement, &ctx);
++#if defined(CONFIG_HMM_MIRROR)
++	if (physical_pin) {
++		ret = amdgpu_ttm_kfd_pin_finish_initial(bo, ret);
++		if (ret && amdgpu_ttm_kfd_pin_live(bo))
++			cmpxchg(&process_info->gpuvm_retirement_error, 0, ret);
++	}
++#endif
++	if (ret)
++		pr_err("%s: failed to validate BO\n", __func__);
++	amdgpu_bo_unreserve(bo);
++
++release_out:
++	amdgpu_hmm_range_free(range);
++unregister_out:
++#if defined(CONFIG_HMM_MIRROR)
++	amdgpu_hmm_pin_abort_unpublished(&prepared);
++#endif
++	if (ret)
++		amdgpu_hmm_unregister(bo);
++out:
++	mutex_unlock(&process_info->lock);
++	return ret;
++}
+ 
+ /* Reserving a BO and its page table BOs must happen atomically to
+  * avoid deadlocks. Some operations update multiple VMs at once. Track
+@@ -1962,9 +2004,15 @@
+ 	struct bo_vm_reservation_context ctx;
+ 	unsigned int mapped_to_gpu_memory;
+ 	int ret;
+-	bool is_imported = false;
+-
+-	ret = READ_ONCE(process_info->gpuvm_retirement_error);
++	bool is_imported = false;
++
++	/* Refuse before dismantling any owner; not deployable until release
++	 * has a qualified producer. No normal-release success is asserted.
++	 */
++	if (amdgpu_ttm_kfd_pin_live(mem->bo))
++		return -EOPNOTSUPP;
++
++	ret = READ_ONCE(process_info->gpuvm_retirement_error);
+ 	if (ret)
+ 		return ret;
+ 	mutex_lock(&mem->lock);
+@@ -2686,10 +2734,21 @@
+ 			 */
+ 			continue;
+ 
+-		bo = mem->bo;
+-
+-		amdgpu_hmm_range_free(mem->range);
+-		mem->range = NULL;
++		bo = mem->bo;
++
++		/* No qualified physical retirement producer for this candidate.
++		 * Refuse replacement before destroying old SG/PFN ownership.
++		 */
++		if (amdgpu_ttm_kfd_pin_live(bo)) {
++			ret = -EOPNOTSUPP;
++			cmpxchg(&process_info->gpuvm_retirement_error, 0, ret);
++			WRITE_ONCE(process_info->userptr_quiesce_error, ret);
++			mutex_unlock(&process_info->notifier_lock);
++			return ret;
++		}
++
++		amdgpu_hmm_range_free(mem->range);
++		mem->range = NULL;
+ 
+ 		/* BO reservations and getting user pages (hmm_range_fault)
+ 		 * must happen outside the notifier lock

@@ -1,0 +1,19 @@
+Subject: [RFC ONLY] drm/amdkfd: roll back unpublished HIQ packet on FED
+
+The FED return precedes pointer publication and doorbell. Restore pending
+pointer using existing helper. Does not retire previously published work.
+Caller serialization and batching audit required before deployment.
+
+diff --git a/drivers/gpu/drm/amd/amdkfd/kfd_kernel_queue.c b/drivers/gpu/drm/amd/amdkfd/kfd_kernel_queue.c
+--- a/drivers/gpu/drm/amd/amdkfd/kfd_kernel_queue.c
++++ b/drivers/gpu/drm/amd/amdkfd/kfd_kernel_queue.c
+@@ -274,6 +274,8 @@ int kq_submit_packet(struct kernel_queue *kq)
+ 	/* Fatal err detected, packet submission won't go through */
+-	if (amdgpu_amdkfd_is_fed(kq->dev->adev))
++	if (amdgpu_amdkfd_is_fed(kq->dev->adev)) {
++		kq_rollback_packet(kq);
+ 		return -EIO;
++	}
+ 
+ 	/* Make sure ring buffer is updated before wptr updated */
+ 	mb();

@@ -1,0 +1,133 @@
+Subject: [RFC] GFX8: preserve native KCQ/HQD/idle shutdown failures
+
+No KIQ publication after failed reservation; do not reset live HQD pointers
+on dequeue timeout. Preserve first fini error while attempting the original
+halt sequence. Existing soft reset remains a distinct operation, not a
+retirement receipt. Parent callers still require physical release authority.
+
+diff --git a/drivers/gpu/drm/amd/amdgpu/gfx_v8_0.c b/drivers/gpu/drm/amd/amdgpu/gfx_v8_0.c
+--- a/drivers/gpu/drm/amd/amdgpu/gfx_v8_0.c
++++ b/drivers/gpu/drm/amd/amdgpu/gfx_v8_0.c
+@@ -4389,6 +4389,9 @@
+ 		if (i == adev->usec_timeout)
+ 			r = -ETIMEDOUT;
+ 	}
++	/* Do not overwrite live queue pointers after failed dequeue. */
++	if (r)
++		return r;
+ 	WREG32(mmCP_HQD_DEQUEUE_REQUEST, 0);
+ 	WREG32(mmCP_HQD_PQ_RPTR, 0);
+ 	WREG32(mmCP_HQD_PQ_WPTR, 0);
+@@ -4785,8 +4788,10 @@
+ 	struct amdgpu_ring *kiq_ring = &adev->gfx.kiq[0].ring;
+ 
+ 	r = amdgpu_ring_alloc(kiq_ring, 6 * adev->gfx.num_compute_rings);
+-	if (r)
+-		DRM_ERROR("Failed to lock KIQ (%d).\n", r);
++	if (r) {
++		DRM_ERROR("Failed to lock KIQ (%d).\n", r);
++		return r;
++	}
+ 
+ 	for (i = 0; i < adev->gfx.num_compute_rings; i++) {
+ 		struct amdgpu_ring *ring = &adev->gfx.compute_ring[i];
+@@ -4868,30 +4873,42 @@
+ static int gfx_v8_0_hw_fini(struct amdgpu_ip_block *ip_block)
+ {
+ 	struct amdgpu_device *adev = ip_block->adev;
+-
+-	amdgpu_irq_put(adev, &adev->gfx.priv_reg_irq, 0);
+-	amdgpu_irq_put(adev, &adev->gfx.priv_inst_irq, 0);
+-
+-	amdgpu_irq_put(adev, &adev->gfx.cp_ecc_error_irq, 0);
+-
+-	amdgpu_irq_put(adev, &adev->gfx.sq_irq, 0);
+-
+-	/* disable KCQ to avoid CPC touch memory not valid anymore */
+-	gfx_v8_0_kcq_disable(adev);
+-
+-	if (amdgpu_sriov_vf(adev)) {
+-		pr_debug("For SRIOV client, shouldn't do anything.\n");
+-		return 0;
+-	}
+-
+-	amdgpu_gfx_rlc_enter_safe_mode(adev, 0);
+-	if (!amdgpu_in_reset(adev) && gfx_v8_0_wait_for_idle(ip_block))
+-		pr_err("cp is busy, skip halt cp\n");
+-	if (!amdgpu_in_reset(adev) && gfx_v8_0_wait_for_rlc_idle(adev))
+-		pr_err("rlc is busy\n");
+-	gfx_v8_0_cp_enable(adev, false);
+-	adev->gfx.rlc.funcs->stop(adev);
+-	amdgpu_gfx_rlc_exit_safe_mode(adev, 0);
+-
+-	return 0;
++	int ret, r;
++
++	amdgpu_irq_put(adev, &adev->gfx.priv_reg_irq, 0);
++	amdgpu_irq_put(adev, &adev->gfx.priv_inst_irq, 0);
++
++	amdgpu_irq_put(adev, &adev->gfx.cp_ecc_error_irq, 0);
++
++	amdgpu_irq_put(adev, &adev->gfx.sq_irq, 0);
++
++	/* disable KCQ to avoid CPC touch memory not valid anymore */
++	ret = gfx_v8_0_kcq_disable(adev);
++
++	if (amdgpu_sriov_vf(adev)) {
++		pr_debug("For SRIOV client, shouldn't do anything.\n");
++		return ret;
++	}
++
++	amdgpu_gfx_rlc_enter_safe_mode(adev, 0);
++	if (!amdgpu_in_reset(adev)) {
++		r = gfx_v8_0_wait_for_idle(ip_block);
++		if (r) {
++			pr_err("GFX8 CP idle not established: %d\n", r);
++			if (!ret)
++				ret = r;
++		}
++		r = gfx_v8_0_wait_for_rlc_idle(adev);
++		if (r) {
++			pr_err("GFX8 RLC idle not established: %d\n", r);
++			if (!ret)
++				ret = r;
++		}
++	}
++	gfx_v8_0_cp_enable(adev, false);
++	adev->gfx.rlc.funcs->stop(adev);
++	amdgpu_gfx_rlc_exit_safe_mode(adev, 0);
++
++	/* Halt issuance is not proof of DMA isolation. */
++	return ret;
+ }
+@@ -4931,16 +4948,20 @@
+ 
+ 		mutex_lock(&adev->srbm_mutex);
+ 		vi_srbm_select(adev, ring->me, ring->pipe, ring->queue, 0);
+-		gfx_v8_0_deactivate_hqd(adev, 2);
+-		vi_srbm_select(adev, 0, 0, 0, 0);
+-		mutex_unlock(&adev->srbm_mutex);
+-
+-		udelay(50);
+-	}
+-
+-	ip_block->version->funcs->set_clockgating_state(ip_block, AMD_CG_STATE_UNGATE);
+-	ip_block->version->funcs->set_powergating_state(ip_block, AMD_PG_STATE_UNGATE);
+-	ip_block->version->funcs->suspend(ip_block);
++		r = gfx_v8_0_deactivate_hqd(adev, 2);
++		vi_srbm_select(adev, 0, 0, 0, 0);
++		mutex_unlock(&adev->srbm_mutex);
++		if (r)
++			dev_err(adev->dev, "HQD dequeue before soft reset failed: %d\n", r);
++
++		udelay(50);
++	}
++
++	ip_block->version->funcs->set_clockgating_state(ip_block, AMD_CG_STATE_UNGATE);
++	ip_block->version->funcs->set_powergating_state(ip_block, AMD_PG_STATE_UNGATE);
++	r = ip_block->version->funcs->suspend(ip_block);
++	if (r)
++		dev_err(adev->dev, "GFX8 pre-reset suspend failed: %d\n", r);
+ 
+ 	if (grbm_soft_reset || srbm_soft_reset) {
+ 		tmp = RREG32(mmGMCON_DEBUG);

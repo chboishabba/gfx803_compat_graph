@@ -1,0 +1,86 @@
+Subject: [RFC CANDIDATE, NOT FOR DEPLOYMENT] KFD: honor native TLB flush failures before DMA unmap and SVM publication
+
+Upstream v7.3 kfd_flush_tlb() discards the return status of
+amdgpu_vm_flush_compute_tlb(). The KFD memory-unmap ioctl therefore
+continues into amdgpu_amdkfd_gpuvm_dmaunmap_mem() even after a failed
+TLB invalidation, releasing DMA mappings while old GPU translations may
+be live. Preserve the return value across the existing KFD helper and
+refuse DMA-unmap when it fails. Also propagate errors in the mapping
+ioctl and both SVM map/unmap flows. On the VI candidate the earlier
+per-VM mutex and success-only cached sequence avoid premature bypass.
+Neither success nor an error is physical retirement proof; no parent
+teardown authority. Apply after the checked VI CS/PTE drain candidate.
+
+diff --git a/drivers/gpu/drm/amd/amdkfd/kfd_priv.h b/drivers/gpu/drm/amd/amdkfd/kfd_priv.h
+--- a/drivers/gpu/drm/amd/amdkfd/kfd_priv.h
++++ b/drivers/gpu/drm/amd/amdkfd/kfd_priv.h
+@@ -1595,12 +1595,14 @@
+ void kfd_signal_sigbus_delayed_fn(struct work_struct *work);
+ void kfd_signal_process_terminate_event(struct kfd_process *p);
+ 
+-static inline void kfd_flush_tlb(struct kfd_process_device *pdd)
++/* Propagate the real KGD TLB flush status; callers must refuse DMA
++	 * unmap or queue readmission on a reported failure. */
++static inline int kfd_flush_tlb(struct kfd_process_device *pdd)
+ {
+ 	struct amdgpu_device *adev = pdd->dev->adev;
+ 	struct amdgpu_vm *vm = drm_priv_to_vm(pdd->drm_priv);
+ 
+-	amdgpu_vm_flush_compute_tlb(adev, vm, TLB_FLUSH_HEAVYWEIGHT,
++	return amdgpu_vm_flush_compute_tlb(adev, vm, TLB_FLUSH_HEAVYWEIGHT,
+ 				    pdd->dev->xcc_mask);
+ }
+ 
+diff --git a/drivers/gpu/drm/amd/amdkfd/kfd_chardev.c b/drivers/gpu/drm/amd/amdkfd/kfd_chardev.c
+--- a/drivers/gpu/drm/amd/amdkfd/kfd_chardev.c
++++ b/drivers/gpu/drm/amd/amdkfd/kfd_chardev.c
+@@ -1429,7 +1429,9 @@
+ 		peer_pdd = kfd_process_device_data_by_id(p, devices_arr[i]);
+ 		if (WARN_ON_ONCE(!peer_pdd))
+ 			continue;
+-		kfd_flush_tlb(peer_pdd);
++		err = kfd_flush_tlb(peer_pdd);
++		if (err)
++			break;
+ 	}
+ 	kfree(devices_arr);
+ 
+@@ -1515,8 +1517,11 @@
+ 		peer_pdd = kfd_process_device_data_by_id(p, devices_arr[i]);
+ 		if (WARN_ON_ONCE(!peer_pdd))
+ 			continue;
+-		if (flush_tlb)
+-			kfd_flush_tlb(peer_pdd);
++		if (flush_tlb) {
++			err = kfd_flush_tlb(peer_pdd);
++			if (err)
++				goto sync_memory_failed;
++		}
+ 
+ 		/* Remove dma mapping after tlb flush to avoid IO_PAGE_FAULT */
+ 		err = amdgpu_amdkfd_gpuvm_dmaunmap_mem(mem, peer_pdd->drm_priv);
+diff --git a/drivers/gpu/drm/amd/amdkfd/kfd_svm.c b/drivers/gpu/drm/amd/amdkfd/kfd_svm.c
+--- a/drivers/gpu/drm/amd/amdkfd/kfd_svm.c
++++ b/drivers/gpu/drm/amd/amdkfd/kfd_svm.c
+@@ -1453,7 +1453,9 @@
+ 			if (r)
+ 				break;
+ 		}
+-		kfd_flush_tlb(pdd);
++		r = kfd_flush_tlb(pdd);
++		if (r)
++			break;
+ 	}
+ 
+ 	return r;
+@@ -1602,7 +1604,9 @@
+ 			}
+ 		}
+ 
+-		kfd_flush_tlb(pdd);
++		r = kfd_flush_tlb(pdd);
++		if (r)
++			break;
+ 	}
+ 
+ 	return r;

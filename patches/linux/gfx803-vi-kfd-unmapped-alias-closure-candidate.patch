@@ -1,0 +1,64 @@
+Subject: [RFC CANDIDATE, NOT FOR DEPLOYMENT] VI userptr: retain stale logical-unmap aliases in CS refusal
+
+After gfx803-vi-kfd-terminal-owner-retain-candidate.patch. Native KFD
+MMU notification closes VI userptr process admission even when
+attachments are absent. Any surviving VI attachment participates even
+when is_mapped is false: software VA removal does not prove TLB flush.
+DRM CS also observes this process-wide halt for shared KFD VMs. The
+notifier and DQM gates do not certify already-published GPU writers,
+physical backing or device removal. No same-boot admission.
+
+diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.c b/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.c
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.c
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.c
+@@ -2571,15 +2571,20 @@
+ 	mutex_lock(&process_info->notifier_lock);
+ 	mmu_interval_set_seq(mni, cur_seq);
+ 
+-	mem->invalid++;
++	mem->invalid++;
++	/* A logical unmap may precede hardware TLB retirement. Even if
++	 * the current attachment list is empty, source VI KFD work remains
++	 * unqualified after userptr invalidation. */
++	if (amdgpu_ttm_adev(mem->bo->tbo.bdev)->family == AMDGPU_FAMILY_VI)
++		WRITE_ONCE(process_info->retirement_userptr_halted, true);
+ 	/* Close new VI DRM CS under the very mutex that serializes its
+ 	 * scheduler publication. Existing GPU work is NOT physically drained. */
+ 	list_for_each_entry(attachment, &mem->attachments, list) {
+ 		struct amdgpu_device *adev = attachment->adev;
+ 		struct amdgpu_vm *vm;
+ 
+-		if (!attachment->is_mapped || !attachment->bo_va ||
+-		    adev->family != AMDGPU_FAMILY_VI)
++		/* is_mapped is bookkeeping, not a GPU translation lifetime. */
++		if (!attachment->bo_va || adev->family != AMDGPU_FAMILY_VI)
+ 			continue;
+ 		vm = attachment->bo_va->base.vm;
+ 		if (!vm)
+diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_cs.c b/drivers/gpu/drm/amd/amdgpu/amdgpu_cs.c
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu_cs.c
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_cs.c
+@@ -40,7 +40,8 @@
+ #include "amdgpu_gmc.h"
+ #include "amdgpu_gem.h"
+ #include "amdgpu_ras.h"
+-#include "amdgpu_hmm.h"
++#include "amdgpu_hmm.h"
++#include "amdgpu_amdkfd.h"
+ 
+ /*
+  * Maximum IB length (dwords) for rings whose emit_ib packet format
+@@ -1349,8 +1350,11 @@
+ 	/* KFD's MMU notifier holds this same device notifier mutex when it
+ 	 * closes shared-VM DRM CS publication. No already-running job is
+ 	 * claimed retired by this check. */
+-	if (p->adev->family == AMDGPU_FAMILY_VI &&
+-	    READ_ONCE(vm->retirement_kfd_userptr_blocked)) {
++	/* Also refuse a shared KFD VM whose logical userptr attachment
++	 * was removed before physical TLB retirement was established. */
++	if (p->adev->family == AMDGPU_FAMILY_VI &&
++	    (READ_ONCE(vm->retirement_kfd_userptr_blocked) ||
++	     amdgpu_amdkfd_gpuvm_userptr_halted(vm->process_info))) {
+ 		amdgpu_vm_retirement_exit(p->adev, vm);
+ 		mutex_unlock(&p->adev->notifier_lock);
+ 		return -ESHUTDOWN;

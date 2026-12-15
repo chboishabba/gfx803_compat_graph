@@ -1,0 +1,520 @@
+Subject: [EXCLUDED RFC] PCI/IOMMU: seal terminal requester before BME clear at config write owner
+
+Apply after the original native DID hold candidate. Publish the existing
+preallocated owner before BME clear, drain prepublication standard
+config writers under pci_lock, refuse BME-setting byte/word/dword writes
+from kernel and userspace and future PCI driver probe. Failed owner
+remains sealed; successful terminal detach removes temporary seal.
+Lockless configuration refused. Raw architecture config accesses, already
+running probe, firmware, mandatory devres/backing and physical GPU
+cessation remain outside the proof. No active caller or deployment.
+
+diff --git a/drivers/iommu/iommu.c b/drivers/iommu/iommu.c
+--- a/drivers/iommu/iommu.c
++++ b/drivers/iommu/iommu.c
+@@ -198,49 +198,63 @@
+ 	int error;
+ };
+ 
+-static LIST_HEAD(iommu_terminal_failures);
+-static DEFINE_SPINLOCK(iommu_terminal_failures_lock);
+-
+-static bool iommu_terminal_domain_retained(struct iommu_domain *domain)
+-{
+-	struct iommu_terminal_failure_owner *o;
+-	unsigned long flags;
+-	bool retained = false;
+-
+-	if (!domain)
+-		return false;
+-	spin_lock_irqsave(&iommu_terminal_failures_lock, flags);
+-	list_for_each_entry(o, &iommu_terminal_failures, link) {
+-		if (o->domain == domain) {
+-			retained = true;
+-			break;
+-		}
+-	}
+-	spin_unlock_irqrestore(&iommu_terminal_failures_lock, flags);
+-	return retained;
+-}
+-
+-static bool iommu_terminal_device_retained(struct device *dev)
+-{
+-	struct iommu_terminal_failure_owner *o;
+-	struct pci_dev *pdev;
+-	unsigned long flags;
+-	bool retained = false;
+-
+-	if (!dev_is_pci(dev))
+-		return false;
+-	pdev = to_pci_dev(dev);
+-	spin_lock_irqsave(&iommu_terminal_failures_lock, flags);
+-	list_for_each_entry(o, &iommu_terminal_failures, link) {
+-		if (o->segment == pci_domain_nr(pdev->bus) &&
+-		    o->rid == PCI_DEVID(pdev->bus->number, pdev->devfn)) {
+-			retained = true;
+-			break;
+-		}
+-	}
+-	spin_unlock_irqrestore(&iommu_terminal_failures_lock, flags);
+-	return retained;
+-}
++static LIST_HEAD(iommu_terminal_failures);
++static DEFINE_RAW_SPINLOCK(iommu_terminal_failures_lock);
++
++static bool iommu_terminal_domain_retained(struct iommu_domain *domain)
++{
++	struct iommu_terminal_failure_owner *o;
++	unsigned long flags;
++	bool retained = false;
++
++	if (!domain)
++		return false;
++	raw_spin_lock_irqsave(&iommu_terminal_failures_lock, flags);
++	list_for_each_entry(o, &iommu_terminal_failures, link) {
++		if (o->domain == domain) {
++			retained = true;
++			break;
++		}
++	}
++	raw_spin_unlock_irqrestore(&iommu_terminal_failures_lock, flags);
++	return retained;
++}
++
++/* Called inside the PCI configuration raw lock. Never take that lock
++ * while holding this registry lock.
++ */
++static bool iommu_terminal_requester_sealed_locked(int segment, u16 rid)
++{
++	struct iommu_terminal_failure_owner *o;
++
++	list_for_each_entry(o, &iommu_terminal_failures, link)
++		if (o->segment == segment && o->rid == rid)
++			return true;
++	return false;
++}
++
++bool iommu_terminal_requester_sealed(int segment, u16 rid)
++{
++	unsigned long flags;
++	bool sealed;
++
++	raw_spin_lock_irqsave(&iommu_terminal_failures_lock, flags);
++	sealed = iommu_terminal_requester_sealed_locked(segment, rid);
++	raw_spin_unlock_irqrestore(&iommu_terminal_failures_lock, flags);
++	return sealed;
++}
++EXPORT_SYMBOL_GPL(iommu_terminal_requester_sealed);
++
++static bool iommu_terminal_device_retained(struct device *dev)
++{
++	struct pci_dev *pdev;
++
++	if (!dev_is_pci(dev))
++		return false;
++	pdev = to_pci_dev(dev);
++	return iommu_terminal_requester_sealed(pci_domain_nr(pdev->bus),
++			PCI_DEVID(pdev->bus->number, pdev->devfn));
++}
+ 
+ static const struct bus_type * const iommu_buses[] = {
+ 	&platform_bus_type,
+@@ -4192,112 +4206,130 @@
+ 	return alias != *(u16 *)data;
+ }
+ 
+-int pci_dev_terminal_dma_block(struct pci_dev *pdev)
+-{
+-	struct device *dev = &pdev->dev;
+-	struct iommu_group *group = dev->iommu_group;
+-	const struct iommu_ops *ops;
+-	struct group_device *gdev;
+-	struct iommu_terminal_failure_owner *owner;
+-	void *native_hold;
+-	unsigned long flags;
+-	u16 command, rid = PCI_DEVID(pdev->bus->number, pdev->devfn);
+-	int ret;
+-
+-	if (!group || !dev_has_iommu(dev) || !pci_is_pcie(pdev))
+-		return -EOPNOTSUPP;
+-	guard(mutex)(&group->mutex);
+-	ops = dev_iommu_ops(dev);
+-	gdev = __dev_to_gdev(dev);
+-	if (iommu_terminal_device_retained(dev))
+-		return -EBUSY;
+-	if (!gdev || !ops || !ops->terminal_dma_drain || !ops->blocked_domain ||
+-	    !ops->terminal_dma_begin || !ops->terminal_dma_end ||
+-	    ops->release_domain != ops->blocked_domain ||
+-	    dev->iommu->require_direct || dev->iommu->attach_deferred ||
+-	    list_count_nodes(&group->devices) != 1 ||
+-	    !xa_empty(&group->pasid_array) ||
+-	    pci_for_each_dma_alias(pdev, terminal_dma_alias, &rid) ||
+-	    !group->domain || group->domain != group->default_domain ||
+-	    group->domain->type != IOMMU_DOMAIN_DMA ||
+-	    group->owner || gdev->reset_depth ||
+-	    group->recovery_cnt || gdev->blocked || gdev->terminal_blocked)
+-		return -EOPNOTSUPP;
+-
+-	ret = __iommu_group_alloc_blocking_domain(group);
+-	if (ret)
+-		return ret;
+-
+-	/* Reserve the failure owner before the first hardware mutation. */
+-	owner = kzalloc(sizeof(*owner), GFP_KERNEL);
+-	if (!owner)
+-		return -ENOMEM;
+-	if (!try_module_get(ops->owner)) {
+-		kfree(owner);
+-		return -ENODEV;
+-	}
+-	owner->dev = get_device(dev);
+-	owner->domain = group->default_domain;
+-	owner->ops = ops;
+-	owner->native_priv = dev_iommu_priv_get(dev);
+-	owner->segment = pci_domain_nr(pdev->bus);
+-	owner->rid = rid;
+-
+-	/* Native hold validates under the remapper lifetime lock and keeps
+-	 * one additional reference on the exact original DID.
+-	 */
+-	native_hold = ops->terminal_dma_begin(dev);
+-	if (IS_ERR(native_hold)) {
+-		ret = PTR_ERR(native_hold);
+-		goto free_owner;
+-	}
+-
+-	pci_clear_master(pdev);
+-	if (pci_read_config_word(pdev, PCI_COMMAND, &command) ||
+-	    command == U16_MAX || (command & PCI_COMMAND_MASTER)) {
+-		ret = -EIO;
+-		goto retain;
+-	}
+-	/* Complete the checked drain with the original domain still attached.
+-	 * Failure cannot reach the ordinary detach in this call. */
+-	ret = ops->terminal_dma_drain(dev, false);
+-	if (ret)
+-		goto retain;
+-	/* The checked driver operation has completed its native detach.
+-	 * Do not reenter the ordinary void invalidation path. The original
+-	 * default domain remains the group's DMA-API owner for old unmaps.
+-	 */
+-	dev->iommu->attach_deferred = 0;
+-	trace_attach_device_to_domain(dev);
+-	gdev->blocked = true;
+-	gdev->terminal_blocked = true;
+-	group->recovery_cnt++;
+-	/* Refuse observed master re-enable or disappearance. This is a
+-	 * postcheck, not a lifetime guarantee beyond terminal removal. */
+-	if (pci_read_config_word(pdev, PCI_COMMAND, &command) ||
+-	    command == U16_MAX || (command & PCI_COMMAND_MASTER)) {
+-		ret = -EIO;
+-		goto retain;
+-	}
+-	ops->terminal_dma_end(native_hold, true);
+-	ret = 0;
+-free_owner:
+-	put_device(owner->dev);
+-	module_put(owner->ops->owner);
+-	kfree(owner);
+-	return ret;
+-
+-retain:
+-	owner->error = ret;
+-	spin_lock_irqsave(&iommu_terminal_failures_lock, flags);
+-	list_add_tail(&owner->link, &iommu_terminal_failures);
+-	spin_unlock_irqrestore(&iommu_terminal_failures_lock, flags);
+-	/* Publish the generic owner before dropping native hotplug exclusion. */
+-	ops->terminal_dma_end(native_hold, false);
+-	dev_err(dev, "terminal DMA failure: retaining original domain and native owner: %d\n",
+-		ret);
+-	return ret;
+-}
++int pci_dev_terminal_dma_block(struct pci_dev *pdev)
++{
++	struct device *dev = &pdev->dev;
++	struct iommu_group *group = dev->iommu_group;
++	const struct iommu_ops *ops;
++	struct group_device *gdev;
++	struct iommu_terminal_failure_owner *owner;
++	void *native_hold;
++	unsigned long flags;
++	u16 command, rid = PCI_DEVID(pdev->bus->number, pdev->devfn);
++	int ret;
++
++	if (!IS_ENABLED(CONFIG_PCI) || IS_ENABLED(CONFIG_PCI_LOCKLESS_CONFIG) ||
++	    !group || !dev_has_iommu(dev) || !pci_is_pcie(pdev))
++		return -EOPNOTSUPP;
++	guard(mutex)(&group->mutex);
++	ops = dev_iommu_ops(dev);
++	gdev = __dev_to_gdev(dev);
++	if (iommu_terminal_device_retained(dev))
++		return -EBUSY;
++	if (!gdev || !ops || !ops->terminal_dma_drain || !ops->blocked_domain ||
++	    !ops->terminal_dma_begin || !ops->terminal_dma_end ||
++	    ops->release_domain != ops->blocked_domain ||
++	    dev->iommu->require_direct || dev->iommu->attach_deferred ||
++	    list_count_nodes(&group->devices) != 1 ||
++	    !xa_empty(&group->pasid_array) ||
++	    pci_for_each_dma_alias(pdev, terminal_dma_alias, &rid) ||
++	    !group->domain || group->domain != group->default_domain ||
++	    group->domain->type != IOMMU_DOMAIN_DMA ||
++	    group->owner || gdev->reset_depth ||
++	    group->recovery_cnt || gdev->blocked || gdev->terminal_blocked)
++		return -EOPNOTSUPP;
++
++	ret = __iommu_group_alloc_blocking_domain(group);
++	if (ret)
++		return ret;
++
++	/* Reserve the failure owner before the first hardware mutation. */
++	owner = kzalloc(sizeof(*owner), GFP_KERNEL);
++	if (!owner)
++		return -ENOMEM;
++	if (!try_module_get(ops->owner)) {
++		kfree(owner);
++		return -ENODEV;
++	}
++	owner->dev = get_device(dev);
++	owner->domain = group->default_domain;
++	owner->ops = ops;
++	owner->native_priv = dev_iommu_priv_get(dev);
++	owner->segment = pci_domain_nr(pdev->bus);
++	owner->rid = rid;
++
++	/* Native hold validates under the remapper lifetime lock and keeps
++	 * one additional reference on the exact original DID.
++	 */
++	native_hold = ops->terminal_dma_begin(dev);
++	if (IS_ERR(native_hold)) {
++		ret = PTR_ERR(native_hold);
++		goto free_owner;
++	}
++
++	/* Publish the preallocated requester seal before clearing BME.
++	 * A second group must not acquire the same segment/RID.
++	 */
++	raw_spin_lock_irqsave(&iommu_terminal_failures_lock, flags);
++	if (iommu_terminal_requester_sealed_locked(owner->segment, owner->rid)) {
++		raw_spin_unlock_irqrestore(&iommu_terminal_failures_lock, flags);
++		ops->terminal_dma_end(native_hold, true);
++		ret = -EBUSY;
++		goto free_owner;
++	}
++	list_add_tail(&owner->link, &iommu_terminal_failures);
++	raw_spin_unlock_irqrestore(&iommu_terminal_failures_lock, flags);
++	/* Drain writers that passed the registry check before publication.
++	 * Standard subsequent config writes see the seal under pci_lock.
++	 */
++	pci_terminal_config_barrier();
++	pci_clear_master(pdev);
++	if (pci_read_config_word(pdev, PCI_COMMAND, &command) ||
++	    command == U16_MAX || (command & PCI_COMMAND_MASTER)) {
++		ret = -EIO;
++		goto retain;
++	}
++	/* Complete the checked drain with the original domain still attached.
++	 * Failure cannot reach the ordinary detach in this call. */
++	ret = ops->terminal_dma_drain(dev, false);
++	if (ret)
++		goto retain;
++	/* The checked driver operation has completed its native detach.
++	 * Do not reenter the ordinary void invalidation path. The original
++	 * default domain remains the group's DMA-API owner for old unmaps.
++	 */
++	dev->iommu->attach_deferred = 0;
++	trace_attach_device_to_domain(dev);
++	gdev->blocked = true;
++	gdev->terminal_blocked = true;
++	group->recovery_cnt++;
++	/* Refuse observed master re-enable or disappearance. This is a
++	 * postcheck, not a lifetime guarantee beyond terminal removal. */
++	if (pci_read_config_word(pdev, PCI_COMMAND, &command) ||
++	    command == U16_MAX || (command & PCI_COMMAND_MASTER)) {
++		ret = -EIO;
++		goto retain;
++	}
++	ops->terminal_dma_end(native_hold, true);
++	raw_spin_lock_irqsave(&iommu_terminal_failures_lock, flags);
++	list_del(&owner->link);
++	raw_spin_unlock_irqrestore(&iommu_terminal_failures_lock, flags);
++	ret = 0;
++free_owner:
++	put_device(owner->dev);
++	module_put(owner->ops->owner);
++	kfree(owner);
++	return ret;
++
++retain:
++	/* Already published: retain the exact same owner and seal. */
++	WRITE_ONCE(owner->error, ret);
++	/* Publish the generic owner before dropping native hotplug exclusion. */
++	ops->terminal_dma_end(native_hold, false);
++	dev_err(dev, "terminal DMA failure: retaining original domain and native owner: %d\n",
++		ret);
++	return ret;
++}
+ EXPORT_SYMBOL_GPL(pci_dev_terminal_dma_block);
+ 
+ static int __group_device_cmp_dma_alias(struct pci_dev *dev, u16 alias,
+diff --git a/include/linux/iommu.h b/include/linux/iommu.h
+--- a/include/linux/iommu.h
++++ b/include/linux/iommu.h
+@@ -1232,7 +1232,8 @@
+ void iommu_free_global_pasid(ioasid_t pasid);
+ 
+ /* PCI device reset functions */
+-int pci_dev_terminal_dma_block(struct pci_dev *pdev);
++int pci_dev_terminal_dma_block(struct pci_dev *pdev);
++bool iommu_terminal_requester_sealed(int segment, u16 rid);
+ int pci_dev_reset_iommu_prepare(struct pci_dev *pdev);
+ void pci_dev_reset_iommu_done(struct pci_dev *pdev);
+ #else /* CONFIG_IOMMU_API */
+@@ -1559,8 +1560,13 @@
+ 
+ static inline void iommu_free_global_pasid(ioasid_t pasid) {}
+ 
+-static inline int pci_dev_terminal_dma_block(struct pci_dev *pdev)
+-{
++static inline bool iommu_terminal_requester_sealed(int segment, u16 rid)
++{
++	return false;
++}
++
++static inline int pci_dev_terminal_dma_block(struct pci_dev *pdev)
++{
+ 	return -EOPNOTSUPP;
+ }
+ 
+diff --git a/drivers/pci/access.c b/drivers/pci/access.c
+--- a/drivers/pci/access.c
++++ b/drivers/pci/access.c
+@@ -1,5 +1,6 @@
+ // SPDX-License-Identifier: GPL-2.0
+-#include <linux/pci.h>
++#include <linux/pci.h>
++#include <linux/iommu.h>
+ #include <linux/module.h>
+ #include <linux/slab.h>
+ #include <linux/ioport.h>
+@@ -12,7 +13,31 @@
+  * configuration space.
+  */
+ 
+-DEFINE_RAW_SPINLOCK(pci_lock);
++DEFINE_RAW_SPINLOCK(pci_lock);
++
++/* The terminal transaction refuses lockless PCI config configurations.
++ * Publication precedes this barrier; do not hold the IOMMU registry lock.
++ */
++void pci_terminal_config_barrier(void)
++{
++	unsigned long flags;
++
++	raw_spin_lock_irqsave(&pci_lock, flags);
++	raw_spin_unlock_irqrestore(&pci_lock, flags);
++}
++EXPORT_SYMBOL_GPL(pci_terminal_config_barrier);
++
++/* Aligned byte/word/dword writes can set BME only at PCI_COMMAND.
++ * Allow disable and unrelated writes, including status-only writes.
++ */
++static bool pci_terminal_master_write_blocked(struct pci_bus *bus,
++					      unsigned int devfn, int pos,
++					      u32 value)
++{
++	return pos == PCI_COMMAND && (value & PCI_COMMAND_MASTER) &&
++		iommu_terminal_requester_sealed(pci_domain_nr(bus),
++						PCI_DEVID(bus->number, devfn));
++}
+ 
+ /*
+  * Wrappers for all PCI configuration access functions.  They just check
+@@ -65,7 +90,10 @@
+ 		return PCIBIOS_BAD_REGISTER_NUMBER;			\
+ 									\
+ 	pci_lock_config(flags);						\
+-	res = bus->ops->write(bus, devfn, pos, len, value);		\
++	if (pci_terminal_master_write_blocked(bus, devfn, pos, value))	\
++		res = PCIBIOS_SET_FAILED;				\
++	else								\
++		res = bus->ops->write(bus, devfn, pos, len, value);	\
+ 	pci_unlock_config(flags);					\
+ 									\
+ 	return res;							\
+@@ -262,8 +290,12 @@
+ 	raw_spin_lock_irq(&pci_lock);					\
+ 	if (unlikely(dev->block_cfg_access))				\
+ 		pci_wait_cfg(dev);					\
+-	ret = dev->bus->ops->write(dev->bus, dev->devfn,		\
+-				   pos, sizeof(type), val);		\
++	if (pci_terminal_master_write_blocked(dev->bus, dev->devfn,	\
++					      pos, val))		\
++		ret = PCIBIOS_SET_FAILED;				\
++	else								\
++		ret = dev->bus->ops->write(dev->bus, dev->devfn,		\
++					   pos, sizeof(type), val);	\
+ 	raw_spin_unlock_irq(&pci_lock);					\
+ 									\
+ 	return pcibios_err_to_errno(ret);				\
+diff --git a/drivers/pci/pci-driver.c b/drivers/pci/pci-driver.c
+--- a/drivers/pci/pci-driver.c
++++ b/drivers/pci/pci-driver.c
+@@ -499,8 +499,11 @@
+ 	struct pci_dev *pci_dev = to_pci_dev(dev);
+ 	struct pci_driver *drv = to_pci_driver(dev->driver);
+ 
+-	if (!pci_device_can_probe(pci_dev))
+-		return -ENODEV;
++	if (iommu_terminal_requester_sealed(pci_domain_nr(pci_dev->bus),
++			PCI_DEVID(pci_dev->bus->number, pci_dev->devfn)))
++		return -EBUSY;
++	if (!pci_device_can_probe(pci_dev))
++		return -ENODEV;
+ 
+ 	pci_assign_irq(pci_dev);
+ 
+diff --git a/include/linux/pci.h b/include/linux/pci.h
+--- a/include/linux/pci.h
++++ b/include/linux/pci.h
+@@ -1454,7 +1454,8 @@
+ 
+ extern unsigned int pcibios_max_latency;
+ void pci_set_master(struct pci_dev *dev);
+-void pci_clear_master(struct pci_dev *dev);
++void pci_clear_master(struct pci_dev *dev);
++void pci_terminal_config_barrier(void);
+ 
+ int pci_set_pcie_reset_state(struct pci_dev *dev, enum pcie_reset_state state);
+ int pci_set_cacheline_size(struct pci_dev *dev);
+@@ -2181,7 +2182,8 @@
+ #define pci_dev_put(dev)	do { } while (0)
+ 
+ static inline void pci_set_master(struct pci_dev *dev) { }
+-static inline void pci_clear_master(struct pci_dev *dev) { }
++static inline void pci_clear_master(struct pci_dev *dev) { }
++static inline void pci_terminal_config_barrier(void) { }
+ static inline int pci_enable_device(struct pci_dev *dev) { return -EIO; }
+ static inline void pci_disable_device(struct pci_dev *dev) { }
+ static inline int pcim_enable_device(struct pci_dev *pdev) { return -EIO; }
+diff --git a/drivers/pci/pci.c b/drivers/pci/pci.c
+--- a/drivers/pci/pci.c
++++ b/drivers/pci/pci.c
+@@ -4171,9 +4171,15 @@
+ 	if (cmd != old_cmd) {
+ 		pci_dbg(dev, "%s bus mastering\n",
+ 			enable ? "enabling" : "disabling");
+-		pci_write_config_word(dev, PCI_COMMAND, cmd);
+-	}
+-	dev->is_busmaster = enable;
++		/* A sealed requester rejects BME at the config-write owner.
++		 * Do not publish software success on that refused write.
++		 */
++		if (pci_write_config_word(dev, PCI_COMMAND, cmd) && enable &&
++		    iommu_terminal_requester_sealed(pci_domain_nr(dev->bus),
++				PCI_DEVID(dev->bus->number, dev->devfn)))
++			return;
++	}
++	dev->is_busmaster = enable;
+ }
+ 
+ /**

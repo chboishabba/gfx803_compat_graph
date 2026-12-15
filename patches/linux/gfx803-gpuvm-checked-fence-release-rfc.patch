@@ -1,0 +1,154 @@
+Subject: [RFC] KFD: consume fence execution status before releasing GPUVM mappings
+
+Fence wakeup and wait success are not execution success. Check PTE
+update before logical detach; preserve signaled errors during clone.
+Does not establish TLB, DMA drain or parent physical retirement.
+
+diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_sync.h b/drivers/gpu/drm/amd/amdgpu/amdgpu_sync.h
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu_sync.h
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_sync.h
+@@ -59,7 +59,9 @@
+ int amdgpu_sync_clone(struct amdgpu_sync *source, struct amdgpu_sync *clone);
+ void amdgpu_sync_move(struct amdgpu_sync *src, struct amdgpu_sync *dst);
+ int amdgpu_sync_push_to_job(struct amdgpu_sync *sync, struct amdgpu_job *job);
+-int amdgpu_sync_wait(struct amdgpu_sync *sync, bool intr);
++int amdgpu_sync_wait(struct amdgpu_sync *sync, bool intr);
++int amdgpu_sync_wait_checked(struct amdgpu_sync *sync, bool intr);
++int amdgpu_sync_clone_checked(struct amdgpu_sync *source, struct amdgpu_sync *clone);
+ void amdgpu_sync_free(struct amdgpu_sync *sync);
+ int amdgpu_sync_init(void);
+ void amdgpu_sync_fini(void);
+diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_sync.c b/drivers/gpu/drm/amd/amdgpu/amdgpu_sync.c
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu_sync.c
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_sync.c
+@@ -472,8 +472,41 @@
+ 	return 0;
+ }
+ 
+-/**
+- * amdgpu_sync_free - free the sync object
++/* Retirement callers must not discard signaled errors during cloning. */
++int amdgpu_sync_clone_checked(struct amdgpu_sync *source, struct amdgpu_sync *clone)
++{
++	struct amdgpu_sync_entry *e;
++	int i, r;
++
++	hash_for_each(source->fences, i, e, node) {
++		r = amdgpu_sync_fence(clone, e->fence, GFP_KERNEL);
++		if (r)
++			return r;
++	}
++	return 0;
++}
++
++/* dma_fence_wait() reports wait completion, not execution success. */
++int amdgpu_sync_wait_checked(struct amdgpu_sync *sync, bool intr)
++{
++	struct amdgpu_sync_entry *e;
++	struct hlist_node *tmp;
++	int i, r;
++
++	hash_for_each_safe(sync->fences, i, tmp, e, node) {
++		r = dma_fence_wait(e->fence, intr);
++		if (r)
++			return r;
++		r = dma_fence_get_status(e->fence);
++		if (r <= 0)
++			return r < 0 ? r : -EIO;
++		amdgpu_sync_entry_free(e);
++	}
++	return 0;
++}
++
++/**
++ * amdgpu_sync_free - free the sync object
+  *
+  * @sync: sync object to use
+  *
+diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.c b/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.c
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.c
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.c
+@@ -1307,9 +1307,18 @@
+ 	if (!amdgpu_vm_ready(vm))
+ 		return 0;
+ 
+-	ret = amdgpu_vm_clear_freed(adev, vm, &bo_va->last_pt_update);
+-	if (!ret)
+-		ret = amdgpu_sync_fence(sync, bo_va->last_pt_update, GFP_KERNEL);
++	ret = amdgpu_vm_clear_freed(adev, vm, &bo_va->last_pt_update);
++	/* Check actual PTE update before the caller clears is_mapped. */
++	if (!ret && bo_va->last_pt_update) {
++		ret = dma_fence_wait(bo_va->last_pt_update, false);
++		if (!ret) {
++			int status = dma_fence_get_status(bo_va->last_pt_update);
++
++			ret = status > 0 ? 0 : status < 0 ? status : -EIO;
++		}
++	}
++	if (!ret)
++		ret = amdgpu_sync_fence(sync, bo_va->last_pt_update, GFP_KERNEL);
+ 	/* VA removal already occurred; do not silently treat failed PT update
+ 	 * as a successful unmap or permit later memory reuse.
+ 	 */
+@@ -1371,7 +1380,7 @@
+ update_gpuvm_pte_failed:
+ 	cleanup_ret = unmap_bo_from_gpuvm(mem, entry, sync);
+ 	if (!cleanup_ret)
+-		cleanup_ret = amdgpu_sync_wait(sync, false);
++		cleanup_ret = amdgpu_sync_wait_checked(sync, false);
+ 	if (!cleanup_ret)
+ 		cleanup_ret = kfd_mem_dmaunmap_attachment(mem, entry);
+ 	if (cleanup_ret)
+@@ -2293,13 +2302,18 @@
+ 
+ 	amdgpu_sync_create(&sync);
+ 
+-	mutex_lock(&mem->lock);
+-	amdgpu_sync_clone(&mem->sync, &sync);
+-	mutex_unlock(&mem->lock);
+-
+-	ret = amdgpu_sync_wait(&sync, intr);
+-	amdgpu_sync_free(&sync);
+-	return ret;
++	mutex_lock(&mem->lock);
++	ret = READ_ONCE(mem->process_info->gpuvm_retirement_error);
++	if (!ret)
++		ret = amdgpu_sync_clone_checked(&mem->sync, &sync);
++	mutex_unlock(&mem->lock);
++
++	if (!ret)
++		ret = amdgpu_sync_wait_checked(&sync, intr);
++	amdgpu_sync_free(&sync);
++	if (ret && ret != -ERESTARTSYS && ret != -EINTR)
++		cmpxchg(&mem->process_info->gpuvm_retirement_error, 0, ret);
++	return ret;
+ }
+ 
+ /**
+@@ -2882,7 +2896,10 @@
+ unreserve_out:
+ 	drm_exec_fini(&exec);
+ 	{
+-		int wait_ret = amdgpu_sync_wait(&sync, false);
++		int wait_ret = amdgpu_sync_wait_checked(&sync, false);
++
++		if (wait_ret)
++			cmpxchg(&process_info->gpuvm_retirement_error, 0, wait_ret);
+ 
+ 		if (!ret)
+ 			ret = wait_ret;
+@@ -3220,9 +3237,11 @@
+ 	}
+ 
+ 	/* Wait for validate and PT updates to finish */
+-	ret = amdgpu_sync_wait(&sync_obj, false);
+-	if (ret)
+-		goto validate_map_fail;
++	ret = amdgpu_sync_wait_checked(&sync_obj, false);
++	if (ret) {
++		cmpxchg(&process_info->gpuvm_retirement_error, 0, ret);
++		goto validate_map_fail;
++	}
+ 
+ 	/* The old eviction fence may be unsignaled if restore happens
+ 	 * after a GPU reset or suspend/resume. Keep the old fence in that

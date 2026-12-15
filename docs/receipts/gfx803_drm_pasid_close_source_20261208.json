@@ -1,0 +1,45 @@
+{
+  "schema": "gfx803.drm-pasid-source-context.v1",
+  "candidate_head": "320eed06bfc5f72a1a7f306fd115e54ce6f0d460",
+  "reference": "torvalds/linux:v7.3",
+  "scope": "Exact donor line matching and contextual hunk construction via GitHub connector; no git apply, stacked replay, native build or GPU run",
+  "hunks": [
+    {
+      "line": 119,
+      "old_lines": 1,
+      "new_lines": 1,
+      "exact_donor": true,
+      "context_lines": 6
+    },
+    {
+      "line": 78,
+      "old_lines": 1,
+      "new_lines": 2,
+      "exact_donor": true,
+      "context_lines": 6
+    },
+    {
+      "line": 1511,
+      "old_lines": 4,
+      "new_lines": 6,
+      "exact_donor": true,
+      "context_lines": 6
+    },
+    {
+      "line": 1551,
+      "old_lines": 7,
+      "new_lines": 13,
+      "exact_donor": true,
+      "context_lines": 6
+    },
+    {
+      "line": 1614,
+      "old_lines": 7,
+      "new_lines": 12,
+      "exact_donor": true,
+      "context_lines": 6
+    }
+  ],
+  "gpu_executed": false,
+  "physical_retirement_certified": false
+}

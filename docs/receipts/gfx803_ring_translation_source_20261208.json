@@ -1,0 +1,17 @@
+{
+  "schema": "gfx803.native-ring-translation-source.v1",
+  "parent": "1f3bc192bff16cad36d26d2fd1072ec33a81f9e2",
+  "reference": "torvalds/linux:v7.3",
+  "donor_blobs": {
+    "drivers/gpu/drm/amd/amdgpu/amdgpu_trace.h": "fcd4cf2f4cd887e115f7f73bad9d008aee7b38e7",
+    "drivers/gpu/drm/amd/amdgpu/amdgpu_fence.c": "3017ddcefbe28baa0d24ba0ad8c93f7eda52c079",
+    "drivers/gpu/drm/amd/amdgpu/amdgpu_ib.c": "360e6f00cb7c0aac7dee5de961c5245bb041c164",
+    "drivers/gpu/drm/amd/amdgpu/amdgpu_job.c": "1dedaf1698dc49d073c2936f2e5a6348f782e061",
+    "drivers/gpu/drm/amd/amdgpu/gmc_v8_0.c": "64ebedc595b5005bd32963d3d9513b27e1031849"
+  },
+  "hunks": 11,
+  "scope": "exact source anchor construction; trace header rebased on preceding VM observation patch",
+  "compiled": false,
+  "gpu_executed": false,
+  "physical_retirement_certified": false
+}

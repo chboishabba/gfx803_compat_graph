@@ -1,0 +1,126 @@
+{
+  "schema": "gfx803.topk-reviewed-followup.operator.v1",
+  "evidence_class": "operator report; both CSVs reconstructed byte-for-byte with SHA-256 matching operator-reported originals; plan and acceptance JSON bytes not independently retrieved",
+  "review_head": "31606972555846a3d5ba15fc4abcc1d01cb09ef7",
+  "qualification_source_head": "ae3edd638949e8c85b7f2f51cc1c3b8605d1c357",
+  "lease_owner_head": "ff2974de22f528de93c50f065c40cdebfb276da9",
+  "wheel_store": "/nix/store/7grg5pwifpm8a9vh3ssr61r4z8pcn0i3-torch-2.14.0+gitd70fd61-cp312-cp312-linux_x86_64.whl",
+  "overlay": "/nix/store/prj453g5jjbhwy2lhs082llf83y82i6p-gfx803-schaka101-torch-candidate-overlay",
+  "wheel_sha256": "d48d38fd700f813b2f3ec74a4ad31b8b985f4fb43f1760dfe7d664ede2560a41",
+  "hip_member_sha256": "f91ca4e1687c39e410ba9f61dd19d90e48493d84387fc6471c48ad5b200330c0",
+  "build_receipt_sha256": "43195a29daa274a0fb8b4f932790101c27c9c0c84cba380e8a915b3f19ecd2eb",
+  "runtime_identity_basis": "reported successful exact reviewed-followup admission; not a separately retrieved binary or raw plan",
+  "torch": "2.14.0+gitd70fd61",
+  "hip": "7.16.26385",
+  "arch": "gfx803",
+  "execution_order": [
+    0,
+    1,
+    5,
+    4
+  ],
+  "qualified_cases": [
+    0,
+    1,
+    4,
+    5
+  ],
+  "warmups": 5,
+  "timed_iterations": 50,
+  "reference": "ordered CPU FP32-widened topk with gathered values and distinct indices",
+  "prep_rc": 0,
+  "exec_rc": 0,
+  "export_rc": 0,
+  "done": 0,
+  "cpu_tests_reported": {
+    "passed": 31,
+    "total": 31
+  },
+  "cases": [
+    {
+      "case": 0,
+      "shape": "2x4",
+      "k": 2,
+      "dtype": "float32",
+      "median_ms": 0.0816,
+      "min_ms": 0.0565,
+      "values_ok": true,
+      "indices_ok": true,
+      "status": "ok"
+    },
+    {
+      "case": 1,
+      "shape": "2048x64",
+      "k": 8,
+      "dtype": "float32",
+      "median_ms": 0.1197,
+      "min_ms": 0.1166,
+      "values_ok": true,
+      "indices_ok": true,
+      "status": "ok"
+    },
+    {
+      "case": 4,
+      "shape": "32x151936",
+      "k": 50,
+      "dtype": "float32",
+      "median_ms": 5.6047,
+      "min_ms": 5.3109,
+      "values_ok": true,
+      "indices_ok": true,
+      "status": "ok"
+    },
+    {
+      "case": 5,
+      "shape": "32x151936",
+      "k": 50,
+      "dtype": "float16",
+      "median_ms": 3.2123,
+      "min_ms": 3.1221,
+      "values_ok": true,
+      "indices_ok": true,
+      "status": "ok"
+    }
+  ],
+  "local_directory": "/var/tmp/schaka-topk-followup-ae3edd63",
+  "artifacts": {
+    "patched-followup.csv": {
+      "sha256": "b7b207c93f18048c4479de15d0ed50a576442bea1993ca80b86ee518df1533f9",
+      "reconstructed_hash_match": true
+    },
+    "run/observed.csv": {
+      "sha256": "eed541a1ac0a1f62cf8ce90b4fe4eafa42a094999e5c5c42ca5ed18193b21018",
+      "reconstructed_hash_match": true
+    },
+    "run/accepted.json": {
+      "sha256": "259655bf66d90868c32f52da4317035581372bc732606de45d15457e9eda44ac",
+      "raw_retrieved": false
+    },
+    "plan.json": {
+      "sha256": "fc369dad763d1663464b3d3c6adff1266f8af15107eafa02f4a5dac9ae306e5b",
+      "raw_retrieved": false
+    }
+  },
+  "prior_publication_receipt": "../gfx803_topk_reviewed_publication_operator_20261214.json",
+  "combined_reviewed_candidate_cases": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8
+  ],
+  "all_reviewed_case_ids_reported_passed": true,
+  "complete_schaka_benchmark": false,
+  "matched_nine_case_ab": false,
+  "physical_retirement_certified": false,
+  "release_admitted": false,
+  "maintainer_acceptance": "pending",
+  "limitations": [
+    "Earlier five cases used ten warmups and same-dtype multiset correctness; new four used five warmups and ordered FP32 correctness.",
+    "No new unpatched control, no claim of complete matched A/B, and no general hardware recovery certification."
+  ]
+}

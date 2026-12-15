@@ -1,0 +1,25 @@
+{
+  "schema": "gfx803.operator-cold-boot-admission-report.v1",
+  "evidence_class": "operator-reported local checker execution; raw lease, receipt and journal not yet retrieved",
+  "kernel": "7.3.7-2-cachyos-bore",
+  "previous_boot": "c788885e-448f-49f0-83bc-a2349c3a6581",
+  "current_boot": "08e9edb3-8686-4b94-8880-25f11377af74",
+  "device": "0000:01:00.0",
+  "lila_head": "ec5c9037f7150fbb7be63a0ff37ee260d6f19a9c",
+  "previous_lease_preserved_before_admission": true,
+  "operator_cold_power_cycle_confirmed": true,
+  "admission": {
+    "status": "complete",
+    "stage": "cold_boot_operational_candidate",
+    "check_cold_boot_pass": true,
+    "receipt_sha256": "8476d31948c7ae1522ed660e236f6748b2e793562d124843296a767b04a0e075",
+    "checker_head": "0d320de39ff19073bfd14c0de2fe3bf878b74c3d",
+    "requires_passive_observer": true,
+    "fault_lines": []
+  },
+  "physical_retirement_certified": false,
+  "real_recovery_admitted": false,
+  "deployment_authorized": false,
+  "gpu_executed": false,
+  "next_scope": "one original setup-only diagnostic child; operator explicit residual risk acknowledgement and all existing checks required"
+}

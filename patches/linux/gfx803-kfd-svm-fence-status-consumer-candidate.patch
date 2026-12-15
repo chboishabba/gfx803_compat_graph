@@ -1,0 +1,72 @@
+Subject: [RFC CANDIDATE, NOT FOR DEPLOYMENT] KFD SVM: reject failed PT update fences before unmap/map TLB flush
+
+dma_fence_wait() returns 0 on signalling even if a scheduler or
+translation fence was force-completed with negative error. Native
+v7.3 SVM mapping and unmapping paths dropped the signalled fence
+without examining that error before requesting a TLB flush. Consume
+the actual fence status before putting it; propagate negative errors
+and refuse to continue SVM unmap/map as successful. The prior native
+KFD TLB wrapper already propagates flush failures. This is not ASIC
+physical completion proof. No backing release or device deployment.
+
+diff --git a/drivers/gpu/drm/amd/amdkfd/kfd_svm.c b/drivers/gpu/drm/amd/amdkfd/kfd_svm.c
+--- a/drivers/gpu/drm/amd/amdkfd/kfd_svm.c
++++ b/drivers/gpu/drm/amd/amdkfd/kfd_svm.c
+@@ -1446,13 +1446,19 @@
+ 		if (r)
+ 			break;
+ 
+-		if (fence) {
+-			r = dma_fence_wait(fence, false);
+-			dma_fence_put(fence);
+-			fence = NULL;
+-			if (r)
+-				break;
+-		}
++		if (fence) {
++			r = dma_fence_wait(fence, false);
++			/* dma_fence_wait() reports wakeup, not fence success. */
++			if (!r) {
++				int status = dma_fence_get_status(fence);
++
++				r = status > 0 ? 0 : (status < 0 ? status : -EIO);
++			}
++			dma_fence_put(fence);
++			fence = NULL;
++			if (r)
++				break;
++		}
+ 		r = kfd_flush_tlb(pdd);
+ 		if (r)
+ 			break;
+@@ -1594,15 +1600,21 @@
+ 		if (r)
+ 			break;
+ 
+-		if (fence) {
+-			r = dma_fence_wait(fence, false);
+-			dma_fence_put(fence);
+-			fence = NULL;
+-			if (r) {
+-				pr_debug("failed %d to dma fence wait\n", r);
+-				break;
+-			}
+-		}
++		if (fence) {
++			r = dma_fence_wait(fence, false);
++			/* dma_fence_wait() reports wakeup, not fence success. */
++			if (!r) {
++				int status = dma_fence_get_status(fence);
++
++				r = status > 0 ? 0 : (status < 0 ? status : -EIO);
++			}
++			dma_fence_put(fence);
++			fence = NULL;
++			if (r) {
++				pr_debug("failed %d to dma fence wait\n", r);
++				break;
++			}
++		}
+ 
+ 		r = kfd_flush_tlb(pdd);
+ 		if (r)

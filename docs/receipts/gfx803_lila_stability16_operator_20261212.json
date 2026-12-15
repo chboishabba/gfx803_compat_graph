@@ -1,0 +1,71 @@
+{
+  "schema": "gfx803.lila.stability16-operator-report.v1",
+  "evidence_class": "operator-reported aggregates and rounded samples; raw local artifacts not independently retrieved",
+  "source_head": "3cfcecf9d58d4203523847a4f3bd3fdbceb699de",
+  "core_head": "2fce981d1a8f872a94d898d766fd5b7e1d2663a0",
+  "boot_id": "84a41ff2-4eab-4a01-8df0-8360affdc1fc",
+  "plan_sha256": "05f8f5e52688ea73d2c7c6cb32aff50004b074b0212e2c14d89c0cf45fc6f779",
+  "cpu_prepare": {
+    "task": 10157,
+    "passed": true,
+    "gpu_children_started": 0
+  },
+  "run": {
+    "task": 10165,
+    "start": 8,
+    "end": 24,
+    "updates": 16,
+    "tokens": 64512,
+    "spv_model_passed": true,
+    "spv_local_passed": true,
+    "charged_seconds": 72.097,
+    "charged_tok_s": 894.8,
+    "resident_tok_s": 1146.35,
+    "setup_seconds": 13.898,
+    "close_seconds": 1.923,
+    "arm_to_observed_exit_seconds": 78.246,
+    "stability_execution_passed": true,
+    "performance_passed": false,
+    "checkpoint_written": false,
+    "hip_synchronized": true,
+    "memory_samples_complete": true,
+    "lease_status": "complete",
+    "kernel_faults_reported": 0,
+    "vram_used_mib_range": [
+      2688.5,
+      2827.6
+    ],
+    "gtt_used_mib_range": [
+      334.6,
+      341.9
+    ],
+    "hip_peak_mib_range": [
+      349.8,
+      485.6
+    ]
+  },
+  "prior12_native": {
+    "max_submit_seconds": 0.044687,
+    "submissions": 1688,
+    "calls": 25,
+    "executed_segments": 1617,
+    "combined_peak_bytes": 1366389632,
+    "budget_bytes": 7516192768,
+    "intermediate_host_transfers": 0
+  },
+  "next": {
+    "pr": 12,
+    "head": "055565a555f4017b0bb6499cecb813707f3a7d1e",
+    "start": 8,
+    "end": 96,
+    "updates": 88,
+    "target_tokens": 354816,
+    "modeled_active_seconds": 309.518,
+    "child_wait_seconds": 420,
+    "preflight_wait_seconds": 90,
+    "terminal_checkpoint_only": true,
+    "integrated_cpu_ready": false
+  },
+  "physical_retirement_certified": false,
+  "release_admitted": false
+}

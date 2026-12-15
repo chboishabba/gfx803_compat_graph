@@ -1,0 +1,280 @@
+Subject: [RFC] GFX8: common synchronous completion disposition and parent queue preflight
+
+Require exact completion for caller-owned synchronous copies/fills; retained
+loader can return failure with backing held. Close admission on deadline;
+no fabricated bounded return on physical uncertainty. Preflight registered
+AQL queues before parent destruction and order lazy queue release before
+scratch. Final-shutdown caller quiescence remains prerequisite; constructor
+unwind and global in-flight rundown still open.
+
+diff --git a/projects/rocr-runtime/runtime/hsa-runtime/core/inc/amd_aql_queue.h b/projects/rocr-runtime/runtime/hsa-runtime/core/inc/amd_aql_queue.h
+--- a/projects/rocr-runtime/runtime/hsa-runtime/core/inc/amd_aql_queue.h
++++ b/projects/rocr-runtime/runtime/hsa-runtime/core/inc/amd_aql_queue.h
+@@ -78,7 +78,9 @@
+   hsa_status_t SetPriority(HSA::hsa_amd_queue_priority_internal_t priority) override;
+ 
+   /// @brief Destroy ref counted queue
+-  void Destroy() override;
++  void Destroy() override;
++  // Agent-owned final shutdown and GWS release must preflight before delete.
++  hsa_status_t PrepareDestroy();
+ 
+   /// @brief Invoke the per-queue error callback if one is registered
+   /// and it is not the default handler.
+@@ -331,8 +333,7 @@
+   // Indicates if queue is active
+   std::atomic<bool> active_;
+   std::mutex inactivate_mutex_;
+-  hsa_status_t inactivate_status_ = HSA_STATUS_SUCCESS;
+-  hsa_status_t PrepareDestroy();
++  hsa_status_t inactivate_status_ = HSA_STATUS_SUCCESS;
+   bool retirement_prepared_ = false;
+   bool retirement_failed_ = false;
+ 
+diff --git a/projects/rocr-runtime/runtime/hsa-runtime/core/inc/amd_gpu_agent.h b/projects/rocr-runtime/runtime/hsa-runtime/core/inc/amd_gpu_agent.h
+--- a/projects/rocr-runtime/runtime/hsa-runtime/core/inc/amd_gpu_agent.h
++++ b/projects/rocr-runtime/runtime/hsa-runtime/core/inc/amd_gpu_agent.h
+@@ -895,7 +895,8 @@
+ 
+   // @brief Protects aql_queues_ from concurrent modification/iteration.
+   mutable std::mutex aql_queues_lock_;
+-  std::atomic<bool> aql_retirement_failed_{false};
++  std::atomic<bool> aql_retirement_failed_{false};
++  std::atomic<bool> aql_admission_closed_{false};
+ 
+   // Sets and Tracks pending SDMA status check or request counts
+   void SetCopyRequestRefCount(bool set);
+diff --git a/projects/rocr-runtime/runtime/hsa-runtime/core/runtime/amd_gpu_agent.cpp b/projects/rocr-runtime/runtime/hsa-runtime/core/runtime/amd_gpu_agent.cpp
+--- a/projects/rocr-runtime/runtime/hsa-runtime/core/runtime/amd_gpu_agent.cpp
++++ b/projects/rocr-runtime/runtime/hsa-runtime/core/runtime/amd_gpu_agent.cpp
+@@ -1016,7 +1016,18 @@
+                                "Internal queue creation failed.");
+ 
+     auto err = static_cast<AqlQueue*>(queue.get())->EnableGWS(1);
+-    if (err != HSA_STATUS_SUCCESS) throw AMD::hsa_exception(err, "GWS allocation failed.");
++    if (err != HSA_STATUS_SUCCESS) {
++      if (supported_isas()[0]->GetMajorVersion() == 8) {
++        const auto status = static_cast<AqlQueue*>(queue.get())->PrepareDestroy();
++        if (status != HSA_STATUS_SUCCESS) {
++          // Queue already registered with agent; retain live object on failure.
++          // Agent failure latch prohibits normal parent destruction.
++          queue.release();
++          throw AMD::hsa_exception(status, "GWS failure retirement uncertain");
++        }
++      }
++      throw AMD::hsa_exception(err, "GWS allocation failed.");
++    }
+ 
+     gws_queue_.ref_ct_ = 0;
+     return queue.release();
+@@ -1025,9 +1036,19 @@
+ 
+ void GpuAgent::GWSRelease() {
+   std::lock_guard<std::mutex> lock(gws_queue_.lock_);
+-  gws_queue_.ref_ct_--;
+-  if (gws_queue_.ref_ct_ != 0) return;
+-  InitGWS();
++  if (supported_isas()[0]->GetMajorVersion() == 8 && gws_queue_.ref_ct_ == 1) {
++    // The lazy owner uses delete, not Queue::Destroy. Do not drop the final
++    // logical reference until the backing object's retirement succeeds.
++    if (gws_queue_.queue_.empty())
++      throw AMD::hsa_exception(HSA_STATUS_ERROR, "GWS queue missing");
++    auto* q = static_cast<AqlQueue*>((*gws_queue_.queue_).get());
++    const auto status = q->PrepareDestroy();
++    if (status != HSA_STATUS_SUCCESS)
++      throw AMD::hsa_exception(status, "GWS retirement uncertain");
++  }
++  gws_queue_.ref_ct_--;
++  if (gws_queue_.ref_ct_ != 0) return;
++  InitGWS();
+ }
+ 
+ void GpuAgent::PreloadBlits() {
+@@ -1039,18 +1060,26 @@
+ hsa_status_t GpuAgent::PrepareBlitRetirement() {
+   if (!Enabled() || supported_isas()[0]->GetMajorVersion() != 8)
+     return HSA_STATUS_SUCCESS;
+-  if (aql_retirement_failed_.load(std::memory_order_acquire))
+-    return HSA_STATUS_ERROR;
+-  for (auto& blit : blits_) {
++  if (aql_retirement_failed_.load(std::memory_order_acquire))
++    return HSA_STATUS_ERROR;
++  aql_admission_closed_.store(true, std::memory_order_release);
++  for (auto& blit : blits_) {
+     if (!blit.empty()) {
+       const hsa_status_t status = blit->PrepareRetirement();
+       if (status != HSA_STATUS_SUCCESS) return status;
+     }
+   }
+-  return HSA_STATUS_SUCCESS;
+-}
+-
+-void GpuAgent::ReleaseResources() {
++  // Final hsa_shut_down requires API callers to have stopped using queues.
++  // Blits must be drained first, then all registered AQL owners (including
++  // lazy internal and counted queues), before loader/scratch/doorbell release.
++  for (auto* q : GetAqlQueues()) {
++    const auto status = static_cast<AqlQueue*>(q)->PrepareDestroy();
++    if (status != HSA_STATUS_SUCCESS) return status;
++  }
++  return HSA_STATUS_SUCCESS;
++}
++
++void GpuAgent::ReleaseResources() {
+   if (this->Enabled()) {
+     this->Disable();
+ 
+@@ -1062,8 +1091,14 @@
+       }
+     }
+ 
+-    // Do not dismantle queue backing after a failed blit Destroy.
+-    queue_pool_.Cleanup();
++    // Do not dismantle queue backing after a failed blit Destroy.
++    queue_pool_.Cleanup();
++    if (supported_isas()[0]->GetMajorVersion() == 8) {
++      // The final-shutdown preflight prepared these lazy owners while
++      // the runtime and signal services were still live.
++      gws_queue_.queue_.reset();
++      for (int i = 0; i < QueueCount; i++) queues_[i].reset();
++    }
+ 
+     if (ape1_base_ != 0) {
+       _aligned_free(reinterpret_cast<void*>(ape1_base_));
+@@ -1076,8 +1111,8 @@
+       driver().FreeMemory(scratch_pool_.base(), scratch_pool_.size());
+     }
+ 
+-    for (int i = 0; i < QueueCount; i++)
+-      queues_[i].reset();
++    if (supported_isas()[0]->GetMajorVersion() != 8)
++      for (int i = 0; i < QueueCount; i++) queues_[i].reset();
+ 
+     system_deallocator()(doorbell_queue_map_);
+ 
+@@ -2554,9 +2589,10 @@
+                                    core::HsaEventCallback event_callback, void* data,
+                                    uint32_t private_segment_size, uint32_t group_segment_size,
+                                    bool metadata_queue, core::Queue** queue) {
+-  if (aql_retirement_failed_.load(std::memory_order_acquire))
+-    return HSA_STATUS_ERROR;
+-  // Handle GWS queues.
++  if (aql_retirement_failed_.load(std::memory_order_acquire) ||
++      aql_admission_closed_.load(std::memory_order_acquire))
++    return HSA_STATUS_ERROR;
++  // Handle GWS queues.
+   if (queue_type == HSA_QUEUE_TYPE_COOPERATIVE) {
+     std::lock_guard<std::mutex> lock(gws_queue_.lock_);
+     auto ret = (*gws_queue_.queue_).get();
+diff --git a/projects/rocr-runtime/runtime/hsa-runtime/core/inc/amd_blit_kernel.h b/projects/rocr-runtime/runtime/hsa-runtime/core/inc/amd_blit_kernel.h
+--- a/projects/rocr-runtime/runtime/hsa-runtime/core/inc/amd_blit_kernel.h
++++ b/projects/rocr-runtime/runtime/hsa-runtime/core/inc/amd_blit_kernel.h
+@@ -211,7 +211,8 @@
+   // Host publication must finish before teardown observes signal completion.
+   std::shared_mutex submission_gate_;
+   bool kernarg_closing_ = false;
+-  bool retained_copy_uncertain_ = false;  // protected by kernarg_lock_
++  bool retained_copy_uncertain_ = false;  // protected by kernarg_lock_
++  hsa_status_t WaitForOwnedCompletion(bool retain_on_failure);
+ 
+   /// Completion signal for every kernel dispatched.
+   hsa_signal_t completion_signal_;
+diff --git a/projects/rocr-runtime/runtime/hsa-runtime/core/runtime/amd_blit_kernel.cpp b/projects/rocr-runtime/runtime/hsa-runtime/core/runtime/amd_blit_kernel.cpp
+--- a/projects/rocr-runtime/runtime/hsa-runtime/core/runtime/amd_blit_kernel.cpp
++++ b/projects/rocr-runtime/runtime/hsa-runtime/core/runtime/amd_blit_kernel.cpp
+@@ -661,7 +661,33 @@
+   return HSA_STATUS_SUCCESS;
+ }
+ 
+-hsa_status_t BlitKernel::SubmitLinearCopyCommand(void* dst, const void* src,
++// The caller holds lock_ and owns the completion signal. Deadline expiry
++// is NOT a completion event. Only a retained-owner caller may return on
++// uncertainty; generic callers keep their frames/mappings until exact zero.
++hsa_status_t BlitKernel::WaitForOwnedCompletion(bool retain_on_failure) {
++  auto* signal = core::Signal::Convert(completion_signal_);
++  const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(10);
++  while (signal->IsValid() && std::chrono::steady_clock::now() < deadline) {
++    if (signal->LoadAcquire() == 0) return HSA_STATUS_SUCCESS;
++    os::YieldThread();
++  }
++  if (signal->IsValid() && signal->LoadAcquire() == 0) return HSA_STATUS_SUCCESS;
++  {
++    std::lock_guard<std::mutex> args_guard(kernarg_lock_);
++    retained_copy_uncertain_ = true;
++    kernarg_closing_ = true;
++  }
++  fprintf(stderr, "ROCr GFX8 blit: completion uncertain; admission closed\n");
++  if (retain_on_failure) return HSA_STATUS_ERROR;
++  // No physical-isolation receipt is available yet. Returning here would
++  // authorize release of caller memory that an in-flight packet may access.
++  // This is deliberately not a bounded-return guarantee on a dead GPU.
++  while (!signal->IsValid() || signal->LoadAcquire() != 0)
++    os::YieldThread();
++  return HSA_STATUS_SUCCESS;
++}
++
++hsa_status_t BlitKernel::SubmitLinearCopyCommand(void* dst, const void* src,
+                                                  size_t size) {
+   // Protect completion_signal_.
+   std::lock_guard<std::mutex> guard(lock_);
+@@ -682,12 +708,14 @@
+     return stat;
+   }
+ 
+-  // Wait for the packet to finish.
+-  if (HSA::hsa_signal_wait_scacquire(completion_signal_, HSA_SIGNAL_CONDITION_LT, 1, uint64_t(-1),
+-                                     HSA_WAIT_STATE_ACTIVE) != 0) {
+-    // Signal wait returned unexpected value.
+-    return HSA_STATUS_ERROR;
+-  }
++  // Generic owners cannot release backing on a mere deadline/invalid signal.
++  if (static_cast<const AMD::GpuAgent*>(agent_)->supported_isas()[0]->GetMajorVersion() == 8) {
++    const auto status = WaitForOwnedCompletion(false);
++    if (status != HSA_STATUS_SUCCESS) return status;
++  } else if (HSA::hsa_signal_wait_scacquire(completion_signal_, HSA_SIGNAL_CONDITION_LT, 1,
++                                            uint64_t(-1), HSA_WAIT_STATE_ACTIVE) != 0) {
++    return HSA_STATUS_ERROR;
++  }
+ 
+   if(agent_->profiling_enabled()) {
+     LogSignalDuration(HSA_AMD_LOG_FLAG_BLIT_KERNEL_PKTS, completion_signal_,
+@@ -709,17 +737,7 @@
+   std::vector<core::Signal*> deps, gangs;
+   const auto status = SubmitLinearCopyCommand(dst, src, size, deps, *signal, gangs);
+   if (status != HSA_STATUS_SUCCESS) return status;
+-  const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(10);
+-  do {
+-    if (signal->IsValid() && signal->LoadAcquire() == 0) return HSA_STATUS_SUCCESS;
+-    os::YieldThread();
+-  } while (std::chrono::steady_clock::now() < deadline);
+-  // RegionMemory retains both allocations. Never reuse the completion
+-  // signal or unload backing after an uncertain copy.
+-  std::lock_guard<std::mutex> args_guard(kernarg_lock_);
+-  retained_copy_uncertain_ = true;
+-  kernarg_closing_ = true;
+-  return HSA_STATUS_ERROR;
++  return WaitForOwnedCompletion(true);
+ }
+ 
+ hsa_status_t BlitKernel::SubmitLinearCopyCommand(
+@@ -932,12 +950,14 @@
+   PublishRetirement(write_index + 1, retirement);
+   ReleaseWriteIndex(write_index, 2);
+ 
+-  // Wait for the packet to finish.
+-  if (HSA::hsa_signal_wait_scacquire(completion_signal_, HSA_SIGNAL_CONDITION_LT, 1, uint64_t(-1),
+-                                     HSA_WAIT_STATE_ACTIVE) != 0) {
+-    // Signal wait returned unexpected value.
+-    return HSA_STATUS_ERROR;
+-  }
++  // Generic owners cannot release backing on a mere deadline/invalid signal.
++  if (static_cast<const AMD::GpuAgent*>(agent_)->supported_isas()[0]->GetMajorVersion() == 8) {
++    const auto status = WaitForOwnedCompletion(false);
++    if (status != HSA_STATUS_SUCCESS) return status;
++  } else if (HSA::hsa_signal_wait_scacquire(completion_signal_, HSA_SIGNAL_CONDITION_LT, 1,
++                                            uint64_t(-1), HSA_WAIT_STATE_ACTIVE) != 0) {
++    return HSA_STATUS_ERROR;
++  }
+ 
+   return HSA_STATUS_SUCCESS;
+ }

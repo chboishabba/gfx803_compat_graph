@@ -1,0 +1,60 @@
+{
+  "schema": "gfx803.joined.operator-linkage-report.v1",
+  "evidence_class": "operator-reported local execution; raw receipts and local diff not retrieved",
+  "continuation_pin": "8f9aa3f6dd887e90fe7c6e35634bc6e2be6b4bec",
+  "local_base": "700f62cf432278d11c917fc37b4d246f38aa2174",
+  "donor": "/var/tmp/linux_v73_donor/cachyos-7.3.0-2",
+  "objects": {
+    "prior": "/var/tmp/gfx803_joined_objects_20261210_212742",
+    "patches_passed": 30,
+    "phases_passed": 28,
+    "objects_passed": 26,
+    "full_tree_sha256": "88b8a2ed52e7404d886e55e494623f97b97b7a5a3b959b142d571d795c280bf4",
+    "files": 96049,
+    "prior_receipt_sha256": "ac4873f9be43bfaf72f3ef258f7f622a4d2dc4aea1824d69d293610934f295f5",
+    "effective_config_sha256": "5c28914dd5d3e9bdfdbf69c7daa028d2b5684d3647548fa98234813cbc73179e"
+  },
+  "linkage": {
+    "output": "/var/tmp/gfx803_joined_link_20261212_130734",
+    "jobs": 6,
+    "phase_timeout": 7200,
+    "build_pass": true,
+    "kernel_linked": true,
+    "modules_linked": true,
+    "unchanged_objects": 26,
+    "phases": [
+      {
+        "phase": "vmlinux",
+        "status": "pass",
+        "seconds": 23.454
+      },
+      {
+        "phase": "kernel-modules",
+        "status": "pass",
+        "seconds": 666.388
+      }
+    ],
+    "artifacts": {
+      "linux-build/vmlinux": "63c08853c3fa468399d8262fa0c31143978b52a2fd13bd9f0166f5f4d5f44475",
+      "linux-build/drivers/gpu/drm/amd/amdgpu/amdgpu.ko": "ffe2b3c8e5c8fc51e5c65568f1fa76b631d8e64654fb780e1cc46b4c9db6af31"
+    },
+    "raw_receipt_sha256": null,
+    "previous_attempt": {
+      "output": "/var/tmp/gfx803_joined_link_20261212_115503",
+      "phase_timeout": 3600,
+      "result": "vmlinux passed; kernel-modules timed out at .mod.o"
+    }
+  },
+  "local_diff": {
+    "filename": "joined_local_fixes_700f62cf.patch",
+    "lines": 235,
+    "available_to_assistant": false
+  },
+  "kunit_executed": false,
+  "rocr_build_pass": false,
+  "deployed_source_equivalence": false,
+  "deployment_authorized": false,
+  "gpu_executed": false,
+  "physical_retirement_certified": false,
+  "same_boot_admitted": false
+}

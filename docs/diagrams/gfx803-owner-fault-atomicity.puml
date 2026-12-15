@@ -1,0 +1,18 @@
+@startuml
+title Recovery ownership: validate before changing state
+start
+:Failure reported for a set of allocations;
+if (Every requested allocation is owned and live?) then (yes)
+  :Commit fault and quarantine together;
+  :Block new exposure while faulted;
+  :Reset advances generation; old quarantined backing stays owned;
+  if (Independent physical retirement and safe ownership established?) then (yes, not established)
+    :Consider retirement and fresh-generation readmission;
+  else (no or unknown)
+    :Retain backing; no recovery authorization;
+  endif
+else (no)
+  :Reject without changing fault or quarantine state;
+endif
+stop
+@enduml

@@ -1,0 +1,57 @@
+@startuml
+title GFX803 / VI cross-runtime retirement: implemented gates and physical proof boundary
+left to right direction
+skinparam shadowing false
+skinparam componentStyle rectangle
+
+rectangle "CPU virtual memory" as cpu {
+  component "MMU notifier" as mmu
+}
+
+rectangle "KFD process" as kfd {
+  component "KFD userptr + SVM\ninvalidation" as inv
+  component "Sticky process halt\n(no automatic re-admission)" as halt
+  component "DQM locked admission\nHWS and non-HWS" as dqm
+  component "SVM PT fence\nstatus consumer" as svmf
+}
+
+rectangle "AMDGPU DRM device" as drm {
+  component "VI VM publication seal\nper-VM rwsem" as seal
+  component "DRM CS commit\ndevice notifier mutex" as cs
+  component "Reserved BO / TTM\nretained backing" as bo
+  component "Native VI PTE clear\nand success-only TLB cache" as tlb
+}
+
+rectangle "GPU / host DMA" as physical {
+  component "Already published\nring and firmware work" as live
+  component "GPUVM and host DMA\nphysical retirement" as retire
+}
+
+mmu --> inv : invalidation
+inv --> halt : mark unresolved
+inv --> cs : close VI submission\nunder same notifier mutex
+halt --> dqm : refuse new/restarted queues
+halt --> svmf : refuse SVM remap
+seal --> cs : hold reader through\nfence publication
+cs --> live : prior jobs may remain
+svmf --> tlb : error-aware update fence
+inv --> tlb : bounded attempted drain
+bo --> live : backing must remain owned
+tlb ..> retire : ordered request only
+live ..> retire : required all-writer exclusion
+
+note bottom of physical
+  OPEN PHYSICAL PROOF
+  A signalled fence, a reset return, or a VI CPU
+  readback does not by itself prove fresh
+  hardware translation completion or safe DMA.
+  Parent-independent backing and restoration
+  are not implemented or admitted.
+end note
+
+note bottom of kfd
+  KFD/SVM invalidation is one-way containment.
+  The existing source has no qualified producer
+  that can clear the sticky halt safely.
+end note
+@enduml

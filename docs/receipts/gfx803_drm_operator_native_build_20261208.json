@@ -1,0 +1,41 @@
+{
+  "schema": "gfx803.drm.operator-qualification-report.v1",
+  "qualification_pin": "54e1c0d35008ab63bb07b454df5019fffe62a495",
+  "evidence_class": "operator-reported local execution; raw receipt not retrieved or independently verified",
+  "donor": "/var/tmp/linux_v73_donor/cachyos-7.3.0-2",
+  "operator_report_section": 95,
+  "regression": {
+    "passed": 8,
+    "total": 8,
+    "seconds": 0.227
+  },
+  "actual_donor_stage": {
+    "passed": 14,
+    "total": 14,
+    "receipt_dir": "/var/tmp/gfx803_drm_stage_54e1c0d3"
+  },
+  "native_build": {
+    "passed": true,
+    "phases_passed": 28,
+    "phases_total": 28,
+    "objects_passed": 26,
+    "objects_total": 26,
+    "objects_by_subsystem": {
+      "amdgpu": 18,
+      "dma_buf": 3,
+      "scheduler": 1,
+      "ttm": 4
+    },
+    "receipt_path": "/var/tmp/gfx803_drm_qual_build_54e1c0d3/native-build-receipt.json",
+    "first_attempt_failure": "kernel-prepare: bc: command not found",
+    "resolved_bc": "1.08.2",
+    "kernel_linked": false,
+    "kunit_executed": false
+  },
+  "deployment_authorized": false,
+  "gpu_executed": false,
+  "physical_retirement_certified": false,
+  "same_boot_admitted": false,
+  "lease_modified": false,
+  "raw_receipt_sha256": null
+}

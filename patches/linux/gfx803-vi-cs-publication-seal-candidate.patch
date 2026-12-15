@@ -1,0 +1,37 @@
+Subject: [RFC CANDIDATE, NOT FOR DEPLOYMENT] drm/amdgpu: join CS scheduler publication to VI VM close seal
+
+Apply after gfx803-vi-vm-publication-seal-candidate.patch. Use its existing trylocked per-VM reader across the real amdgpu_cs_submit() fence attachment and drm_sched_entity_push_job() interval, under the existing notifier mutex. If the VM has been sealed, return before publishing any scheduler job. Native KFD/AQL, firmware, independent jobs, already queued work and completion remain outside this gate. No physical release permission or host deployment. Related but distinct upstream userptr/DRM-CS issue: Yongqiang Sun, 8 Dec 2026, 20261208191127.1488382-1-Yongqiang.Sun@amd.com.
+
+diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_cs.c b/drivers/gpu/drm/amd/amdgpu/amdgpu_cs.c
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu_cs.c
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_cs.c
+@@ -1335,8 +1335,18 @@
+ 		mutex_unlock(&p->adev->notifier_lock);
+ 		return r;
+ 	}
+ 
++	/* Hold the same VM publication reader through BO fence attachment
++	 * and scheduler job push, not only later VMID / ring emission.
++	 * Already queued jobs still need independent retirement.
++	 */
++	r = amdgpu_vm_retirement_enter(p->adev, vm);
++	if (r) {
++		mutex_unlock(&p->adev->notifier_lock);
++		return r;
++	}
++
+ 	p->fence = dma_fence_get(&leader->base.s_fence->finished);
+ 	drm_exec_for_each_locked_object(&p->exec, gobj) {
+ 
+ 		ttm_bo_move_to_lru_tail_unlocked(&gem_to_amdgpu_bo(gobj)->tbo);
+@@ -1380,8 +1390,10 @@
+ 	}
+ 
+ 	amdgpu_vm_move_to_lru_tail(p->adev, &fpriv->vm);
+ 
++	/* No failure return remains between entry and job publication. */
++	amdgpu_vm_retirement_exit(p->adev, vm);
+ 	mutex_unlock(&p->adev->notifier_lock);
+ 	return 0;
+ }
+ 

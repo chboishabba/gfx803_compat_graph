@@ -1,0 +1,13 @@
+diff --git a/drivers/gpu/drm/amd/pm/powerplay/hwmgr/smu7_thermal.c b/drivers/gpu/drm/amd/pm/powerplay/hwmgr/smu7_thermal.c
+--- a/drivers/gpu/drm/amd/pm/powerplay/hwmgr/smu7_thermal.c
++++ b/drivers/gpu/drm/amd/pm/powerplay/hwmgr/smu7_thermal.c
+@@ -184,6 +184,9 @@ int smu7_fan_ctrl_start_smc_fan_control(struct pp_hwmgr *hwmgr)
+ 				NULL);
+ 
++	if (result)
++		pr_warn_ratelimited("SMU7 fan control setup failed: %d\n", result);
++
+ 	hwmgr->fan_ctrl_enabled = true;
+ 
+ 	return result;
+ }

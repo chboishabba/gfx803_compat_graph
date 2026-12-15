@@ -1,0 +1,46 @@
+Subject: [RFC CANDIDATE, NOT FOR DEPLOYMENT] VI SVM: close on MMU UNMAP and RELEASE, not only eviction
+
+Original v7.3 SVM CPU invalidate callback bypasses svm_range_evict()
+for MMU_NOTIFY_UNMAP and returns immediately for MMU_NOTIFY_RELEASE.
+The earlier VI SVM cross-writer seal therefore did not cover these two
+lifetime-critical cases. Invoke its existing process-wide VI closure
+before the old operations on both paths. This is an admission refusal
+only: the mmu_interval_notifier contract requires secondary page
+tables already stopped on callback success. Returning false for a
+blockable hardware failure is not an available veto, and old VI TLB
+translations, system pages and PCI teardown remain unqualified.
+
+diff --git a/drivers/gpu/drm/amd/amdkfd/kfd_svm.c b/drivers/gpu/drm/amd/amdkfd/kfd_svm.c
+--- a/drivers/gpu/drm/amd/amdkfd/kfd_svm.c
++++ b/drivers/gpu/drm/amd/amdkfd/kfd_svm.c
+@@ -2726,8 +2726,13 @@
+ 	unsigned long start;
+ 	unsigned long last;
+ 
+-	if (range->event == MMU_NOTIFY_RELEASE)
+-		return true;
++	if (range->event == MMU_NOTIFY_RELEASE) {
++		/* MM teardown is not an ASIC translation retirement receipt. */
++		prange = container_of(mni, struct svm_range, notifier);
++		svm_range_vi_halt_shared_vm(
++			container_of(prange->svms, struct kfd_process, svms));
++		return true;
++	}
+ 
+ 	start = mni->interval_tree.start;
+ 	last = mni->interval_tree.last;
+@@ -2745,8 +2750,12 @@
+ 	mmu_interval_set_seq(mni, cur_seq);
+ 
+ 	switch (range->event) {
+-	case MMU_NOTIFY_UNMAP:
+-		svm_range_unmap_from_cpu(mni->mm, prange, start, last);
++	case MMU_NOTIFY_UNMAP:
++		/* This event bypassed svm_range_evict(), hence also the VI
++		 * cross-writer closure. Close before CPU VA removal. */
++		svm_range_vi_halt_shared_vm(
++			container_of(prange->svms, struct kfd_process, svms));
++		svm_range_unmap_from_cpu(mni->mm, prange, start, last);
+ 		break;
+ 	default:
+ 		svm_range_evict(prange, mni->mm, start, last, range->event);

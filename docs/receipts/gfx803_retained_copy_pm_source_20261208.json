@@ -1,0 +1,12 @@
+{
+  "schema": "gfx803.retained-copy-pm-source.v1",
+  "parent": "39525800d914d207613f30622752481f17de4f49",
+  "reference": "torvalds/linux:v7.3",
+  "donor_blob": "9269e780feb730d881697b0663318718c777d98a",
+  "pm_hunks": 3,
+  "scope": "exact anchor and contextual hunk construction, not native build",
+  "compiled": false,
+  "terminal_containment": false,
+  "physical_retirement_certified": false,
+  "same_boot_admitted": false
+}

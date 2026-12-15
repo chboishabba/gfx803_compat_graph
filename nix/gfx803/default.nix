@@ -85,6 +85,16 @@ let
     '';
   };
 
+  # Restore the existing published candidate, not a source build.
+  # Separate from acceptedBinaries: no stable admission implied.
+  reviewedRestore = pkgs.writeShellApplication {
+    name = "gfx803-schaka-reviewed-restore";
+    runtimeInputs = [ python pkgs.nix ];
+    text = ''
+      exec ${python}/bin/python ${sourceScripts}/gfx803_topk_reviewed_restore.py "$@"
+    '';
+  };
+
   # Bootstrap tools only: do not accidentally mix contemporary Nixpkgs ROCm
   # device-libs/LLVM with Schaka's release-coherent ROCm compiler SDK.
   bootstrapTools = [
@@ -148,7 +158,9 @@ in
 {
   packages = ({
     gfx803-schaka-upstream-lock = upstreamLock;
+    gfx803-radv-closure = import ./radv-closure.nix { inherit pkgs; };
     gfx803-schaka-import = importer;
+    gfx803-schaka-reviewed-restore = reviewedRestore;
     gfx803-release-policy = policy;
     gfx803-verify-leech-qkv = leechQkvVerifier;
     gfx803-capture-evidence = recorder;
@@ -165,6 +177,10 @@ in
     gfx803-schaka-import = {
       type = "app";
       program = "${importer}/bin/gfx803-import-schaka";
+    };
+    gfx803-schaka-reviewed-restore = {
+      type = "app";
+      program = "${reviewedRestore}/bin/gfx803-schaka-reviewed-restore";
     };
     gfx803-release-policy = {
       type = "app";

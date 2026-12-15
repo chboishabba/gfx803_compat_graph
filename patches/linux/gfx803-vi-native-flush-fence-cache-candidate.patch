@@ -1,0 +1,344 @@
+Subject: [RFC CANDIDATE, NOT FOR DEPLOYMENT] drm/amdgpu: retain native VM flush fence identity and reject false cache completion
+
+After gfx803-vi-vm-publication-seal-candidate.patch. Reuse the original HW VM fence after the existing ordered readback. Port the existing gfx803-tlb-fence-failure-consumer-rfc GMC reset/timeout checks into the isolated DRM stack. Failed VM/PASID mapping fences require another ordinary flush/mapping, not cached success. Neither reflush nor fence emission proves physical retirement or authorizes backing release. No new packets or waits.
+
+diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_gmc.c b/drivers/gpu/drm/amd/amdgpu/amdgpu_gmc.c
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu_gmc.c
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_gmc.c
+@@ -788,74 +788,76 @@
+ 	 * this while one is ongoing.
+ 	 */
+ 	if (!down_read_trylock(&adev->reset_domain->sem))
+-		return 0;
+-
+-	if (!adev->gmc.flush_pasid_uses_kiq || !ring->sched.ready) {
+-
+-		if (!adev->gmc.gmc_funcs->flush_gpu_tlb_pasid) {
+-			r = 0;
+-			goto error_unlock_reset;
+-		}
+-
+-		if (adev->gmc.flush_tlb_needs_extra_type_2)
+-			adev->gmc.gmc_funcs->flush_gpu_tlb_pasid(adev, pasid,
+-								 2, all_hub,
+-								 inst);
+-
+-		if (adev->gmc.flush_tlb_needs_extra_type_0 && flush_type == 2)
+-			adev->gmc.gmc_funcs->flush_gpu_tlb_pasid(adev, pasid,
+-								 0, all_hub,
+-								 inst);
+-
+-		adev->gmc.gmc_funcs->flush_gpu_tlb_pasid(adev, pasid,
+-							 flush_type, all_hub,
+-							 inst);
+-		r = 0;
+-	} else {
+-		/* 2 dwords flush + 8 dwords fence */
+-		ndw = kiq->pmf->invalidate_tlbs_size + 8;
+-
+-		if (adev->gmc.flush_tlb_needs_extra_type_2)
+-			ndw += kiq->pmf->invalidate_tlbs_size;
+-
+-		if (adev->gmc.flush_tlb_needs_extra_type_0)
+-			ndw += kiq->pmf->invalidate_tlbs_size;
+-
+-		spin_lock(&adev->gfx.kiq[inst].ring_lock);
+-		r = amdgpu_ring_alloc(ring, ndw);
+-		if (r) {
+-			spin_unlock(&adev->gfx.kiq[inst].ring_lock);
+-			goto error_unlock_reset;
+-		}
+-		if (adev->gmc.flush_tlb_needs_extra_type_2)
+-			kiq->pmf->kiq_invalidate_tlbs(ring, pasid, 2, all_hub);
+-
+-		if (flush_type == 2 && adev->gmc.flush_tlb_needs_extra_type_0)
+-			kiq->pmf->kiq_invalidate_tlbs(ring, pasid, 0, all_hub);
+-
+-		kiq->pmf->kiq_invalidate_tlbs(ring, pasid, flush_type, all_hub);
+-		r = amdgpu_fence_emit_polling(ring, &seq, MAX_KIQ_REG_WAIT);
+-		if (r) {
+-			amdgpu_ring_undo(ring);
+-			spin_unlock(&adev->gfx.kiq[inst].ring_lock);
+-			goto error_unlock_reset;
+-		}
+-
+-		amdgpu_ring_commit(ring);
+-		spin_unlock(&adev->gfx.kiq[inst].ring_lock);
+-
+-		r = amdgpu_fence_wait_polling(ring, seq, MAX_KIQ_REG_WAIT);
+-
+-		might_sleep();
+-		while (r < 1 && cnt++ < MAX_KIQ_REG_TRY &&
+-		       !amdgpu_reset_pending(adev->reset_domain)) {
+-			msleep(MAX_KIQ_REG_BAILOUT_INTERVAL);
+-			r = amdgpu_fence_wait_polling(ring, seq, MAX_KIQ_REG_WAIT);
+-		}
+-
+-		if (cnt > MAX_KIQ_REG_TRY) {
+-			dev_err(adev->dev, "timeout waiting for kiq fence\n");
+-			r = -ETIME;
++		return adev->family == AMDGPU_FAMILY_VI ? -EAGAIN : 0;
++
++	if (!adev->gmc.flush_pasid_uses_kiq || !ring->sched.ready) {
++
++		if (!adev->gmc.gmc_funcs->flush_gpu_tlb_pasid) {
++			r = adev->family == AMDGPU_FAMILY_VI ? -EOPNOTSUPP : 0;
++			goto error_unlock_reset;
++		}
++
++		if (adev->gmc.flush_tlb_needs_extra_type_2)
++			adev->gmc.gmc_funcs->flush_gpu_tlb_pasid(adev, pasid,
++								 2, all_hub,
++								 inst);
++
++		if (adev->gmc.flush_tlb_needs_extra_type_0 && flush_type == 2)
++			adev->gmc.gmc_funcs->flush_gpu_tlb_pasid(adev, pasid,
++								 0, all_hub,
++								 inst);
++
++		adev->gmc.gmc_funcs->flush_gpu_tlb_pasid(adev, pasid,
++							 flush_type, all_hub,
++							 inst);
++		r = 0;
++	} else {
++		/* 2 dwords flush + 8 dwords fence */
++		ndw = kiq->pmf->invalidate_tlbs_size + 8;
++
++		if (adev->gmc.flush_tlb_needs_extra_type_2)
++			ndw += kiq->pmf->invalidate_tlbs_size;
++
++		if (adev->gmc.flush_tlb_needs_extra_type_0)
++			ndw += kiq->pmf->invalidate_tlbs_size;
++
++		spin_lock(&adev->gfx.kiq[inst].ring_lock);
++		r = amdgpu_ring_alloc(ring, ndw);
++		if (r) {
++			spin_unlock(&adev->gfx.kiq[inst].ring_lock);
++			goto error_unlock_reset;
++		}
++		if (adev->gmc.flush_tlb_needs_extra_type_2)
++			kiq->pmf->kiq_invalidate_tlbs(ring, pasid, 2, all_hub);
++
++		if (flush_type == 2 && adev->gmc.flush_tlb_needs_extra_type_0)
++			kiq->pmf->kiq_invalidate_tlbs(ring, pasid, 0, all_hub);
++
++		kiq->pmf->kiq_invalidate_tlbs(ring, pasid, flush_type, all_hub);
++		r = amdgpu_fence_emit_polling(ring, &seq, MAX_KIQ_REG_WAIT);
++		if (r) {
++			amdgpu_ring_undo(ring);
++			spin_unlock(&adev->gfx.kiq[inst].ring_lock);
++			goto error_unlock_reset;
++		}
++
++		amdgpu_ring_commit(ring);
++		spin_unlock(&adev->gfx.kiq[inst].ring_lock);
++
++		r = amdgpu_fence_wait_polling(ring, seq, MAX_KIQ_REG_WAIT);
++
++		might_sleep();
++		while (r < 1 && cnt++ < MAX_KIQ_REG_TRY &&
++		       !amdgpu_reset_pending(adev->reset_domain)) {
++			msleep(MAX_KIQ_REG_BAILOUT_INTERVAL);
++			r = amdgpu_fence_wait_polling(ring, seq, MAX_KIQ_REG_WAIT);
++		}
++
++		/* A reset-pending loop exit is not a completed fence. */
++		if (r < 1) {
++			dev_err(adev->dev, "timeout waiting for kiq fence\n");
++			if (!r)
++				r = -ETIME;
+ 		} else
+ 			r = 0;
+ 	}
+diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_ids.c b/drivers/gpu/drm/amd/amdgpu/amdgpu_ids.c
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu_ids.c
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_ids.c
+@@ -339,6 +339,7 @@
+ 	    !amdgpu_vmid_compatible(*id, job) ||
+ 	    (*id)->flushed_updates < updates ||
+ 	    !(*id)->last_flush ||
++	    dma_fence_get_status((*id)->last_flush) < 0 ||
+ 	    ((*id)->last_flush->context != fence_context &&
+ 	     !dma_fence_is_signaled((*id)->last_flush)))
+ 		needs_flush = true;
+@@ -412,6 +413,7 @@
+ 			continue;
+ 
+ 		if (!(*id)->last_flush ||
++		    dma_fence_get_status((*id)->last_flush) < 0 ||
+ 		    ((*id)->last_flush->context != fence_context &&
+ 		     !dma_fence_is_signaled((*id)->last_flush)))
+ 			needs_flush = true;
+diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_vm.c b/drivers/gpu/drm/amd/amdgpu/amdgpu_vm.c
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu_vm.c
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_vm.c
+@@ -808,83 +808,92 @@
+ 
+ 	mutex_lock(&id_mgr->lock);
+ 	if (id->pasid != job->pasid || !id->pasid_mapping ||
+-	    !dma_fence_is_signaled(id->pasid_mapping))
+-		pasid_mapping_needed = true;
+-	mutex_unlock(&id_mgr->lock);
+-
+-	gds_switch_needed &= !!ring->funcs->emit_gds_switch;
+-	spm_update_needed &= !!adev->gfx.rlc.funcs->update_spm_vmid;
+-	vm_flush_needed &= !!ring->funcs->emit_vm_flush  &&
+-			job->vm_pd_addr != AMDGPU_BO_INVALID_OFFSET;
+-	pasid_mapping_needed &= adev->gmc.gmc_funcs->emit_pasid_mapping &&
+-		ring->funcs->emit_wreg;
+-
+-	cleaner_shader_needed = job->run_cleaner_shader &&
+-		adev->gfx.enable_cleaner_shader &&
+-		ring->funcs->emit_cleaner_shader && job->base.s_fence &&
+-		&job->base.s_fence->scheduled == isolation->spearhead;
+-
+-	emit_fence = vm_flush_needed || pasid_mapping_needed ||
+-		cleaner_shader_needed;
+-
+-	*emit_spm_needed = spm_update_needed;
+-	if (spm_update_needed && emit_fence)
+-		*emit_spm_needed = false;
+-
+-	*emit_gds_needed = gds_switch_needed;
+-	if (gds_switch_needed && emit_fence)
+-		*emit_gds_needed = false;
+-
+-	if (!emit_fence)
+-		return;
+-
+-	amdgpu_ring_ib_begin(ring);
+-
+-	/* There is no matching insert_end for this on purpose for the vm flush.
+-	 * The IB portion of the submission has both.  Having multiple
+-	 * insert_start sequences is ok, but you can only have one insert_end
+-	 * per submission based on the way VCN FW works.  For JPEG
+-	 * you can as many insert_start and insert_end sequences as you like as
+-	 * long as the rest of the packets come between start and end sequences.
+-	 */
+-	if (ring->funcs->insert_start)
+-		ring->funcs->insert_start(ring);
+-
+-	if (ring->funcs->init_cond_exec)
+-		patch = amdgpu_ring_init_cond_exec(ring,
+-						   ring->cond_exe_gpu_addr);
+-
+-	if (*need_pipe_sync) {
+-		amdgpu_ring_emit_pipeline_sync(ring);
+-		*need_pipe_sync = false;
+-	}
+-
+-	if (cleaner_shader_needed)
+-		ring->funcs->emit_cleaner_shader(ring);
+-
+-	if (vm_flush_needed) {
+-		trace_amdgpu_vm_flush(ring, job->vmid, job->vm_pd_addr);
+-		amdgpu_ring_emit_vm_flush(ring, job->vmid, job->vm_pd_addr);
+-	}
+-
+-	if (pasid_mapping_needed)
+-		amdgpu_gmc_emit_pasid_mapping(ring, job->vmid, job->pasid);
+-
+-	if (spm_update_needed)
+-		adev->gfx.rlc.funcs->update_spm_vmid(adev, ring->xcc_id, ring, job->vmid);
+-
+-	if (gds_switch_needed)
+-		amdgpu_ring_emit_gds_switch(ring, job->vmid, job->gds_base,
+-						    job->gds_size, job->gws_base,
+-						    job->gws_size, job->oa_base,
+-						    job->oa_size);
+-
+-	amdgpu_fence_emit(ring, job->hw_vm_fence, 0);
+-	fence = &job->hw_vm_fence->base;
+-	/* get a ref for the job */
+-	dma_fence_get(fence);
+-
+-	if (vm_flush_needed) {
++	    dma_fence_get_status(id->pasid_mapping) <= 0)
++		pasid_mapping_needed = true;
++	mutex_unlock(&id_mgr->lock);
++
++	gds_switch_needed &= !!ring->funcs->emit_gds_switch;
++	spm_update_needed &= !!adev->gfx.rlc.funcs->update_spm_vmid;
++	vm_flush_needed &= !!ring->funcs->emit_vm_flush  &&
++			job->vm_pd_addr != AMDGPU_BO_INVALID_OFFSET;
++	pasid_mapping_needed &= adev->gmc.gmc_funcs->emit_pasid_mapping &&
++		ring->funcs->emit_wreg;
++
++	cleaner_shader_needed = job->run_cleaner_shader &&
++		adev->gfx.enable_cleaner_shader &&
++		ring->funcs->emit_cleaner_shader && job->base.s_fence &&
++		&job->base.s_fence->scheduled == isolation->spearhead;
++
++	emit_fence = vm_flush_needed || pasid_mapping_needed ||
++		cleaner_shader_needed;
++
++	*emit_spm_needed = spm_update_needed;
++	if (spm_update_needed && emit_fence)
++		*emit_spm_needed = false;
++
++	*emit_gds_needed = gds_switch_needed;
++	if (gds_switch_needed && emit_fence)
++		*emit_gds_needed = false;
++
++	if (!emit_fence)
++		return;
++
++	amdgpu_ring_ib_begin(ring);
++
++	/* There is no matching insert_end for this on purpose for the vm flush.
++	 * The IB portion of the submission has both.  Having multiple
++	 * insert_start sequences is ok, but you can only have one insert_end
++	 * per submission based on the way VCN FW works.  For JPEG
++	 * you can as many insert_start and insert_end sequences as you like as
++	 * long as the rest of the packets come between start and end sequences.
++	 */
++	if (ring->funcs->insert_start)
++		ring->funcs->insert_start(ring);
++
++	if (ring->funcs->init_cond_exec)
++		patch = amdgpu_ring_init_cond_exec(ring,
++						   ring->cond_exe_gpu_addr);
++
++	if (*need_pipe_sync) {
++		amdgpu_ring_emit_pipeline_sync(ring);
++		*need_pipe_sync = false;
++	}
++
++	if (cleaner_shader_needed)
++		ring->funcs->emit_cleaner_shader(ring);
++
++	if (vm_flush_needed) {
++		trace_amdgpu_vm_flush(ring, job->vmid, job->vm_pd_addr);
++		amdgpu_ring_emit_vm_flush(ring, job->vmid, job->vm_pd_addr);
++	}
++
++	if (pasid_mapping_needed)
++		amdgpu_gmc_emit_pasid_mapping(ring, job->vmid, job->pasid);
++
++	if (spm_update_needed)
++		adev->gfx.rlc.funcs->update_spm_vmid(adev, ring->xcc_id, ring, job->vmid);
++
++	if (gds_switch_needed)
++		amdgpu_ring_emit_gds_switch(ring, job->vmid, job->gds_base,
++						    job->gds_size, job->gws_base,
++						    job->gws_size, job->oa_base,
++						    job->oa_size);
++
++	amdgpu_fence_emit(ring, job->hw_vm_fence, 0);
++	fence = &job->hw_vm_fence->base;
++	/* get a ref for the job */
++	dma_fence_get(fence);
++
++	if (vm_flush_needed) {
++		/* This hardware fence is emitted after the original VM
++		 * readback packet. Preserve its identity independently of
++		 * the job's final IB fence and CPU TLB sequence callbacks.
++		 * Emission is NOT completion; the ring provenance observer
++		 * must still account for software force-completion/replay.
++		 */
++		trace_amdgpu_retirement_ring_observe(ring, "vm_flush_fence_emit",
++				job->base.s_fence ? &job->base.s_fence->finished : NULL,
++				fence, (u32)fence->seqno, 0);
+ 		mutex_lock(&id_mgr->lock);
+ 		dma_fence_put(id->last_flush);
+ 		id->last_flush = dma_fence_get(fence);

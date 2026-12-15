@@ -1,0 +1,91 @@
+Subject: [EXCLUDED RFC] KFD: retain shared suspension episode status in joined stop result
+
+Requires gfx803-native-parent-fini-status-joined-candidate.patch.
+Preserve process eviction result across nested acquisitions under the
+existing process mutex; join it into the existing first-error stop result.
+No change to counter transitions, fence signaling, release, or restart.
+A new episode status is not evidence that prior retirement completed.
+Legacy void consumers and parent PM disposition remain unqualified.
+
+diff --git a/drivers/gpu/drm/amd/amdkfd/kfd_priv.h b/drivers/gpu/drm/amd/amdkfd/kfd_priv.h
+--- a/drivers/gpu/drm/amd/amdkfd/kfd_priv.h
++++ b/drivers/gpu/drm/amd/amdkfd/kfd_priv.h
+@@ -1131,4 +1131,4 @@
+ int kfd_process_evict_queues(struct kfd_process *p, uint32_t trigger);
+ int kfd_process_restore_queues(struct kfd_process *p);
+-void kfd_suspend_all_processes(void);
++int kfd_suspend_all_processes(void);
+ int kfd_resume_all_processes(void);
+diff --git a/drivers/gpu/drm/amd/amdkfd/kfd_process.c b/drivers/gpu/drm/amd/amdkfd/kfd_process.c
+--- a/drivers/gpu/drm/amd/amdkfd/kfd_process.c
++++ b/drivers/gpu/drm/amd/amdkfd/kfd_process.c
+@@ -2270,14 +2270,20 @@
+-void kfd_suspend_all_processes(void)
++int kfd_suspend_all_processes(void)
+ {
+ 	struct kfd_process *p;
+ 	unsigned int temp;
++	int r, first = 0;
+ 	int idx = srcu_read_lock(&kfd_processes_srcu);
+ 
+ 	WARN(debug_evictions, "Evicting all processes");
+ 	hash_for_each_rcu(kfd_processes_table, temp, p, kfd_processes) {
+-		if (kfd_process_evict_queues(p, KFD_QUEUE_EVICTION_TRIGGER_SUSPEND))
++		r = kfd_process_evict_queues(p, KFD_QUEUE_EVICTION_TRIGGER_SUSPEND);
++		if (r) {
++			if (!first)
++				first = r;
+ 			pr_err("Failed to suspend process pid %d\n", p->lead_thread->pid);
++		}
+ 		signal_eviction_fence(p);
+ 	}
+ 	srcu_read_unlock(&kfd_processes_srcu, idx);
++	return first;
+ }
+diff --git a/drivers/gpu/drm/amd/amdkfd/kfd_device.c b/drivers/gpu/drm/amd/amdkfd/kfd_device.c
+--- a/drivers/gpu/drm/amd/amdkfd/kfd_device.c
++++ b/drivers/gpu/drm/amd/amdkfd/kfd_device.c
+@@ -45,4 +45,9 @@
+  */
+ static int kfd_locked;
++/* First eviction result in the current shared suspension episode.
++ * Protected by kfd_processes_mutex; not a retirement or readiness latch.
++ */
++static int kfd_suspend_episode_status;
++static int kfd_suspend_process_status(struct kfd_dev *kfd);
+ 
+ #ifdef CONFIG_DRM_AMDGPU_CIK
+@@ -1091,7 +1096,7 @@
+ 		return 0;
+ 
+ 	if (suspend_proc)
+-		kgd2kfd_suspend_process(kfd);
++		first = kfd_suspend_process_status(kfd);
+ 
+ 	for (i = 0; i < kfd->num_nodes; i++) {
+ 		node = kfd->nodes[i];
+@@ -1121,11 +1126,21 @@
+-void kgd2kfd_suspend_process(struct kfd_dev *kfd)
++static int kfd_suspend_process_status(struct kfd_dev *kfd)
+ {
++	int r;
++
+ 	if (!kfd->init_complete)
+-		return;
++		return 0;
+ 
+ 	mutex_lock(&kfd_processes_mutex);
+ 	/* For first KFD device suspend all the KFD processes */
+ 	if (++kfd_locked == 1)
+-		kfd_suspend_all_processes();
++		kfd_suspend_episode_status = kfd_suspend_all_processes();
++	r = kfd_suspend_episode_status;
+ 	mutex_unlock(&kfd_processes_mutex);
++	return r;
+ }
++
++void kgd2kfd_suspend_process(struct kfd_dev *kfd)
++{
++	/* Preserve legacy void caller semantics until its disposition is joined. */
++	(void)kfd_suspend_process_status(kfd);
++}

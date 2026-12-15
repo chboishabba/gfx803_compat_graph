@@ -1,0 +1,246 @@
+Subject: [RFC] ROCr: preflight GFX8 blit retirement before final runtime teardown
+
+Pinned Schaka donor 2b22ab0195cc1461cd9abf3b969e9dd7c10af350 after
+bounded ring reservation and private kernarg retirement. Final shutdown
+requires caller quiescence as usual; host blit gate checks do not establish
+a global API rundown. Failed preflight poisons the process runtime without
+unloading loader, pools, agents or thunk. No claim about process exit,
+external queues, forced SDMA, physical KFD isolation or safe reset.
+
+diff --git a/projects/rocr-runtime/runtime/hsa-runtime/core/inc/blit.h b/projects/rocr-runtime/runtime/hsa-runtime/core/inc/blit.h
+--- a/projects/rocr-runtime/runtime/hsa-runtime/core/inc/blit.h
++++ b/projects/rocr-runtime/runtime/hsa-runtime/core/inc/blit.h
+@@ -64,5 +64,8 @@
+   ///
+   /// @return hsa_status_t
+-  virtual hsa_status_t Destroy() = 0;
++  virtual hsa_status_t Destroy() = 0;
++
++  // Non-destructive admission to teardown. Unqualified engines refuse.
++  virtual hsa_status_t PrepareRetirement() { return HSA_STATUS_ERROR; }
+ 
+   /// @brief Submit a linear copy command to the the underlying compute device's
+diff --git a/projects/rocr-runtime/runtime/hsa-runtime/core/inc/amd_blit_kernel.h b/projects/rocr-runtime/runtime/hsa-runtime/core/inc/amd_blit_kernel.h
+--- a/projects/rocr-runtime/runtime/hsa-runtime/core/inc/amd_blit_kernel.h
++++ b/projects/rocr-runtime/runtime/hsa-runtime/core/inc/amd_blit_kernel.h
+@@ -45,5 +45,6 @@
+ 
+ #include <map>
+-#include <mutex>
++#include <mutex>
++#include <shared_mutex>
+ #include <vector>
+ #include <atomic>
+@@ -73,5 +74,6 @@
+   ///
+   /// @return hsa_status_t
+-  virtual hsa_status_t Destroy() override;
++  virtual hsa_status_t Destroy() override;
++  hsa_status_t PrepareRetirement() override;
+ 
+   /// @brief Submit an AQL packet to perform vector copy. The call is blocking
+@@ -204,5 +206,7 @@
+   // Own signals privately: external completion signals may be shared/reused.
+   std::vector<hsa_signal_t> kernarg_retire_;
+-  std::mutex kernarg_lock_;
++  std::mutex kernarg_lock_;
++  // Host publication must finish before teardown observes signal completion.
++  std::shared_mutex submission_gate_;
+   bool kernarg_closing_ = false;
+ 
+diff --git a/projects/rocr-runtime/runtime/hsa-runtime/core/runtime/amd_blit_kernel.cpp b/projects/rocr-runtime/runtime/hsa-runtime/core/runtime/amd_blit_kernel.cpp
+--- a/projects/rocr-runtime/runtime/hsa-runtime/core/runtime/amd_blit_kernel.cpp
++++ b/projects/rocr-runtime/runtime/hsa-runtime/core/runtime/amd_blit_kernel.cpp
+@@ -602,7 +602,28 @@
+ }
+ 
+-hsa_status_t BlitKernel::Destroy() {
+-  std::lock_guard<std::mutex> guard(lock_);
+-  std::lock_guard<std::mutex> args_guard(kernarg_lock_);
++hsa_status_t BlitKernel::PrepareRetirement() {
++  // Do not wait behind a synchronous producer blocked on the device.
++  std::unique_lock<std::mutex> sync_guard(lock_, std::try_to_lock);
++  if (!sync_guard.owns_lock()) return HSA_STATUS_ERROR;
++  std::unique_lock<std::shared_mutex> gate(submission_gate_, std::try_to_lock);
++  if (!gate.owns_lock()) return HSA_STATUS_ERROR;
++  std::lock_guard<std::mutex> args_guard(kernarg_lock_);
++  kernarg_closing_ = true;
++  const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(2);
++  for (auto h : kernarg_retire_) {
++    if (!h.handle) continue;
++    auto* signal = core::Signal::Convert(h);
++    while (signal->IsValid() && signal->LoadAcquire() != 0 &&
++           std::chrono::steady_clock::now() < deadline)
++      os::YieldThread();
++    if (!signal->IsValid() || signal->LoadAcquire() != 0) return HSA_STATUS_ERROR;
++  }
++  return HSA_STATUS_SUCCESS;
++}
++
++hsa_status_t BlitKernel::Destroy() {
++  std::lock_guard<std::mutex> guard(lock_);
++  std::unique_lock<std::shared_mutex> gate(submission_gate_);
++  std::lock_guard<std::mutex> args_guard(kernarg_lock_);
+   kernarg_closing_ = true;
+   const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(2);
+@@ -674,6 +695,7 @@
+     void* dst, const void* src, size_t size,
+     std::vector<core::Signal*>& dep_signals, core::Signal& out_signal,
+-    std::vector<core::Signal*>& gang_signals) {
+-  // Reserve dependency barriers, dispatch, and a private retirement barrier.
++    std::vector<core::Signal*>& gang_signals) {
++  std::shared_lock<std::shared_mutex> gate(submission_gate_);
++  // Reserve dependency barriers, dispatch, and a private retirement barrier.
+   // Validate before either reservation to avoid leaving an unpublished hole.
+   if (num_cus_ <= 0 || uint64_t(num_cus_) > UINT32_MAX / 4096u)
+@@ -827,6 +849,7 @@
+ 
+ hsa_status_t BlitKernel::SubmitLinearFillCommand(void* ptr, uint32_t value,
+-                                                 size_t count) {
+-  std::lock_guard<std::mutex> guard(lock_);
++                                                 size_t count) {
++  std::lock_guard<std::mutex> guard(lock_);
++  std::shared_lock<std::shared_mutex> gate(submission_gate_);
+ 
+   if (num_cus_ <= 0 || uint64_t(num_cus_) > UINT32_MAX / 4096u ||
+diff --git a/projects/rocr-runtime/runtime/hsa-runtime/core/inc/agent.h b/projects/rocr-runtime/runtime/hsa-runtime/core/inc/agent.h
+--- a/projects/rocr-runtime/runtime/hsa-runtime/core/inc/agent.h
++++ b/projects/rocr-runtime/runtime/hsa-runtime/core/inc/agent.h
+@@ -388,5 +388,6 @@
+   }
+ 
+-  virtual void ReleaseResources() { }
++  virtual hsa_status_t PrepareBlitRetirement() { return HSA_STATUS_SUCCESS; }
++  virtual void ReleaseResources() { }
+ 
+ protected:
+diff --git a/projects/rocr-runtime/runtime/hsa-runtime/core/inc/amd_gpu_agent.h b/projects/rocr-runtime/runtime/hsa-runtime/core/inc/amd_gpu_agent.h
+--- a/projects/rocr-runtime/runtime/hsa-runtime/core/inc/amd_gpu_agent.h
++++ b/projects/rocr-runtime/runtime/hsa-runtime/core/inc/amd_gpu_agent.h
+@@ -229,5 +229,6 @@
+ 
+   // @brief Release allocated resources and disables agent
+-  void ReleaseResources() override;
++  hsa_status_t PrepareBlitRetirement() override;
++  void ReleaseResources() override;
+ 
+   // @brief Ensure blits are ready (performance hint).
+diff --git a/projects/rocr-runtime/runtime/hsa-runtime/core/runtime/amd_gpu_agent.cpp b/projects/rocr-runtime/runtime/hsa-runtime/core/runtime/amd_gpu_agent.cpp
+--- a/projects/rocr-runtime/runtime/hsa-runtime/core/runtime/amd_gpu_agent.cpp
++++ b/projects/rocr-runtime/runtime/hsa-runtime/core/runtime/amd_gpu_agent.cpp
+@@ -1037,5 +1037,17 @@
+ }
+ 
+-void GpuAgent::ReleaseResources() {
++hsa_status_t GpuAgent::PrepareBlitRetirement() {
++  if (!Enabled() || supported_isas()[0]->GetMajorVersion() != 8)
++    return HSA_STATUS_SUCCESS;
++  for (auto& blit : blits_) {
++    if (!blit.empty()) {
++      const hsa_status_t status = blit->PrepareRetirement();
++      if (status != HSA_STATUS_SUCCESS) return status;
++    }
++  }
++  return HSA_STATUS_SUCCESS;
++}
++
++void GpuAgent::ReleaseResources() {
+   if (this->Enabled()) {
+     this->Disable();
+@@ -1042,12 +1054,13 @@
+ 
+-    // Remove all shared hardware queues from pool
+-    queue_pool_.Cleanup();
+-
+-    for (auto& blit : blits_) {
+-      if (!blit.empty()) {
+-        [[maybe_unused]] hsa_status_t destroy_st = blit->Destroy();
+-        assert(destroy_st == HSA_STATUS_SUCCESS);
+-      }
+-    }
++    for (auto& blit : blits_) {
++      if (!blit.empty()) {
++        hsa_status_t destroy_st = blit->Destroy();
++        if (destroy_st != HSA_STATUS_SUCCESS)
++          throw AMD::hsa_exception(destroy_st, "Blit retirement failed during runtime teardown");
++      }
++    }
++
++    // Do not dismantle queue backing after a failed blit Destroy.
++    queue_pool_.Cleanup();
+ 
+     if (ape1_base_ != 0) {
+diff --git a/projects/rocr-runtime/runtime/hsa-runtime/core/inc/runtime.h b/projects/rocr-runtime/runtime/hsa-runtime/core/inc/runtime.h
+--- a/projects/rocr-runtime/runtime/hsa-runtime/core/inc/runtime.h
++++ b/projects/rocr-runtime/runtime/hsa-runtime/core/inc/runtime.h
+@@ -939,5 +939,7 @@
+ 
+   // Holds reference count to runtime object.
+-  std::atomic<uint32_t> ref_count_;
++  std::atomic<uint32_t> ref_count_;
++  // Terminal process-local failure; never reconstruct a new runtime over it.
++  std::atomic<bool> shutdown_retirement_failed_{false};
+ 
+   // Track environment variables.
+diff --git a/projects/rocr-runtime/runtime/hsa-runtime/core/runtime/runtime.cpp b/projects/rocr-runtime/runtime/hsa-runtime/core/runtime/runtime.cpp
+--- a/projects/rocr-runtime/runtime/hsa-runtime/core/runtime/runtime.cpp
++++ b/projects/rocr-runtime/runtime/hsa-runtime/core/runtime/runtime.cpp
+@@ -128,5 +128,7 @@
+   }
+ 
+-  if (runtime_singleton_->ref_count_ == INT32_MAX) {
++  if (runtime_singleton_->shutdown_retirement_failed_.load(std::memory_order_acquire))
++    return HSA_STATUS_ERROR;
++  if (runtime_singleton_->ref_count_ == INT32_MAX) {
+     return HSA_STATUS_ERROR_REFCOUNT_OVERFLOW;
+   }
+@@ -150,7 +152,21 @@
+   std::lock_guard<std::mutex> boot(bootstrap_lock());
+ 
+-  if (runtime_singleton_ == nullptr) return HSA_STATUS_ERROR_NOT_INITIALIZED;
+-
+-  if (runtime_singleton_->ref_count_-- == 1) {
++  if (runtime_singleton_ == nullptr) return HSA_STATUS_ERROR_NOT_INITIALIZED;
++  if (runtime_singleton_->shutdown_retirement_failed_.load(std::memory_order_acquire))
++    return HSA_STATUS_ERROR;
++  if (runtime_singleton_->ref_count_ == 1) {
++    // Before callbacks, sanitizer purge, loader destruction or pool release.
++    for (auto& node : runtime_singleton_->agents_by_node_) {
++      for (auto* agent : node.second) {
++        const hsa_status_t status = agent->PrepareBlitRetirement();
++        if (status != HSA_STATUS_SUCCESS) {
++          runtime_singleton_->shutdown_retirement_failed_.store(true, std::memory_order_release);
++          return status;  // keep the singleton and its backing ownership
++        }
++      }
++    }
++  }
++
++  if (runtime_singleton_->ref_count_-- == 1) {
+     auto system_event_handlers = runtime_singleton_->GetSystemEventHandlers();
+ 
+@@ -173,5 +189,13 @@
+ 
+     // Release all registered memory, then unload backends
+-    runtime_singleton_->Unload();
++    try {
++      runtime_singleton_->Unload();
++    } catch (...) {
++      // Unexpected late failure: stop remaining teardown and prohibit reload.
++      // Earlier cleanup is NOT rolled back.
++      runtime_singleton_->shutdown_retirement_failed_.store(true, std::memory_order_release);
++      runtime_singleton_->ref_count_ = 1;
++      return HSA_STATUS_ERROR;
++    }
+   }
+ 
+@@ -185,6 +209,7 @@
+ 
+ bool Runtime::IsOpen() {
+-  return (Runtime::runtime_singleton_ != NULL) &&
+-         (Runtime::runtime_singleton_->ref_count_ != 0);
++  return (Runtime::runtime_singleton_ != NULL) &&
++         !Runtime::runtime_singleton_->shutdown_retirement_failed_.load(std::memory_order_acquire) &&
++         (Runtime::runtime_singleton_->ref_count_ != 0);
+ }
+ 

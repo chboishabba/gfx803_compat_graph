@@ -1,0 +1,290 @@
+Subject: [RFC CANDIDATE, NOT FOR DEPLOYMENT] drm/amdgpu: retain stable BO, PT and TTM backing observation identity
+
+Apply after gfx803-native-ring-translation-observation-candidate.patch on the isolated DRM candidate stack. Allocate unique boot-lifetime cookies from the native context allocator. Record original attachment, unbind and destroy edges. This is observation only, does not retain backing or grant physical retirement. Full historical KFD stack may require contextual rebase.
+
+diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_trace.h b/drivers/gpu/drm/amd/amdgpu/amdgpu_trace.h
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu_trace.h
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_trace.h
+@@ -342,7 +342,42 @@
+ 		      __entry->vm_hub, __entry->pd_addr, __entry->needs_flush)
+ );
+ 
+-TRACE_EVENT(amdgpu_vm_bo_map,
++/* Stable allocation identities survive pointer/VA reuse. This records
++ * native lifecycle boundaries, not successful physical DMA retirement.
++ */
++TRACE_EVENT(amdgpu_retirement_backing_observe,
++	TP_PROTO(struct amdgpu_device *adev, const char *phase, u64 owner,
++		 u64 bo, u64 backing, u64 offset, u64 extent, bool bound),
++	TP_ARGS(adev, phase, owner, bo, backing, offset, extent, bound),
++	TP_STRUCT__entry(
++		__string(device, pci_name(adev->pdev))
++		__string(phase, phase)
++		__field(int, reset)
++		__field(u64, owner)
++		__field(u64, bo)
++		__field(u64, backing)
++		__field(u64, offset)
++		__field(u64, extent)
++		__field(bool, bound)
++	),
++	TP_fast_assign(
++		__assign_str(device);
++		__assign_str(phase);
++		__entry->reset = atomic_read(&adev->gpu_reset_counter);
++		__entry->owner = owner;
++		__entry->bo = bo;
++		__entry->backing = backing;
++		__entry->offset = offset;
++		__entry->extent = extent;
++		__entry->bound = bound;
++	),
++	TP_printk("device=%s phase=%s reset=%d owner=%llu bo=%llu backing=%llu offset=%llu extent=%llu bound=%d",
++		__get_str(device), __get_str(phase), __entry->reset,
++		__entry->owner, __entry->bo, __entry->backing,
++		__entry->offset, __entry->extent, __entry->bound)
++);
++
++TRACE_EVENT(amdgpu_vm_bo_map,
+ 	    TP_PROTO(struct amdgpu_bo_va *bo_va,
+ 		     struct amdgpu_bo_va_mapping *mapping),
+ 	    TP_ARGS(bo_va, mapping),
+diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_object.h b/drivers/gpu/drm/amd/amdgpu/amdgpu_object.h
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu_object.h
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_object.h
+@@ -100,8 +100,10 @@
+ 	bool				userq_va_mapped;
+ };
+ 
+-struct amdgpu_bo {
+-	/* Protected by tbo.reserved */
++struct amdgpu_bo {
++	/* Boot-lifetime allocation identity, not a GPU address. */
++	u64				retirement_cookie;
++	/* Protected by tbo.reserved */
+ 	u32				preferred_domains;
+ 	u32				allowed_domains;
+ 	struct ttm_place		placements[AMDGPU_BO_MAX_PLACEMENTS];
+diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_object.c b/drivers/gpu/drm/amd/amdgpu/amdgpu_object.c
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu_object.c
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_object.c
+@@ -67,8 +67,12 @@
+ 	if (drm_gem_is_imported(&bo->tbo.base))
+ 		drm_prime_gem_destroy(&bo->tbo.base, bo->tbo.sg);
+ 	drm_gem_object_release(&bo->tbo.base);
+-	amdgpu_bo_unref(&bo->parent);
+-	kvfree(bo);
++	amdgpu_bo_unref(&bo->parent);
++	trace_amdgpu_retirement_backing_observe(amdgpu_ttm_adev(tbo->bdev),
++						  "bo_destroy", 0,
++						  bo->retirement_cookie, 0,
++						  0, 0, false);
++	kvfree(bo);
+ }
+ 
+ static void amdgpu_bo_user_destroy(struct ttm_buffer_object *tbo)
+@@ -668,7 +672,8 @@
+ 	bo = kvzalloc(bp->bo_ptr_size, GFP_KERNEL);
+ 	if (bo == NULL)
+ 		return -ENOMEM;
+-	drm_gem_private_object_init(adev_to_drm(adev), &bo->tbo.base, size);
++	bo->retirement_cookie = dma_fence_context_alloc(1);
++	drm_gem_private_object_init(adev_to_drm(adev), &bo->tbo.base, size);
+ 	bo->tbo.base.funcs = &amdgpu_gem_object_funcs;
+ 	bo->vm_bo = NULL;
+ 	bo->preferred_domains = bp->preferred_domain ? bp->preferred_domain :
+@@ -691,7 +696,10 @@
+ 	if (!amdgpu_bo_support_uswc(bo->flags))
+ 		bo->flags &= ~AMDGPU_GEM_CREATE_CPU_GTT_USWC;
+ 
+-	bo->tbo.bdev = &adev->mman.bdev;
++	bo->tbo.bdev = &adev->mman.bdev;
++	trace_amdgpu_retirement_backing_observe(adev, "bo_init_enter", 0,
++						  bo->retirement_cookie, 0, 0,
++						  size, false);
+ 	if (bp->domain & (AMDGPU_GEM_DOMAIN_GWS | AMDGPU_GEM_DOMAIN_OA |
+ 			  AMDGPU_GEM_DOMAIN_GDS))
+ 		amdgpu_bo_placement_from_domain(bo, AMDGPU_GEM_DOMAIN_CPU);
+diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_vm_pt.c b/drivers/gpu/drm/amd/amdgpu/amdgpu_vm_pt.c
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu_vm_pt.c
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_vm_pt.c
+@@ -476,7 +476,16 @@
+ 	if (vm->root.bo)
+ 		bp.resv = vm->root.bo->tbo.base.resv;
+ 
+-	return amdgpu_bo_create_vm(adev, &bp, vmbo);
++	{
++		int r = amdgpu_bo_create_vm(adev, &bp, vmbo);
++
++		if (!r)
++			trace_amdgpu_retirement_backing_observe(adev, "pt_attach",
++					vm->tlb_fence_context, (*vmbo)->bo.retirement_cookie,
++					vm->root.bo ? vm->root.bo->retirement_cookie : 0,
++					level, bp.size, false);
++		return r;
++	}
+ }
+ 
+ /**
+@@ -540,8 +549,12 @@
+ 	if (!entry->bo)
+ 		return;
+ 
+-	amdgpu_vm_update_stats(entry, entry->bo->tbo.resource, -1);
+-	entry->bo->vm_bo = NULL;
++	trace_amdgpu_retirement_backing_observe(amdgpu_ttm_adev(entry->bo->tbo.bdev),
++			"pt_detach_enter", entry->vm->tlb_fence_context,
++			entry->bo->retirement_cookie, 0, 0,
++			entry->bo->tbo.base.size, false);
++	amdgpu_vm_update_stats(entry, entry->bo->tbo.resource, -1);
++	entry->bo->vm_bo = NULL;
+ 	ttm_bo_set_bulk_move(&entry->bo->tbo, NULL);
+ 
+ 	list_del(&entry->vm_status);
+diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_ttm.c b/drivers/gpu/drm/amd/amdgpu/amdgpu_ttm.c
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu_ttm.c
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_ttm.c
+@@ -728,8 +728,10 @@
+ /*
+  * TTM backend functions.
+  */
+-struct amdgpu_ttm_tt {
+-	struct ttm_tt	ttm;
++struct amdgpu_ttm_tt {
++	struct ttm_tt	ttm;
++	u64			retirement_cookie;
++	u64			bo_cookie;
+ 	struct drm_gem_object	*gobj;
+ 	u64			offset;
+ 	uint64_t		userptr;
+@@ -918,11 +920,14 @@
+ 		amdgpu_gart_bind(adev, gtt->offset, ttm->num_pages,
+ 				 gtt->ttm.dma_address, flags);
+ 	}
+-	gtt->bound = true;
+-}
+-
+-/*
+- * amdgpu_ttm_backend_bind - Bind GTT memory
++	gtt->bound = true;
++	trace_amdgpu_retirement_backing_observe(adev, "gart_bind_return", 0,
++			gtt->bo_cookie, gtt->retirement_cookie, gtt->offset,
++			(u64)ttm->num_pages << PAGE_SHIFT, true);
++}
++
++/*
++ * amdgpu_ttm_backend_bind - Bind GTT memory
+  *
+  * Called by ttm_tt_bind() on behalf of ttm_bo_handle_move_mem().
+  * This handles binding GTT memory to the device address space.
+@@ -983,12 +988,15 @@
+ 	gtt->offset = (u64)bo_mem->start << PAGE_SHIFT;
+ 	amdgpu_gart_bind(adev, gtt->offset, ttm->num_pages,
+ 			 gtt->ttm.dma_address, flags);
+-	gtt->bound = true;
+-	return 0;
+-}
+-
+-/*
+- * amdgpu_ttm_alloc_gart - Make sure buffer object is accessible either
++	gtt->bound = true;
++	trace_amdgpu_retirement_backing_observe(adev, "gart_bind_return", 0,
++			gtt->bo_cookie, gtt->retirement_cookie, gtt->offset,
++			(u64)ttm->num_pages << PAGE_SHIFT, true);
++	return 0;
++}
++
++/*
++ * amdgpu_ttm_alloc_gart - Make sure buffer object is accessible either
+  * through AGP or GART aperture.
+  *
+  * If bo is accessible through AGP aperture, then use AGP aperture
+@@ -1068,15 +1076,24 @@
+ 	struct amdgpu_device *adev = amdgpu_ttm_adev(bdev);
+ 	struct amdgpu_ttm_tt *gtt = ttm_to_amdgpu_ttm_tt(ttm);
+ 
+-	/* if the pages have userptr pinning then clear that first */
++	trace_amdgpu_retirement_backing_observe(adev, "tt_unbind_enter", 0,
++			gtt->bo_cookie, gtt->retirement_cookie, gtt->offset,
++			(u64)ttm->num_pages << PAGE_SHIFT, gtt->bound);
++	/* if the pages have userptr pinning then clear that first */
+ 	if (gtt->userptr) {
+-		amdgpu_ttm_tt_unpin_userptr(bdev, ttm);
+-	} else if (ttm->sg && drm_gem_is_imported(gtt->gobj)) {
++		amdgpu_ttm_tt_unpin_userptr(bdev, ttm);
++		trace_amdgpu_retirement_backing_observe(adev, "userptr_unpin_return", 0,
++			gtt->bo_cookie, gtt->retirement_cookie, gtt->offset,
++			(u64)ttm->num_pages << PAGE_SHIFT, gtt->bound);
++	} else if (ttm->sg && drm_gem_is_imported(gtt->gobj)) {
+ 		struct dma_buf_attachment *attach;
+ 
+ 		attach = gtt->gobj->import_attach;
+-		dma_buf_unmap_attachment(attach, ttm->sg, DMA_BIDIRECTIONAL);
+-		ttm->sg = NULL;
++		dma_buf_unmap_attachment(attach, ttm->sg, DMA_BIDIRECTIONAL);
++		ttm->sg = NULL;
++		trace_amdgpu_retirement_backing_observe(adev, "prime_unmap_return", 0,
++			gtt->bo_cookie, gtt->retirement_cookie, gtt->offset,
++			(u64)ttm->num_pages << PAGE_SHIFT, gtt->bound);
+ 	}
+ 
+ 	if (!gtt->bound)
+@@ -1086,8 +1103,11 @@
+ 		return;
+ 
+ 	/* unbind shouldn't be done for GDS/GWS/OA in ttm_bo_clean_mm */
+-	amdgpu_gart_unbind(adev, gtt->offset, ttm->num_pages);
+-	gtt->bound = false;
++	amdgpu_gart_unbind(adev, gtt->offset, ttm->num_pages);
++	gtt->bound = false;
++	trace_amdgpu_retirement_backing_observe(adev, "gart_unbind_return", 0,
++			gtt->bo_cookie, gtt->retirement_cookie, gtt->offset,
++			(u64)ttm->num_pages << PAGE_SHIFT, false);
+ }
+ 
+ static void amdgpu_ttm_backend_destroy(struct ttm_device *bdev,
+@@ -1098,8 +1118,11 @@
+ 	if (gtt->usertask)
+ 		put_task_struct(gtt->usertask);
+ 
+-	ttm_tt_fini(&gtt->ttm);
+-	kfree(gtt);
++	ttm_tt_fini(&gtt->ttm);
++	trace_amdgpu_retirement_backing_observe(amdgpu_ttm_adev(bdev),
++			"tt_destroy", 0, gtt->bo_cookie, gtt->retirement_cookie,
++			0, 0, gtt->bound);
++	kfree(gtt);
+ }
+ 
+ /**
+@@ -1202,7 +1225,9 @@
+ 	if (!gtt)
+ 		return NULL;
+ 
+-	gtt->gobj = &bo->base;
++	gtt->retirement_cookie = dma_fence_context_alloc(1);
++	gtt->bo_cookie = abo->retirement_cookie;
++	gtt->gobj = &bo->base;
+ 	if (adev->gmc.mem_partitions && abo->xcp_id >= 0)
+ 		gtt->pool_id = KFD_XCP_MEM_ID(adev, abo->xcp_id);
+ 	else
+@@ -1218,11 +1243,14 @@
+ 		kfree(gtt);
+ 		return NULL;
+ 	}
+-	return &gtt->ttm;
+-}
+-
+-/*
+- * amdgpu_ttm_tt_populate - Map GTT pages visible to the device
++	trace_amdgpu_retirement_backing_observe(adev, "tt_create", 0,
++			gtt->bo_cookie, gtt->retirement_cookie, 0,
++			(u64)gtt->ttm.num_pages << PAGE_SHIFT, false);
++	return &gtt->ttm;
++}
++
++/*
++ * amdgpu_ttm_tt_populate - Map GTT pages visible to the device
+  *
+  * Map the pages of a ttm_tt object to an address space visible
+  * to the underlying device.

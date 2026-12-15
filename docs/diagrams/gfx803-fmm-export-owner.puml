@@ -1,0 +1,34 @@
+@startuml
+title One allocation, two threads — FMM export ownership
+skinparam shadowing false
+skinparam sequenceMessageAlign center
+participant "Export thread" as E
+participant "Aperture lock" as L
+participant "Release thread" as R
+participant "Kernel export" as K
+group Original: stale attempt is possible
+E -> L: Lock and look up live handle
+E -> L: Unlock
+R -> L: Lock
+R -> R: Consume original handle
+R -> L: Unlock
+E -> K: Attempt export of old handle
+note over E,K
+  The original owner is no longer protected.
+  This is a stale attempt, not proof of a successful stale export.
+end note
+end
+group Corrected: one continuous interval
+E -> L: Lock and validate handle
+E -> K: Export while lock held
+K --> E: Return
+E -> L: Unlock
+R -> L: Lock
+R -> R: Consume original handle
+R -> L: Unlock
+end
+note over L,K
+  Same-aperture userspace serialization only.
+  Kernel backing, peer scope and DMA cessation remain separate.
+end note
+@enduml

@@ -1,0 +1,101 @@
+Subject: [EXCLUDED RFC] FMM export owner lifetime
+
+Retain the existing aperture lock across kernel export and refuse retired handles.
+Not a parent lifetime or physical retirement proof.
+
+diff --git a/projects/rocr-runtime/libhsakmt/src/fmm.c b/projects/rocr-runtime/libhsakmt/src/fmm.c
+--- a/projects/rocr-runtime/libhsakmt/src/fmm.c
++++ b/projects/rocr-runtime/libhsakmt/src/fmm.c
+@@ -4223,21 +4223,22 @@
+ 
+ 	pthread_mutex_lock(&aperture->fmm_mutex);
+ 	obj = vm_find_object_by_address_range(aperture, MemoryAddress);
+-	if (obj) {
+-		offset = VOID_PTRS_SUB(MemoryAddress, obj->start);
+-		if (offset + MemorySizeInBytes <= obj->size) {
+-			exportArgs.handle = obj->handles[0];
+-			exportArgs.flags = O_CLOEXEC;
+-			exportArgs.dmabuf_fd = 0;
+-		} else {
+-			obj = NULL;
+-		}
++	if (!obj || obj->retirement_error || !obj->handle_num || !obj->handles[0]) {
++		pthread_mutex_unlock(&aperture->fmm_mutex);
++		return HSAKMT_STATUS_INVALID_PARAMETER;
+ 	}
++	offset = VOID_PTRS_SUB(MemoryAddress, obj->start);
++	if (offset > obj->size || MemorySizeInBytes > obj->size - offset) {
++		pthread_mutex_unlock(&aperture->fmm_mutex);
++		return HSAKMT_STATUS_INVALID_PARAMETER;
++	}
++	exportArgs.handle = obj->handles[0];
++	exportArgs.flags = O_CLOEXEC;
++	exportArgs.dmabuf_fd = 0;
++
++	/* Keep the original handle owner locked through kernel export. */
++	r = hsakmt_ioctl(ctx->fd, AMDKFD_IOC_EXPORT_DMABUF, (void *)&exportArgs);
+ 	pthread_mutex_unlock(&aperture->fmm_mutex);
+-	if (!obj)
+-		return HSAKMT_STATUS_INVALID_PARAMETER;
+-
+-	r = hsakmt_ioctl(ctx->fd, AMDKFD_IOC_EXPORT_DMABUF, (void *)&exportArgs);
+ 	if (r)
+ 		return HSAKMT_STATUS_ERROR;
+ 
+@@ -4271,19 +4272,22 @@
+ 
+ 	pthread_mutex_lock(&aperture->fmm_mutex);
+ 	obj = vm_find_object_by_address(aperture, MemoryAddress, 0);
+-	pthread_mutex_unlock(&aperture->fmm_mutex);
+-	if (!obj)
+-		return HSAKMT_STATUS_INVALID_PARAMETER;
++	if (!obj || obj->retirement_error || !obj->handle_num || !obj->handles[0]) {
++		r = HSAKMT_STATUS_INVALID_PARAMETER;
++		goto out_unlock;
++	}
+ 
+ 	r = hsakmt_validate_nodeid(ctx, obj->node_id, &gpu_id);
+ 	if (r != HSAKMT_STATUS_SUCCESS)
+-		return r;
++		goto out_unlock;
+ 	if (!gpu_id && hsakmt_is_dgpu) {
+ 		/* Sharing non paged system memory. Use first GPU which was
+ 		 * used during allocation. See fmm_allocate_host_gpu()
+ 		 */
+-		if (!fmm_ctx->first_gpu_mem)
+-			return HSAKMT_STATUS_ERROR;
++		if (!fmm_ctx->first_gpu_mem) {
++			r = HSAKMT_STATUS_ERROR;
++			goto out_unlock;
++		}
+ 
+ 		gpu_id = fmm_ctx->first_gpu_mem->gpu_id;
+ 	}
+@@ -4291,9 +4295,12 @@
+ 	exportArgs.gpu_id = gpu_id;
+ 	exportArgs.flags = obj->mflags.Value;
+ 
++	/* Kernel export consumes the original handle, not a stale lookup. */
+ 	r = hsakmt_ioctl(ctx->fd, AMDKFD_IOC_IPC_EXPORT_HANDLE, (void *)&exportArgs);
+-	if (r)
+-		return HSAKMT_STATUS_ERROR;
++	if (r) {
++		r = HSAKMT_STATUS_ERROR;
++		goto out_unlock;
++	}
+ 
+ 	memcpy(SharedMemoryStruct->ShareHandle, exportArgs.share_handle,
+ 			sizeof(SharedMemoryStruct->ShareHandle));
+@@ -4301,8 +4308,11 @@
+ 	SharedMemoryStruct->SizeInPages = (HSAuint32) (SizeInBytes >> PAGE_SHIFT);
+ 	SharedMemoryStruct->ExportGpuId = gpu_id;
+ 
+-	return HSAKMT_STATUS_SUCCESS;
++	r = HSAKMT_STATUS_SUCCESS;
++out_unlock:
++	pthread_mutex_unlock(&aperture->fmm_mutex);
++	return r;
+ }
+ 
+ HSAKMT_STATUS hsakmt_fmm_register_shared_memory(HsaKFDContext *ctx,
+ 						const HsaSharedMemoryHandle *SharedMemoryHandle,

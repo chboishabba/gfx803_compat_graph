@@ -1,0 +1,10 @@
+case,shape,k,dtype,reviewed_median_ms,reviewed_min_ms,values_ok,indices_ok,warmups,timed_iterations,reference,november_unpatched_median_ms,comparison_scope
+0,2x4,2,float32,0.0816,0.0565,True,True,5,50,ordered-fp32,,no successful historical baseline
+1,2048x64,8,float32,0.1197,0.1166,True,True,5,50,ordered-fp32,,no successful historical baseline
+2,2048x128,8,float16,0.1440,,True,True,10,50,same-dtype-multiset,0.1456,historical cross-run
+3,1x151936,50,float32,0.4224,,True,True,10,50,same-dtype-multiset,0.429,historical cross-run
+4,32x151936,50,float32,5.6047,5.3109,True,True,5,50,ordered-fp32,,no successful historical baseline
+5,32x151936,50,float16,3.2123,3.1221,True,True,5,50,ordered-fp32,3.7567,historical cross-run
+6,1000000,10,float32,1.8696,,True,True,10,50,same-dtype-multiset,2.0603,historical cross-run
+7,1000000,1000,float32,1.8373,,True,True,10,50,same-dtype-multiset,2.1426,historical cross-run
+8,16000000,100,float32,12.8216,,True,True,10,50,same-dtype-multiset,15.0219,historical cross-run

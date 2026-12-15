@@ -1,0 +1,233 @@
+Subject: [EXCLUDED RFC, NOT FOR DEPLOYMENT] VT-d: consume checked legacy drain without duplicate unchecked detach
+
+Apply after gfx803-vtd-pre-detach-completion-candidate.patch. The fallible
+callback now consumes its exact checked context and original attachment on
+the positive path, rather than reentering ordinary blocking-domain attach.
+The generic bookkeeping follows the driver success before the final BME
+postcheck. No new active caller. This does NOT establish independent QI
+lifetime, bounded fault ownership, mandatory teardown containment or physical
+DMA cessation. Do not stage or deploy; retain existing compiled profiles.
+
+diff --git a/drivers/iommu/iommu.c b/drivers/iommu/iommu.c
+--- a/drivers/iommu/iommu.c
++++ b/drivers/iommu/iommu.c
+@@ -4150,16 +4150,15 @@
+ 		return ret;
+ 	/* Complete the checked drain with the original domain still attached.
+ 	 * Failure cannot reach the ordinary detach in this call. */
+-	ret = ops->terminal_dma_drain(dev, false);
+-	if (ret)
+-		return ret;
+-	if (pci_read_config_word(pdev, PCI_COMMAND, &command) ||
+-	    command == U16_MAX || (command & PCI_COMMAND_MASTER))
+-		return -EIO;
+-	ret = __iommu_attach_device(group->blocking_domain, dev,
+-				    group->domain);
+-	if (ret)
+-		return ret;
++	ret = ops->terminal_dma_drain(dev, false);
++	if (ret)
++		return ret;
++	/* The checked driver operation has completed its native detach.
++	 * Do not reenter the ordinary void invalidation path. The original
++	 * default domain remains the group's DMA-API owner for old unmaps.
++	 */
++	dev->iommu->attach_deferred = 0;
++	trace_attach_device_to_domain(dev);
+ 	gdev->blocked = true;
+ 	gdev->terminal_blocked = true;
+ 	group->recovery_cnt++;
+diff --git a/drivers/iommu/intel/iommu.c b/drivers/iommu/intel/iommu.c
+--- a/drivers/iommu/intel/iommu.c
++++ b/drivers/iommu/intel/iommu.c
+@@ -2829,74 +2829,111 @@
+ 	struct dmar_domain *domain;
+ 	struct iommu_domain_info *owner;
+ 	struct context_entry *context;
+-	struct qi_desc desc = {};
+-	u16 did;
+-	int ret;
+-
+-	if (!dev_is_pci(dev) || dev_is_real_dma_subdevice(dev))
+-		return -EOPNOTSUPP;
+-	info = dev_iommu_priv_get(dev);
+-	if (!info || !info->iommu)
+-		return -ENODEV;
+-	iommu = info->iommu;
+-	qi = iommu->qi;
+-	if (sm_supported(iommu) || info->ats_enabled || info->pasid_enabled ||
+-	    info->pri_enabled || !qi || !cap_read_drain(iommu->cap) ||
+-	    !cap_write_drain(iommu->cap))
+-		return -EOPNOTSUPP;
+-	ret = intel_terminal_dma_ready(iommu, qi);
+-	if (ret)
+-		return ret;
+-	/* Keep the actual attached reference and its DID through both QI
+-	 * completions. An absent context is not a fresh initial receipt.
+-	 * Do not clear its identity or detach on an error. */
+-	domain = info->domain;
+-	if (!domain || !info->domain_attached ||
+-	    domain->domain.type != IOMMU_DOMAIN_DMA)
+-		return -EOPNOTSUPP;
+-	owner = xa_load(&domain->iommu_array, iommu->seq_id);
+-	if (!owner)
+-		return -ESTALE;
+-	did = owner->did;
+-	spin_lock(&iommu->lock);
+-	context = iommu_context_addr(iommu, info->bus, info->devfn, 0);
+-	if (!context || !context_present(context) ||
+-	    context_domain_id(context) != did) {
+-		spin_unlock(&iommu->lock);
+-		return -ESTALE;
+-	}
+-	if (!validate_only) {
+-		context_clear_present(context);
+-		__iommu_flush_cache(iommu, context, sizeof(*context));
+-	}
+-	spin_unlock(&iommu->lock);
+-	if (validate_only)
+-		return 0;
+-	ret = intel_terminal_dma_context_cleared(info, iommu, domain,
+-						context, did);
+-	if (ret)
+-		return ret;
+-
+-	/* Use one descriptor per submission: the legacy QI fault handler
+-	 * associates IQE with the submission's first descriptor index. */
+-	desc.qw0 = QI_CC_GRAN(DMA_CCMD_GLOBAL_INVL) | QI_CC_TYPE;
+-	ret = qi_submit_sync(iommu, &desc, 1, 0);
+-	if (ret)
+-		return ret;
+-	ret = intel_terminal_dma_ready(iommu, qi);
+-	if (ret)
+-		return ret;
+-	ret = intel_terminal_dma_context_cleared(info, iommu, domain,
+-						context, did);
+-	if (ret)
+-		return ret;
+-	qi_desc_iotlb(iommu, 0, 0, 0, DMA_TLB_GLOBAL_FLUSH, &desc);
+-	ret = qi_submit_sync(iommu, &desc, 1, 0);
+-	if (ret)
+-		return ret;
+-	ret = intel_terminal_dma_ready(iommu, qi);
+-	return ret ? ret : intel_terminal_dma_context_cleared(info, iommu, domain,
+-						context, did);
++	struct qi_desc desc = {};
++	unsigned long flags;
++	u16 did, command;
++	int ret;
++
++	if (!dev_is_pci(dev) || dev_is_real_dma_subdevice(dev))
++		return -EOPNOTSUPP;
++	info = dev_iommu_priv_get(dev);
++	if (!info || !info->iommu)
++		return -ENODEV;
++	iommu = info->iommu;
++	qi = iommu->qi;
++	if (sm_supported(iommu) || info->ats_enabled || info->pasid_enabled ||
++	    info->pri_enabled || !qi || !cap_read_drain(iommu->cap) ||
++	    !cap_write_drain(iommu->cap))
++		return -EOPNOTSUPP;
++	ret = intel_terminal_dma_ready(iommu, qi);
++	if (ret)
++		return ret;
++	/* Keep the actual attached reference and its DID through both QI
++	 * completions. An absent context is not a fresh initial receipt.
++	 * Do not clear its identity or detach on an error. */
++	domain = info->domain;
++	if (!domain || !info->domain_attached ||
++	    domain->domain.type != IOMMU_DOMAIN_DMA)
++		return -EOPNOTSUPP;
++	owner = xa_load(&domain->iommu_array, iommu->seq_id);
++	if (!owner)
++		return -ESTALE;
++	did = owner->did;
++	spin_lock(&iommu->lock);
++	context = iommu_context_addr(iommu, info->bus, info->devfn, 0);
++	if (!context || !context_present(context) ||
++	    context_domain_id(context) != did) {
++		spin_unlock(&iommu->lock);
++		return -ESTALE;
++	}
++	if (!validate_only) {
++		context_clear_present(context);
++		__iommu_flush_cache(iommu, context, sizeof(*context));
++	}
++	spin_unlock(&iommu->lock);
++	if (validate_only)
++		return 0;
++	ret = intel_terminal_dma_context_cleared(info, iommu, domain,
++						context, did);
++	if (ret)
++		return ret;
++
++	/* Use one descriptor per submission: the legacy QI fault handler
++	 * associates IQE with the submission's first descriptor index. */
++	desc.qw0 = QI_CC_GRAN(DMA_CCMD_GLOBAL_INVL) | QI_CC_TYPE;
++	ret = qi_submit_sync(iommu, &desc, 1, 0);
++	if (ret)
++		return ret;
++	ret = intel_terminal_dma_ready(iommu, qi);
++	if (ret)
++		return ret;
++	ret = intel_terminal_dma_context_cleared(info, iommu, domain,
++						context, did);
++	if (ret)
++		return ret;
++	qi_desc_iotlb(iommu, 0, 0, 0, DMA_TLB_GLOBAL_FLUSH, &desc);
++	ret = qi_submit_sync(iommu, &desc, 1, 0);
++	if (ret)
++		return ret;
++	ret = intel_terminal_dma_ready(iommu, qi);
++	if (ret)
++		return ret;
++	ret = intel_terminal_dma_context_cleared(info, iommu, domain,
++						context, did);
++	if (ret)
++		return ret;
++
++	/* The caller excludes publication and owns the original device.
++	 * Complete the exact cleared context rather than calling the ordinary
++	 * alias iterator and issuing a second unchecked invalidation.
++	 * Remapper lifetime and mandatory failure ownership are still external
++	 * prerequisites: this candidate is deliberately not deployable.
++	 */
++	if (pci_read_config_word(to_pci_dev(dev), PCI_COMMAND, &command) ||
++	    command == U16_MAX || (command & PCI_COMMAND_MASTER))
++		return -EIO;
++	spin_lock(&iommu->lock);
++	if (iommu_context_addr(iommu, info->bus, info->devfn, 0) != context ||
++	    context_present(context) || context_domain_id(context) != did) {
++		spin_unlock(&iommu->lock);
++		return -ESTALE;
++	}
++	context_clear_entry(context);
++	__iommu_flush_cache(iommu, context, sizeof(*context));
++	spin_unlock(&iommu->lock);
++
++	/* The admitted legacy scope has no ATS, PASID or PRI. Reuse the
++	 * original software detach owners, without domain_context_clear().
++	 */
++	iopf_for_domain_remove(&domain->domain, dev);
++	cache_tag_unassign_domain(domain, dev, IOMMU_NO_PASID);
++	info->domain_attached = false;
++	spin_lock_irqsave(&domain->lock, flags);
++	list_del(&info->link);
++	spin_unlock_irqrestore(&domain->lock, flags);
++	domain_detach_iommu(domain, iommu);
++	info->domain = NULL;
++	return 0;
+ }
+ 
+ static int blocking_domain_attach_dev(struct iommu_domain *domain,
+diff --git a/include/linux/iommu.h b/include/linux/iommu.h
+--- a/include/linux/iommu.h
++++ b/include/linux/iommu.h
+@@ -695,4 +695,7 @@
+ struct iommu_ops {
++	/* validate_only never changes the attachment. A successful commit
++	 * consumes the exact checked native attachment without ordinary attach.
++	 */
+ 	int (*terminal_dma_drain)(struct device *dev, bool validate_only);
+ 	bool (*capable)(struct device *dev, enum iommu_cap);
+ 	void *(*hw_info)(struct device *dev, u32 *length,
