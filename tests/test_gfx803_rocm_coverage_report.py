@@ -187,6 +187,57 @@ class CoverageReportTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 mod.aggregate(self.catalog(),[],operator_receipts=[f])
 
+    def test_reviewed_followup_joins_only_exact_artifact_and_original_partition(self):
+        directory=ROOT/"docs/receipts"
+        prior=directory/"gfx803_topk_reviewed_publication_operator_20261214.json"
+        follow=directory/"gfx803_topk_reviewed_followup_20261215/operator.json"
+        for paths in ([prior,follow],[follow,prior]):
+            data=mod.aggregate(self.catalog(),[],operator_receipts=paths)
+            op=data["layers"]["pytorch-opinfo"]
+            rows=op["operator_reported_observations"]
+            f=next(x for x in rows if x["schema"].endswith("followup.operator.v1"))
+            self.assertEqual(f["combined_reported_case_ids"],list(range(9)))
+            self.assertEqual(f["qualified_cases"],[0,1,4,5])
+            self.assertEqual([x["warmups"] for x in f["combined_campaign_protocols"]],[10,5])
+            self.assertFalse(f["complete_schaka_benchmark"])
+            self.assertFalse(f["matched_nine_case_ab"])
+            self.assertFalse(f["raw_plan_and_acceptance_retrieved"])
+            self.assertFalse(f["physical_retirement_certified"])
+            self.assertEqual(op["passed_opinfo"],1583)
+            self.assertFalse(data["release_admitted"])
+        data=mod.aggregate(self.catalog(),[],operator_receipts=[follow])
+        f=data["layers"]["pytorch-opinfo"]["operator_reported_observations"][0]
+        self.assertNotIn("combined_reported_case_ids",f)
+
+    def test_reviewed_followup_negative_controls(self):
+        directory=ROOT/"docs/receipts"
+        prior=directory/"gfx803_topk_reviewed_publication_operator_20261214.json"
+        follow=directory/"gfx803_topk_reviewed_followup_20261215/operator.json"
+        with tempfile.TemporaryDirectory() as td:
+            path=Path(td)/"followup.json"
+            for key in ("physical_retirement_certified","release_admitted","matched_nine_case_ab"):
+                row=json.loads(follow.read_text())
+                row[key]=True
+                path.write_text(json.dumps(row))
+                with self.assertRaises(ValueError):
+                    mod.aggregate(self.catalog(),[],operator_receipts=[prior,path])
+            row=json.loads(follow.read_text())
+            row["cases"][0]["indices_ok"]=False
+            path.write_text(json.dumps(row))
+            with self.assertRaises(ValueError):
+                mod.aggregate(self.catalog(),[],operator_receipts=[prior,path])
+            row=json.loads(follow.read_text())
+            row["cases"][0]["shape"]="3x4"
+            path.write_text(json.dumps(row))
+            with self.assertRaises(ValueError):
+                mod.aggregate(self.catalog(),[],operator_receipts=[prior,path])
+            row=json.loads(follow.read_text())
+            row["hip_member_sha256"]="f"*64
+            path.write_text(json.dumps(row))
+            result=mod.aggregate(self.catalog(),[],operator_receipts=[prior,path])
+            self.assertNotIn("combined_reported_case_ids",
+                result["layers"]["pytorch-opinfo"]["operator_reported_observations"][1])
+
     def test_source_compiles(self):
         compile(SRC.read_text(),str(SRC),"exec")
 
