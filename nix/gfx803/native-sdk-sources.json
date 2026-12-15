@@ -1,0 +1,37 @@
+{
+  "schema": "gfx803.native-sdk-source-candidate.v1",
+  "source_scope": "prospective TheRock release/therock-10.1 source snapshot; not provenance of the imported Schaka base image",
+  "therock": {
+    "repo": "ROCm/TheRock",
+    "rev": "b324869fb3116353ac7eec5e6926aa3d452ac987",
+    "tree": "0398f2a7a23a32dd540cc6f98971491a0014324a",
+    "compiler_recipe_blob": "302aaad85a55efce4de8bd6e99b7680702d564ec",
+    "llvm_pre_hook_blob": "8710029f65ab237dd3cf1dc65644bd0b9138f7c9",
+    "comgr_pre_hook_blob": "be8ed9d54bf76bf48f3825425ca2c020227c5755"
+  },
+  "sources": {
+    "llvm": {
+      "repo": "ROCm/llvm-project",
+      "rev": "d6f6cb691863e9258034ab48c1dfce21689d5606",
+      "device_libraries": "amd/device-libs",
+      "comgr": "amd/comgr",
+      "hipcc": "amd/hipcc",
+      "oclc_targets_blob": "2becd598564e982b59946eb17f67917efccafbe0"
+    },
+    "spirv": {
+      "repo": "ROCm/SPIRV-LLVM-Translator",
+      "rev": "4fd57e737272d1a9077a7ff874961bbc82af2024"
+    },
+    "rocmCmake": {
+      "repo": "ROCm/rocm-cmake",
+      "rev": "10155d7272ea1bf79f6b5a9dbc339657af1aa372"
+    },
+    "systems": {
+      "repo": "ROCm/rocm-systems",
+      "rev": "7da43026e4f2ef7600433c38c820732f7a205d22"
+    }
+  },
+  "imported_binary_equivalence": false,
+  "gpu_executed": false,
+  "release_admitted": false
+}
