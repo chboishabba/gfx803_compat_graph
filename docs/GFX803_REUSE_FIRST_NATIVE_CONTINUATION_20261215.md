@@ -332,3 +332,82 @@ owners, and its optional inputs cannot override those owners.
 
 See [native physical transaction](GFX803_PHYSICAL_TRANSACTION_20261210.md#native-detach-and-remapper-destruction--15-december-framework-continuation).
 No published runtime replacement, release promotion, GPU run or reboot.
+
+
+## 15 December — exact source acquisition and compiler selection (current)
+
+[Prospective source plan](../nix/gfx803/prospective-source-plan.json)
+binds all eight original Schaka component pins; the reviewed torch and
+original Triton pair are preserved. Release branch/tag tips were read on
+15 December. This is NOT historical imported-image provenance.
+
+The pinned Nixpkgs (5b2c2d84) fetchgit defaults fetchSubmodules to true,
+whereas nix-prefetch-git defaults it to false. All relevant factory
+fetch modes now explicitly agree with the acquisition helper.
+[Resumable source acquisition](../scripts/gfx803_native_source_hashes.py)
+validates returned URL, commit, recursive SHA256 and checkout mode,
+checkpoints each complete fetch, reuses identical acquisition rows and
+projects the completed Git inventory into factory inputs. It covers 16
+core Git acquisition keys and 14 CGet keys with the optional CGet plan
+(one SDK/system identity is shared). It has not been run against Nix;
+no Nix fetch hashes have been fabricated. A complete Git checkpoint is
+not a complete dependency archive or Python wheel lock.
+
+[Native SDK](../nix/gfx803/native-sdk.nix) now materializes selected
+compiler, device-library, COMGR, HIPCC and ROCm CMake payloads, including
+tool aliases, headers and package configs. Explicit useNativeSdk in
+[native-factory.nix](../nix/gfx803/native-factory.nix) connects that
+prospective compiler subset to ROCr/CLR, math libraries, SGEMM and the
+composed framework prefix. This path does not fall back to the imported
+compiler; the native subset and ancillary closure remain unbuilt.
+The final loader audit now checks COMGR ownership. Historical imported
+compiler equivalence and full TheRock host runtime coverage remain open.
+
+The original [MIOpen](../nix/gfx803/miopen-dependency-inputs.json) and
+[MIGraphX](../nix/gfx803/migraphx-dependency-inputs.json) retained
+requirements each have eight entries after Schaka's exclusions.
+[CGet source owners](../nix/gfx803/native-cget-sources.json) pin the
+original MIOpen ROCm recipe catalog, observed MIGraphX rbuild/catalog
+owners, and the direct Git requirements. The catalog supplies exact
+bzip2 1.0.8 and SQLite 3.50.4 archive SHA256 and original CMake recipe
+blobs. [Native CGet base](../nix/gfx803/native-cget-base.nix) builds
+these two archive candidates, exposed through the factory. Other
+CGet transitive resolution, rbuild/cget Python dependencies, MIGraphX
+Eigen 5.0.1 archive hash and actual dependency-prefix assembly remain
+open. Do not treat the catalog pin as a completed CGet dependency lock.
+
+ORT's [44 original archive declarations](../nix/gfx803/ort-dependency-inputs.json)
+are retained, including original SHA1s. [Archive mirror](../nix/gfx803/native-ort-mirror.nix)
+and [binding helper](../scripts/gfx803_ort_offline.py) select a prospective
+Linux subset (23 archives), validate original deps.txt identity and
+selected archive bytes, rewrite URLs to local paths, and deliberately
+leave unselected archive paths absent. No external source-directory
+override except Schaka's existing exact Eigen checkout. This keeps the
+original ORT PATCH_COMMAND steps, unlike FETCHCONTENT_SOURCE_DIR
+overrides. Actual active archive coverage and native build remain open.
+
+[CPU receipt](receipts/gfx803_native_source_acquisition_cpu_20261215.json):
+9/9 local fixture methods passed, tested blob hashes match the committed
+helper/test files. A separate CMake 3.31 synthetic archive fixture
+confirmed local SHA1-checked FetchContent still executes PATCH_COMMAND.
+No Nix available; direct clone failed DNS. No Nix evaluation, source
+hash fetch, compilation, native closure or physical GPU qualification.
+
+### Updated remaining controlling cut
+
+| Priority | Owner | Remaining |
+| --- | --- | --- |
+| P0 | Native recovery | All three physical cuts, mandatory original-owner failure disposition, fresh restoration. No new kernel implementation in this tranche. |
+| P0 | ROCm SDK | Native selection source-written; acquire exact fetch hashes, evaluate/compile subset, close ancillary/full SDK dependencies and historical provenance. |
+| P0 | ROCr/CLR, SGEMM, math libraries | Exact source acquisition, complete dependency builds and actual native qualification. |
+| P0 | MIOpen/MIGraphX | Direct requirements and catalog identities retained, original bzip2/SQLite build candidates written; remaining transitive locks, full offline prefix build and qualification open. |
+| P0 | Triton | Exact source pin; native LLVM and wheel build pending. |
+| P0 | Remaining frameworks | ORT archive owner binding implemented; remaining Python/dependency locks, all native wheels and ABI acceptance open. |
+| P0 | Final assembly | Selected compiler path source-written; actual build/import/loader closure open. |
+| P1 | Original compatibility | Reuse retained suites, classify actual failures. No redundant TopK runs. |
+| P1 | Distribution | Independent clean-client restore and rollback. |
+| P1 | Consolidated testing | Native build and appropriate physical acceptance. |
+| External | Schaka | Maintainer review; no contact. |
+
+No publication, activation, host fallback, GPU command, CI request or
+reboot. The published reviewed wheel remains unchanged.
