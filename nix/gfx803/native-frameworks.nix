@@ -4,6 +4,7 @@
 { pkgs, sourcePlan, sourceHashes, buildPrefix, buildPython,
   eigenRev ? "1d8b82b0740839c0de7f1242a3585e3390ff5f33", eigenHash,
   ortExtraArchiveNames ? [], extraBuildInputs ? [], buildPythonLock ? null,
+  buildPythonByComponent ? {}, buildPythonLocks ? {},
   buildJobs ? 2 }:
 let
   lib = pkgs.lib;
@@ -50,15 +51,19 @@ let
     && plan.source_revision == donorRev
     && plan.sources.PYTORCH_REF.rev == torchRev
     && eigenRev == "1d8b82b0740839c0de7f1242a3585e3390ff5f33"
+    && lib.all (k: lib.elem k [ "pytorch" "torchvision" "torchaudio" "ort" "vllm" ]) (builtins.attrNames buildPythonByComponent)
+    && lib.all (k: lib.elem k [ "pytorch" "torchvision" "torchaudio" "ort" "vllm" ]) (builtins.attrNames buildPythonLocks)
     && builtins.isInt buildJobs && buildJobs > 0;
 
   mk = component: torch:
     let recipeDonor = if component == "pytorch" then review else donor;
         src = source component;
         needsTorch = torch != null;
+        selectedPython = buildPythonByComponent.${component} or buildPython;
+        selectedLock = buildPythonLocks.${component} or buildPythonLock;
     in pkgs.runCommand "gfx803-${component}-native-wheel-candidate" {
       nativeBuildInputs = (with pkgs; [ bash coreutils findutils git gnugrep gnused gawk
-        patch cmake ninja gnumake ccache pkg-config binutils stdenv.cc ]) ++ [ buildPython ];
+        patch cmake ninja gnumake ccache pkg-config binutils stdenv.cc ]) ++ [ selectedPython ];
       buildInputs = (with pkgs; [ openblas libdrm libjpeg libpng freetype ffmpeg libsndfile protobuf ])
         ++ extraBuildInputs;
       dontStrip = true;
@@ -66,7 +71,7 @@ let
     } ''
       set -euo pipefail
       export HOME="$TMPDIR" CCACHE_DIR="$TMPDIR/ccache"
-      export PATH="${buildPython}/bin:$PATH"
+      export PATH="${selectedPython}/bin:$PATH"
       export PYTHONNOUSERSITE=1 PIP_NO_INDEX=1 PIP_DISABLE_PIP_VERSION_CHECK=1
       export PYTHONDONTWRITEBYTECODE=1
       export CUDA_VISIBLE_DEVICES="" HIP_VISIBLE_DEVICES="" ROCR_VISIBLE_DEVICES=""
@@ -76,8 +81,8 @@ let
       unset LD_PRELOAD LD_AUDIT LD_LIBRARY_PATH PYTHONPATH
       python3 -c 'import sys; assert sys.version_info[:2] == (3,12)'
       mkdir -p "$out/wheels" "$out/share/gfx803"
-      ${buildPython}/bin/python ${../../scripts/gfx803_python_closure.py} --snapshot \
-        ${lib.optionalString (buildPythonLock != null) "--expect ${buildPythonLock}"} \
+      ${selectedPython}/bin/python ${../../scripts/gfx803_python_closure.py} --snapshot \
+        ${lib.optionalString (selectedLock != null) "--expect ${selectedLock}"} \
         --out "$out/share/gfx803/build-python-inputs.json"
       cp -R --no-preserve=mode,ownership "${src}" "$TMPDIR/source"
       chmod -R u+w "$TMPDIR/source"
