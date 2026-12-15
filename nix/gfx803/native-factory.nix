@@ -46,7 +46,13 @@ let
     nativeBlas = libraries.rocblas;
     nativeSolver = libraries.rocsolver;
   };
-  owners = ancillary // {
+  systemsAncillary = if !useNativeSdk then {} else import ./native-systems-ancillary.nix {
+    inherit pkgs sourcePlan buildJobs;
+    systemsHash = sourceHashes.systems;
+    compilerRoot = nativeCompilerRoot;
+    nativeRuntime = runtime.candidate;
+  };
+  owners = ancillary // systemsAncillary // {
     runtime = runtime.candidate;
     inherit (libraries) rocblas miopen rocsolver;
   };
@@ -121,7 +127,7 @@ assert finalPython == null || frameworkInputs != null;
   tritonPatchedSource = triton.patchedSource;
   tritonLLVM = triton.llvm;
   tritonWheel = triton.wheel;
-  inherit libraryPrefix ancillary;
+  inherit libraryPrefix ancillary systemsAncillary;
 } // (if migraphx == null then {} else { inherit migraphx frameworkPrefix; })
   // (if frameworks == null then {} else frameworks)
   // (if final == null then {} else { runtimeCandidate = final; })

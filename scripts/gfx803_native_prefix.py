@@ -20,6 +20,8 @@ FAMILIES = {
     'rocfft': ('librocfft',), 'hipfft': ('libhipfft',),
     'rocsparse': ('librocsparse',), 'hipsparse': ('libhipsparse',),
     'hipblas': ('libhipblas',), 'hipsolver': ('libhipsolver',),
+    'rocmCore': ('librocm-core',), 'amdsmi': ('libamd_smi',),
+    'rocmSmi': ('librocm_smi64',), 'rocminfo': (),
 }
 
 
@@ -74,7 +76,7 @@ def compose(base, components, out):
         selected[rel] = ('bootstrap', p)
     for owner, root in owners.items():
         for rel, p in walk(root):
-            if rel.parts[0] not in ('bin', 'include', 'lib', 'lib64', 'libexec', 'llvm', 'share', 'amdgcn') or rel.parts[:2] == ('share', 'gfx803'):
+            if rel.parts[0] not in ('bin', 'include', 'lib', 'lib64', 'libexec', 'llvm', 'share', 'amdgcn', '.info') or rel.parts[:2] == ('share', 'gfx803'):
                 continue
             require(p.is_relative_to(root), 'native output escaped owner: ' + str(p))
             for other in owners.keys() - {owner}:
@@ -85,7 +87,8 @@ def compose(base, components, out):
     for owner, root in owners.items():
         header = {'rocprim': 'include/rocprim/rocprim.hpp',
                   'hipblasCommon': 'include/hipblas-common/hipblas-common.h',
-                  'hipcub': 'include/hipcub/hipcub.hpp', 'rocthrust': 'include/thrust/host_vector.h'}.get(owner)
+                  'hipcub': 'include/hipcub/hipcub.hpp', 'rocthrust': 'include/thrust/host_vector.h',
+                  'rocminfo': 'bin/rocminfo'}.get(owner)
         alias = Path(header) if header else Path('lib') / (FAMILIES[owner][0] + '.so')
         require(alias in selected and selected[alias][0] == owner, 'missing selected library alias: ' + str(alias))
     out.mkdir(parents=True, exist_ok=True)

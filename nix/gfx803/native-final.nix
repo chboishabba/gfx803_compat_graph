@@ -53,7 +53,7 @@ PY
   find -L "${prefix}" -name 'migraphx.cpython-312-*.so' -type f > "$TMPDIR/mig-modules"
   test -s "$TMPDIR/mig-modules"
   migDirs="$(while IFS= read -r file; do dirname "$file"; done < "$TMPDIR/mig-modules" | sort -u | paste -sd:)"
-  export PYTHONPATH="$out/site:$migDirs:${prefix}/lib"
+  export PYTHONPATH="$out/site:$migDirs:${prefix}/lib:${prefix}/share/amd_smi"
   export LD_LIBRARY_PATH="${prefix}/lib:$out/site/torch/lib"
   # Schaka final-vllm.sh explicitly installs only common requirements,
   # not the unqualified ROCm extras. Check this exact transitive scope.
@@ -72,6 +72,9 @@ assert not torch.cuda.is_initialized()
 assert torch.version.hip is not None
 import torchvision, torchaudio, onnxruntime as ort, migraphx, triton, vllm
 assert 'MIGraphXExecutionProvider' in ort.get_available_providers()
+import amdsmi
+if 'amdsmi' in owners:
+    assert pathlib.Path(amdsmi.__file__).resolve().is_relative_to(pathlib.Path(owners['amdsmi']).resolve()), amdsmi.__file__
 assert not torch.cuda.is_initialized()
 for module in (torch, torchvision, torchaudio, ort, triton, vllm):
     assert pathlib.Path(module.__file__).resolve().is_relative_to(root / 'site'), module.__file__
@@ -96,9 +99,13 @@ for owner in ("rocrand", "hiprand", "rocfft", "hipfft", "rocsparse", "hipsparse"
     stem = "lib" + owner
     if owner in owners:
         families[stem] = owner
+for stem, owner in (("librocm-core", "rocmCore"), ("libamd_smi", "amdsmi"), ("librocm_smi64", "rocmSmi")):
+    if owner in owners:
+        families[stem] = owner
 required = {"runtime", "rocblas", "miopen", "rocsolver", "migraphx", "shim"}
 ancillary = {"rocrand", "rocprim", "hiprand", "hipblasCommon", "hipcub", "rocthrust",
-             "rocfft", "hipfft", "rocsparse", "hipsparse", "hipblas", "hipsolver"}
+             "rocfft", "hipfft", "rocsparse", "hipsparse", "hipblas", "hipsolver",
+             "rocmCore", "amdsmi", "rocminfo", "rocmSmi"}
 assert set(owners) in (required, required | ancillary)
 targets = [out / "site/torch/lib/libtorch_hip.so", prefix / "lib/libmigraphx.so",
            prefix / "lib/libgfx803_sgemm_shim.so"]
@@ -107,9 +114,9 @@ modules = sorted(owners["migraphx"].rglob("migraphx.cpython-312-*.so"))
 assert providers, "missing ORT MIGraphX provider ELF"
 assert modules, "missing MIGraphX Python ELF"
 targets += providers + modules
-for owner in ancillary & owners.keys():
-    if "lib" + owner in families:
-        targets.append(owners[owner] / "lib" / ("lib" + owner + ".so"))
+for stem, owner in families.items():
+    if owner in ancillary and owner in owners:
+        targets.append(owners[owner] / "lib" / (stem + ".so"))
 rows = {}
 for target in targets:
     assert target.is_file()
