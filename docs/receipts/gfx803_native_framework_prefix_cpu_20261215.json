@@ -1,0 +1,28 @@
+{
+  "date": "2026-12-15",
+  "scope": "local CPU fixture tests; no CI",
+  "command": "GFX803_FRAMEWORK_DONOR=/tmp/gfx803-framework/donor python -m unittest discover -s tests -v (isolated exact mirrors)",
+  "tests": 11,
+  "passed": 11,
+  "elapsed_seconds": 0.055,
+  "source_git_blobs": {
+    "scripts/gfx803_native_prefix.py": "7b9e1c25ca9164a176d31ecc986092e8fd203eb8",
+    "tests/test_gfx803_native_prefix.py": "456a2ea217a08ebd5dc5e74cc7d944ff98aabe4f",
+    "scripts/gfx803_native_framework_recipe.py": "1be54093bd7e33ff7f9fdc2d76793d855c1d393b",
+    "tests/test_gfx803_native_framework_recipe.py": "c21f13920f7653004e396b23b1d9e7c29c24358d"
+  },
+  "exact_donor_shell_checks": 5,
+  "donor_git_blobs": {
+    "pytorch.sh": "ce9dc5cedc2b9389ed9b68e8556bb03e812e1134",
+    "torch-companion.sh": "88531fd58c021d139dd8e8036c0a3abcdf6d95bf",
+    "ort.sh": "188fafb8661e4433bf257aa4b181d5caf6e84de6",
+    "vllm.sh": "43c0b2507fff312a8ad4993b871beb50b36173af"
+  },
+  "limitations": [
+    "synthetic wheel archive and prefix ownership fixtures",
+    "donor shell bytes checked; original source patch application not run",
+    "Nix unavailable; no evaluation, compilation, native import or GPU execution",
+    "no physical recovery witness"
+  ],
+  "release_admitted": false
+}
