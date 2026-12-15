@@ -30,6 +30,8 @@ let
       set -euo pipefail
       export HOME="$TMPDIR" CMAKE_POLICY_VERSION_MINIMUM=3.5
       export ROCM_PATH="${view}" HIP_PATH="${view}"
+      export HIP_CLANG_PATH="${view}/llvm/bin" HIP_PLATFORM=amd
+      export PATH="${view}/bin:$HIP_CLANG_PATH:$PATH"
       export CC="${sdk}/llvm/bin/clang" CXX="${sdk}/llvm/bin/clang++"
       export CUDA_VISIBLE_DEVICES="" HIP_VISIBLE_DEVICES="" ROCR_VISIBLE_DEVICES=""
       export PYTHONNOUSERSITE=1 PIP_NO_INDEX=1
@@ -116,6 +118,8 @@ assert pin.rev == "7da43026e4f2ef7600433c38c820732f7a205d22";
       grep -Fq 'Compiling for gfx803' "$TMPDIR/configure.log"
       "${sdk}/llvm/bin/llvm-readobj" --sections "$out/lib/librccl.so" > "$out/share/gfx803/sections.txt"
       grep -Fq .hip_fatbin "$out/share/gfx803/sections.txt"
+      "${sdk}/llvm/bin/llvm-objdump" --offloading "$out/lib/librccl.so" > "$out/share/gfx803/offload.txt"
+      grep -Eq '(^|[^[:alnum:]_])gfx803([^[:alnum:]_]|$)' "$out/share/gfx803/offload.txt"
     '';
   };
   hipfile = mk {

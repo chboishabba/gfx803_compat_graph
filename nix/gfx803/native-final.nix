@@ -18,7 +18,7 @@ pkgs.runCommand "gfx803-native-runtime-candidate" {
   export PIP_NO_INDEX=1 PIP_DISABLE_PIP_VERSION_CHECK=1
   export CUDA_VISIBLE_DEVICES="" HIP_VISIBLE_DEVICES="" ROCR_VISIBLE_DEVICES=""
   export TORCH_BLAS_PREFER_HIPBLASLT=0
-  unset LD_PRELOAD LD_AUDIT LD_LIBRARY_PATH PYTHONPATH
+  unset LD_PRELOAD LD_AUDIT LD_LIBRARY_PATH PYTHONPATH AMDSMI_LIB_OVERRIDE
   mkdir -p "$out/site" "$out/share/gfx803"
   cp ${wheelMap} "$out/share/gfx803/wheel-owners.json"
   cp ${prefix}/share/gfx803/prefix.json "$out/share/gfx803/prefix.json"
@@ -73,6 +73,8 @@ assert not torch.cuda.is_initialized()
 assert torch.version.hip is not None
 import torchvision, torchaudio, onnxruntime as ort, migraphx, triton, vllm
 assert 'MIGraphXExecutionProvider' in ort.get_available_providers()
+if 'amdsmi' in owners:
+    os.environ['AMDSMI_LIB_OVERRIDE'] = str(pathlib.Path(owners['amdsmi']) / 'lib/libamd_smi.so')
 import amdsmi
 if 'amdsmi' in owners:
     assert pathlib.Path(amdsmi.__file__).resolve().is_relative_to(pathlib.Path(owners['amdsmi']).resolve()), amdsmi.__file__
@@ -86,9 +88,13 @@ for row in receipts.values():
     assert dist.version == row['version'], p
     assert pathlib.Path(dist.locate_file('')).resolve().is_relative_to(root / 'site'), p
     print(p, dist.version)
+(root / 'share/gfx803/import-maps.txt').write_text(pathlib.Path('/proc/self/maps').read_text())
 PY
-  ${pkgs.python312}/bin/python - "$out" "${prefix}" "${pkgs.glibc.bin}/bin/ldd" <<'PY'
-import json, pathlib, re, subprocess, sys
+  ${pkgs.python312}/bin/python - "$out" "${prefix}" "${pkgs.glibc.bin}/bin/ldd" ${../../scripts/gfx803_native_loader.py} <<'PY'
+import importlib.util, json, pathlib, subprocess, sys
+spec = importlib.util.spec_from_file_location('loader', sys.argv[4])
+loader = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(loader)
 out, prefix, ldd = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2]), sys.argv[3]
 receipt = json.loads((prefix / "share/gfx803/prefix.json").read_text())
 owners = {k: pathlib.Path(v).resolve() for k, v in receipt["component_owners"].items()}
@@ -118,23 +124,28 @@ targets += providers + modules
 for stem, owner in families.items():
     if owner in ancillary and owner in owners:
         targets.append(owners[owner] / "lib" / (stem + ".so"))
+# Audit every installed host shared object, not just the three initial targets.
+# Also include selected native component ELFs outside the Python wheels.
+for base in [out / "site", *owners.values()]:
+    for path in base.rglob("*.so*"):
+        if path.is_file():
+            with path.open("rb") as f:
+                header = f.read(20)
+            if header[:4] == b"\x7fELF" and header[5] == 1 and int.from_bytes(header[18:20],"little") == 62:
+                targets.append(path)
+owners["compiler"] = compiler_root
+families.update(libamd_comgr="compiler", libamd_comgr64="compiler")
 rows = {}
-for target in targets:
+for target in sorted({p.resolve(strict=True) for p in targets}):
     assert target.is_file()
-    result = subprocess.check_output([ldd, str(target)], text=True)
-    assert "not found" not in result
-    for line in result.splitlines():
-        match = re.search(r"(?:=>\s*)?(/\S+)\s+\(0x[0-9a-fA-F]+\)", line)
-        if not match:
-            continue
-        dep = pathlib.Path(match[1]).resolve(strict=True)
-        assert dep.is_relative_to("/nix/store"), str(dep)
-        if dep.name.startswith(("libamd_comgr.so", "libamd_comgr64.so")):
-            assert dep.is_relative_to(compiler_root), f"wrong COMGR owner: {dep}"
-        for stem, owner in families.items():
-            if dep.name == stem + ".so" or dep.name.startswith(stem + ".so.") or dep.name.startswith(stem + "_"):
-                assert dep.is_relative_to(owners[owner]), f"wrong owner: {dep}"
+    result = subprocess.check_output([ldd, str(target)], text=True, timeout=90)
+    loader.check_ldd(result, owners, families)
     rows[str(target)] = result
+maps = (out / "share/gfx803/import-maps.txt").read_text()
+mapped = loader.check_maps(maps, owners, families,
+                          required=["libamd_smi"] if "amdsmi" in owners else [])
+with (out / "share/gfx803/import-mapped-owners.json").open("x") as f:
+    json.dump(mapped, f, indent=2)
 with (out / "share/gfx803/loader.json").open("x") as f:
     json.dump(rows, f, indent=2, sort_keys=True)
 PY
