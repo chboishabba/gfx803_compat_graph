@@ -1,5 +1,7 @@
 # Polaris native retirement transaction (G2/G3)
 
+> **Controlling priority correction (15 December):** [Evidence-first delivery cut](GFX803_EVIDENCE_FIRST_DELIVERY_CUT_20261215.md) supersedes earlier P0 assignments. Comprehensive physical teardown is frozen research, not a compatibility delivery gate. Retain historical receipts and excluded candidates; no new admission.
+
 **Current status pointer (10 December 2026):** the [audited 19-deliverable roadmap](GFX803_DRM_NATIVE_CRASH_P0_20261208.md#verified-current-phasedeliverable-ledger--controlling-status) owns phase status. Both Linux reference profiles are complete at unchanged pins (31 DRM/208 hunks and 30 joined/304 hunks); full ROCr qualification reference composition is now complete (14 base/287 + disjoint FMM/21 = 15/308). Older scoped statements that DRM replay remains outstanding or a prior historical build was never executed are superseded by that audit. Physical and native C3/C4 exits remain open; the source evidence below is retained. The 2015 AMD readback rationale is confirmation of the earlier 37328586 cut, not a new discovery or a Polaris-specific physical completion proof.
 
 ## Source-grounded inventory, not a live ownership receipt

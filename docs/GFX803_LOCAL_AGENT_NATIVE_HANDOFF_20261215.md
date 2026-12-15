@@ -1,5 +1,7 @@
 # Native factory handoff — 15 December 2026
 
+> **Controlling priority correction (15 December):** [Evidence-first delivery cut](GFX803_EVIDENCE_FIRST_DELIVERY_CUT_20261215.md) supersedes earlier P0 assignments. Comprehensive physical teardown is frozen research, not a compatibility delivery gate. Retain historical receipts and excluded candidates; no new admission.
+
 Source implementation: current branch fix/gfx803-c1b-kfd-recovery-model.
 Local agent: acquire exact source inputs, evaluate and compile. Do not
 replace missing native dependencies with stock ROCm or silently choose
@@ -67,3 +69,5 @@ The two added QI backing/admission patches are also excluded from deployment.
 The existing Python closure auditor now supports `--archive-dir WHEELHOUSE --archive-out RECEIPT` with optional `--archive-lock EXPECTED` on the exact selected interpreter. It refuses missing, extra, duplicate, incompatible or metadata-mismatched wheels and records archive SHA-256. Use distinct offline wheelhouses per environment, containing exactly the distributions in its snapshot. The receipt verifies wheel archive/metadata correspondence, not installed-file integrity or Nix package derivation equivalence. Nix-built packages whose metadata does not match the archive are refused rather than substituted. No resolver or network operation.
 
 Frameworks accept `buildPythonWheelhouses` and `buildPythonArchiveLocks` by component. Triton now snapshots its selected Python, with `tritonBuildPythonLock`, `tritonBuildPythonWheelhouse`, `tritonBuildPythonArchiveLock` factory inputs. Final assembly accepts `runtimePythonWheelhouse` and `runtimePythonArchiveLock`. Omitted locks remain candidate-only, not qualification. Actual resolved archives and hashes remain acquisition obligations. Nix evaluation/build not performed.
+
+Final runtime candidate now installs `bin/gfx803-native-python`; the build-time dependency/import checks use this same launcher with GPU visibility disabled. Actual Nix build and loader qualification remain local.

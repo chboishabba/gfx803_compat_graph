@@ -19,8 +19,8 @@ pkgs.runCommand "gfx803-native-runtime-candidate" {
   export PIP_NO_INDEX=1 PIP_DISABLE_PIP_VERSION_CHECK=1
   export CUDA_VISIBLE_DEVICES="" HIP_VISIBLE_DEVICES="" ROCR_VISIBLE_DEVICES=""
   export TORCH_BLAS_PREFER_HIPBLASLT=0
-  unset LD_PRELOAD LD_AUDIT LD_LIBRARY_PATH PYTHONPATH AMDSMI_LIB_OVERRIDE
-  mkdir -p "$out/site" "$out/share/gfx803"
+  unset LD_PRELOAD LD_AUDIT LD_LIBRARY_PATH PYTHONPATH PYTHONHOME PYTHONUSERBASE PYTHONSTARTUP AMDSMI_LIB_OVERRIDE
+  mkdir -p "$out/site" "$out/bin" "$out/share/gfx803"
   cp ${wheelMap} "$out/share/gfx803/wheel-owners.json"
   cp ${prefix}/share/gfx803/prefix.json "$out/share/gfx803/prefix.json"
   ${pkgs.python312}/bin/python - "$out" ${helper} <<'PY'
@@ -57,15 +57,34 @@ PY
   find -L "${prefix}" -name 'migraphx.cpython-312-*.so' -type f > "$TMPDIR/mig-modules"
   test -s "$TMPDIR/mig-modules"
   migDirs="$(while IFS= read -r file; do dirname "$file"; done < "$TMPDIR/mig-modules" | sort -u | paste -sd:)"
-  export PYTHONPATH="$out/site:$migDirs:${prefix}/lib:${prefix}/share/amd_smi"
-  export LD_LIBRARY_PATH="${prefix}/lib:$out/site/torch/lib"
+  amdSmiLib="$(${pkgs.python312}/bin/python - "$out/share/gfx803/prefix.json" <<'PY'
+import json, pathlib, sys
+owners = json.loads(pathlib.Path(sys.argv[1]).read_text())['component_owners']
+if 'amdsmi' in owners:
+    p = pathlib.Path(owners['amdsmi']) / 'lib/libamd_smi.so'
+    assert p.is_file(), p
+    print(p)
+PY
+  )"
+  test -s "${prefix}/lib/libgfx803_sgemm_shim.so"
+  substitute ${../../scripts/gfx803-native-python.in} "$out/bin/gfx803-native-python" \
+    --replace-fail '@bash@' '${pkgs.bash}' \
+    --replace-fail '@out@' "$out" \
+    --replace-fail '@prefix@' '${prefix}' \
+    --replace-fail '@migDirs@' "$migDirs" \
+    --replace-fail '@amdSmiLib@' "$amdSmiLib" \
+    --replace-fail '@runtimePython@' '${runtimePython}'
+  chmod 0555 "$out/bin/gfx803-native-python"
+  ln -s "${runtimePython}" "$out/runtime-python"
+  # Audit the same installed consumer entry point with visibility disabled.
+  # The launcher itself does not grant admission or change visibility.
   # Schaka final-vllm.sh explicitly installs only common requirements,
   # not the unqualified ROCm extras. Check this exact transitive scope.
-  ${runtimePython}/bin/python ${../../scripts/gfx803_python_closure.py} \
+  "$out/bin/gfx803-native-python" ${../../scripts/gfx803_python_closure.py} \
     --common "${schakaSource}/vllm/requirements/common.txt" \
     --rocm "${schakaSource}/vllm/requirements/rocm.txt" \
     --out "$out/share/gfx803/python-selected-closure.json"
-  ${runtimePython}/bin/python - <<'PY' > "$out/share/gfx803/imports.txt"
+  "$out/bin/gfx803-native-python" - <<'PY' > "$out/share/gfx803/imports.txt"
 import importlib.metadata as md
 import json, os, pathlib
 root = pathlib.Path(os.environ['out']).resolve()
@@ -77,7 +96,7 @@ assert torch.version.hip is not None
 import torchvision, torchaudio, onnxruntime as ort, migraphx, triton, vllm
 assert 'MIGraphXExecutionProvider' in ort.get_available_providers()
 if 'amdsmi' in owners:
-    os.environ['AMDSMI_LIB_OVERRIDE'] = str(pathlib.Path(owners['amdsmi']) / 'lib/libamd_smi.so')
+    assert os.environ['AMDSMI_LIB_OVERRIDE'] == str(pathlib.Path(owners['amdsmi']) / 'lib/libamd_smi.so')
 import amdsmi
 if 'amdsmi' in owners:
     assert pathlib.Path(amdsmi.__file__).resolve().is_relative_to(pathlib.Path(owners['amdsmi']).resolve()), amdsmi.__file__
@@ -93,6 +112,8 @@ for row in receipts.values():
     print(p, dist.version)
 (root / 'share/gfx803/import-maps.txt').write_text(pathlib.Path('/proc/self/maps').read_text())
 PY
+  # ldd runs without preloading the shim into the host-side receipt writer.
+  export LD_LIBRARY_PATH="${prefix}/lib:$out/site/torch/lib"
   ${pkgs.python312}/bin/python - "$out" "${prefix}" "${pkgs.glibc.bin}/bin/ldd" ${../../scripts/gfx803_native_loader.py} <<'PY'
 import importlib.util, json, pathlib, subprocess, sys
 spec = importlib.util.spec_from_file_location('loader', sys.argv[4])

@@ -1,5 +1,7 @@
 # Reuse-first native Nix continuation — 15 December 2026
 
+> **Controlling priority correction (15 December):** [Evidence-first delivery cut](GFX803_EVIDENCE_FIRST_DELIVERY_CUT_20261215.md) supersedes earlier P0 assignments. Comprehensive physical teardown is frozen research, not a compatibility delivery gate. Retain historical receipts and excluded candidates; no new admission.
+
 Schaka's source recipes, fixes and original tests remain the donor.
 The published reviewed TopK candidate is unchanged. The four existing
 workstreams are integration, evidence, independently discovered defects
