@@ -1,0 +1,120 @@
+# Prospective source-native ROCm compiler SDK. NOT the proven source of the
+# imported base image. Keep separate from Triton's unrelated LLVM build.
+# Selected HIP compiler subset, not a full TheRock distro build.
+{ pkgs, sourceHashes, buildJobs ? 2 }:
+let
+  lock = builtins.fromJSON (builtins.readFile ./native-sdk-sources.json);
+  fetch = name: pkgs.fetchgit {
+    url = "https://github.com/${lock.sources.${name}.repo}.git";
+    rev = lock.sources.${name}.rev;
+    hash = sourceHashes.${name};
+  };
+  llvmSource = fetch "llvm";
+  spirv = fetch "spirv";
+  cmakeSource = fetch "rocmCmake";
+  systems = fetch "systems";
+  rocmCmake = pkgs.runCommand "gfx803-rocm-cmake-native" {
+    nativeBuildInputs = [ pkgs.cmake pkgs.ninja ];
+  } ''
+    cmake -S ${cmakeSource} -B "$TMPDIR/build" -G Ninja \
+      -DCMAKE_INSTALL_PREFIX="$out" -DBUILD_TESTING=OFF
+    cmake --build "$TMPDIR/build"
+    cmake --install "$TMPDIR/build"
+  '';
+  # AMD LLVM and device libraries are built together from the same owner,
+  # as in TheRock. The selected subset omits Flang and OpenMP/offload host
+  # runtimes; exact complete distro configuration remains a separate gate.
+  llvm = pkgs.runCommand "gfx803-rocm-llvm-device-libs-native-candidate" {
+    nativeBuildInputs = with pkgs; [ cmake ninja python312 git stdenv.cc binutils perl ];
+    buildInputs = with pkgs; [ zlib zstd ncurses libedit libffi rocmCmake ];
+    dontStrip = true;
+  } ''
+    set -euo pipefail
+    export HOME="$TMPDIR"
+    mkdir -p "$out/share/gfx803"
+    grep -Fq '"803|8003"' ${llvmSource}/amd/device-libs/oclc/CMakeLists.txt
+    cmake -S ${llvmSource}/llvm -B "$TMPDIR/build" -G Ninja \
+      -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$out" \
+      -DCMAKE_PREFIX_PATH=${rocmCmake} \
+      -DBUILD_SHARED_LIBS=OFF -DLLVM_BUILD_LLVM_DYLIB=ON -DLLVM_LINK_LLVM_DYLIB=ON \
+      "-DLLVM_ENABLE_PROJECTS=clang;lld;clang-tools-extra" \
+      "-DLLVM_ENABLE_RUNTIMES=compiler-rt;libunwind;libcxx;libcxxabi" \
+      "-DLLVM_TARGETS_TO_BUILD=AMDGPU;Native;SPIRV" \
+      "-DLLVM_EXTERNAL_PROJECTS=rocm-device-libs;spirv-llvm-translator" \
+      -DLLVM_EXTERNAL_ROCM_DEVICE_LIBS_SOURCE_DIR=${llvmSource}/amd/device-libs \
+      -DLLVM_EXTERNAL_SPIRV_LLVM_TRANSLATOR_SOURCE_DIR=${spirv} \
+      -DLLVM_FORCE_VC_REVISION=${lock.sources.llvm.rev} \
+      -DLLVM_FORCE_VC_REPOSITORY=https://github.com/ROCm/llvm-project.git \
+      -DLLVM_APPEND_VC_REV=ON -DLLVM_INCLUDE_TESTS=OFF -DLLVM_INCLUDE_BENCHMARKS=OFF \
+      -DLLVM_BUILD_EXAMPLES=OFF -DLLVM_ENABLE_ZLIB=FORCE_ON -DLLVM_ENABLE_Z3_SOLVER=OFF \
+      -DLLVM_ENABLE_LIBXML2=OFF -DLLVM_ENABLE_PEDANTIC=OFF \
+      -DLLVM_ENABLE_PER_TARGET_RUNTIME_DIR=OFF -DLLVM_INSTALL_TOOLCHAIN_ONLY=OFF \
+      -DCLANG_ENABLE_AMDCLANG=ON -DCLANG_DEFAULT_LINKER=lld \
+      -DCLANG_DEFAULT_RTLIB=compiler-rt -DCLANG_DEFAULT_UNWINDLIB=libgcc \
+      -DCLANG_ENABLE_ARCMT=OFF -DCLANG_ENABLE_STATIC_ANALYZER=OFF \
+      -DCLANG_ENABLE_CLANGD=OFF -DLIBCXX_ENABLE_SHARED=OFF -DLIBCXX_ENABLE_STATIC=ON \
+      -DLIBCXXABI_ENABLE_SHARED=OFF -DLIBCXXABI_ENABLE_STATIC=ON \
+      -DSANITIZER_AMDGPU=ON \
+      -DSANITIZER_HSA_INCLUDE_PATH=${systems}/projects/rocr-runtime/runtime/hsa-runtime/inc \
+      -DSANITIZER_COMGR_INCLUDE_PATH=${llvmSource}/amd/comgr/include \
+      -DROCM_DEVICE_LIBS_BITCODE_INSTALL_LOC_CLANG_RESOURCE_DIR=ON \
+      -DLLVM_PARALLEL_LINK_JOBS=1
+    cmake --build "$TMPDIR/build" -j${toString buildJobs} 2>&1 | tee "$out/share/gfx803/build.log"
+    cmake --install "$TMPDIR/build"
+    "$out/bin/clang" --version > "$out/share/gfx803/clang-version"
+    "$out/bin/llvm-config" --targets-built > "$out/share/gfx803/targets"
+    grep -qw AMDGPU "$out/share/gfx803/targets"
+    find "$out" -type f -name oclc_isa_version_803.bc > "$TMPDIR/bitcode"
+    test "$(wc -l < "$TMPDIR/bitcode")" -eq 1
+    bitcodeDir="$(dirname "$(cat "$TMPDIR/bitcode")")"
+    for name in oclc_isa_version_803 ocml ockl; do
+      test -s "$bitcodeDir/$name.bc"
+      "$out/bin/llvm-dis" "$bitcodeDir/$name.bc" -o /dev/null
+    done
+    printf '%s\n' '__kernel void smoke(__global float *p) { p[get_global_id(0)] = sin(p[get_global_id(0)]); }' > "$TMPDIR/smoke.cl"
+    "$out/bin/clang" --target=amdgcn-amd-amdhsa -mcpu=gfx803 -x cl -cl-std=CL2.0 \
+      --rocm-device-lib-path="$bitcodeDir" -c "$TMPDIR/smoke.cl" -o "$out/share/gfx803/smoke.o"
+    "$out/bin/llvm-readobj" --file-headers "$out/share/gfx803/smoke.o" > "$out/share/gfx803/smoke-elf.txt"
+    grep -i gfx803 "$out/share/gfx803/smoke-elf.txt"
+  '';
+  comgr = pkgs.runCommand "gfx803-rocm-comgr-native-candidate" {
+    nativeBuildInputs = with pkgs; [ cmake ninja python312 git stdenv.cc ];
+    buildInputs = [ llvm rocmCmake pkgs.zstd pkgs.zlib ];
+  } ''
+    set -euo pipefail
+    cmake -S ${llvmSource}/amd/comgr -B "$TMPDIR/build" -G Ninja \
+      "-DCMAKE_PREFIX_PATH=${llvm};${rocmCmake}" -DCMAKE_INSTALL_PREFIX="$out" \
+      -DCMAKE_BUILD_TYPE=Release -DCOMGR_STATIC_LLVM=ON -DBUILD_TESTING=OFF \
+      -DTHEROCK_BUILD_COMGR_TESTS=OFF -DLLVM_VERSION_SUFFIX=-rocm10 -DLLVM_ENABLE_SYMBOL_VERSIONING=ON
+    cmake --build "$TMPDIR/build" -j${toString buildJobs}
+    cmake --install "$TMPDIR/build"
+    test -f "$out/lib/libamd_comgr.so"
+  '';
+  hipcc = pkgs.runCommand "gfx803-hipcc-native-candidate" {
+    nativeBuildInputs = with pkgs; [ cmake ninja stdenv.cc ];
+    buildInputs = [ rocmCmake llvm ];
+  } ''
+    set -euo pipefail
+    cmake -S ${llvmSource}/amd/hipcc -B "$TMPDIR/build" -G Ninja \
+      -DCMAKE_INSTALL_PREFIX="$out" -DCMAKE_BUILD_TYPE=Release \
+      -DHIPCC_BACKWARD_COMPATIBILITY=OFF
+    cmake --build "$TMPDIR/build" -j${toString buildJobs}
+    cmake --install "$TMPDIR/build"
+    test -x "$out/bin/hipcc"
+    test -x "$out/bin/hipconfig"
+  '';
+  candidate = pkgs.runCommand "gfx803-rocm-compiler-sdk-native-candidate" {
+    nativeBuildInputs = [ pkgs.coreutils ];
+  } ''
+    set -euo pipefail
+    mkdir -p "$out/core-10.1/lib" "$out/core-10.1/bin" "$out/share/gfx803"
+    ln -s ${llvm} "$out/core-10.1/lib/llvm"
+    ln -s ${llvm} "$out/core-10.1/llvm"
+    ln -s ${comgr}/lib/libamd_comgr.so* "$out/core-10.1/lib/"
+    ln -s ${hipcc}/bin/hipcc ${hipcc}/bin/hipconfig "$out/core-10.1/bin/"
+    cp ${./native-sdk-sources.json} "$out/share/gfx803/source-lock.json"
+    printf '%s\n' 'prospective source-native compiler subset; not imported binary equivalence or runtime acceptance' > "$out/share/gfx803/ADMISSION"
+  '';
+in
+assert builtins.isInt buildJobs && buildJobs > 0;
+{ inherit rocmCmake llvm comgr hipcc candidate; }
