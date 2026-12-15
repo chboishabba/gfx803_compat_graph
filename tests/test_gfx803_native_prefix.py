@@ -21,6 +21,20 @@ class PrefixTests(unittest.TestCase):
             self.assertFalse((out/'lib/librocblas.so.1').exists())
             self.assertEqual((out/'lib/libkeep.so').read_bytes(),b'keep')
             self.assertFalse(json.loads((out/'share/gfx803/prefix.json').read_text())['release_admitted'])
+    def test_migraphx_python_module_and_extra_family(self):
+        with tempfile.TemporaryDirectory() as td:
+            p=Path(td); base=p/'base'; native=p/'native'; out=p/'out'
+            for d in (base,native): (d/'lib/python3.12/site-packages').mkdir(parents=True)
+            module='lib/python3.12/site-packages/migraphx.cpython-312-x86_64-linux-gnu.so'
+            (base/module).write_bytes(b'stock')
+            (base/'lib/libmigraphx.so').write_bytes(b'stock')
+            (base/'lib/libmigraphx_old.so.1').write_bytes(b'stock')
+            (native/module).write_bytes(b'new')
+            (native/'lib/libmigraphx.so').write_bytes(b'new')
+            compose(base,{'migraphx':native},out)
+            self.assertEqual((out/module).resolve(),native/module)
+            self.assertFalse((out/'lib/libmigraphx_old.so.1').exists())
+            self.assertEqual(json.loads((out/'share/gfx803/prefix.json').read_text())['selected_libraries'][module]['owner'],'migraphx')
     def test_refuse_wrong_owner(self):
         with tempfile.TemporaryDirectory() as td:
             p=Path(td); base=p/'base'; a=p/'a'; b=p/'b'
