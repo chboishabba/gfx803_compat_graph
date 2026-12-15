@@ -25,9 +25,7 @@ let
   });
   shim = import ./native-sgemm-shim.nix {
     inherit pkgs rocmStore;
-    # The existing shim derivation accepts a path or string; fetchgit is
-    # already content-pinned, so pass its immutable output as a string.
-    schakaSource = toString schaka;
+    schakaSource = schaka;
     nativeRuntime = runtime.candidate;
     nativeBlas = libraries.rocblas;
   };
