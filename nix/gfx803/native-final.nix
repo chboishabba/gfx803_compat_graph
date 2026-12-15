@@ -1,0 +1,99 @@
+# Candidate-only assembly: explicit wheels, no index or promotion.
+{ pkgs, prefix, wheels, runtimePython }:
+let
+  lib = pkgs.lib;
+  names = [ "pytorch" "torchvision" "torchaudio" "ort" "triton" "vllm" ];
+  helper = ../../scripts/gfx803_native_framework_recipe.py;
+  wheelMap = pkgs.writeText "gfx803-native-wheel-owners.json"
+    (builtins.toJSON (lib.mapAttrs (_: v: toString v) wheels));
+in
+assert lib.sort builtins.lessThan (builtins.attrNames wheels) == lib.sort builtins.lessThan names;
+pkgs.runCommand "gfx803-native-runtime-candidate" {
+  nativeBuildInputs = [ pkgs.python312 runtimePython pkgs.binutils pkgs.coreutils pkgs.findutils pkgs.gnugrep ];
+  dontStrip = true;
+  dontPatchELF = true;
+} ''
+  set -euo pipefail
+  export HOME="$TMPDIR" PYTHONNOUSERSITE=1 PYTHONDONTWRITEBYTECODE=1
+  export PIP_NO_INDEX=1 PIP_DISABLE_PIP_VERSION_CHECK=1
+  export CUDA_VISIBLE_DEVICES="" HIP_VISIBLE_DEVICES="" ROCR_VISIBLE_DEVICES=""
+  unset LD_PRELOAD LD_AUDIT LD_LIBRARY_PATH PYTHONPATH
+  mkdir -p "$out/site" "$out/share/gfx803"
+  cp ${wheelMap} "$out/share/gfx803/wheel-owners.json"
+  cp ${prefix}/share/gfx803/prefix.json "$out/share/gfx803/prefix.json"
+  ${pkgs.python312}/bin/python - "$out" ${helper} <<'PY'
+import importlib.util, json, pathlib, sys
+out = pathlib.Path(sys.argv[1])
+spec = importlib.util.spec_from_file_location("recipe", sys.argv[2])
+m = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(m)
+owners = json.loads((out / "share/gfx803/wheel-owners.json").read_text())
+rows = {k: m.wheel(k, pathlib.Path(v) / "wheels") for k, v in owners.items()}
+assert len({v["distribution"] for v in rows.values()}) == len(rows)
+with (out / "share/gfx803/wheels.json").open("x") as f:
+    json.dump(rows, f, indent=2, sort_keys=True)
+with (out / "share/gfx803/wheels.list").open("x") as f:
+    for row in rows.values():
+        f.write(row["wheel"] + "\n")
+PY
+  mapfile -t wheelFiles < "$out/share/gfx803/wheels.list"
+  ${runtimePython}/bin/python -c 'import sys; assert sys.version_info[:2] == (3,12)'
+  ${runtimePython}/bin/python -m pip install --no-index --no-deps --target "$out/site" "''${wheelFiles[@]}"
+  for path in model_executor/layers/libgfx803gemm.so \
+      model_executor/layers/libgfx803gemv_m.so v1/attention/ops/libgfx803attn.so; do
+    test -s "${wheels.vllm}/kernels/$path"
+    test -d "$(dirname "$out/site/vllm/$path")"
+    test ! -e "$out/site/vllm/$path"
+    cp "${wheels.vllm}/kernels/$path" "$out/site/vllm/$path"
+  done
+  ln -s "${prefix}" "$out/rocm"
+  find -L "${prefix}" -name 'migraphx.cpython-312-*.so' -type f > "$TMPDIR/mig-modules"
+  test -s "$TMPDIR/mig-modules"
+  migDirs="$(while IFS= read -r file; do dirname "$file"; done < "$TMPDIR/mig-modules" | sort -u | paste -sd:)"
+  export PYTHONPATH="$out/site:$migDirs:${prefix}/lib"
+  export LD_LIBRARY_PATH="${prefix}/lib:$out/site/torch/lib"
+  ${runtimePython}/bin/python -m pip check > "$out/share/gfx803/pip-check.txt"
+  ${runtimePython}/bin/python - <<'PY' > "$out/share/gfx803/imports.txt"
+import importlib.metadata as md
+import torch
+assert not torch.cuda.is_initialized()
+assert torch.version.hip is not None
+import torchvision, torchaudio, onnxruntime as ort, migraphx, triton
+assert 'MIGraphXExecutionProvider' in ort.get_available_providers()
+assert not torch.cuda.is_initialized()
+for p in ('torch', 'torchvision', 'torchaudio', 'onnxruntime-migraphx', 'triton', 'vllm'):
+    print(p, md.version(p))
+PY
+  ${pkgs.python312}/bin/python - "$out" "${prefix}" "${pkgs.glibc.bin}/bin/ldd" <<'PY'
+import json, pathlib, re, subprocess, sys
+out, prefix, ldd = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2]), sys.argv[3]
+receipt = json.loads((prefix / "share/gfx803/prefix.json").read_text())
+owners = {k: pathlib.Path(v).resolve() for k, v in receipt["component_owners"].items()}
+families = {"libhsa-runtime64": "runtime", "libhsakmt": "runtime", "libamdhip64": "runtime",
+            "libhiprtc": "runtime", "librocblas": "rocblas", "libMIOpen": "miopen",
+            "librocsolver": "rocsolver", "libmigraphx": "migraphx", "libgfx803_sgemm_shim": "shim"}
+assert set(owners) == {"runtime", "rocblas", "miopen", "rocsolver", "migraphx", "shim"}
+targets = [out / "site/torch/lib/libtorch_hip.so", prefix / "lib/libmigraphx.so",
+           prefix / "lib/libgfx803_sgemm_shim.so"]
+targets += sorted((out / "site/onnxruntime").rglob("*migraphx*.so"))
+assert len(targets) > 3, "missing MIGraphX provider ELF"
+rows = {}
+for target in targets:
+    assert target.is_file()
+    result = subprocess.check_output([ldd, str(target)], text=True)
+    assert "not found" not in result
+    for line in result.splitlines():
+        match = re.search(r"=>\s+(/\S+)\s+\(0x[0-9a-fA-F]+\)", line)
+        if not match:
+            continue
+        dep = pathlib.Path(match[1]).resolve(strict=True)
+        assert dep.is_relative_to("/nix/store"), str(dep)
+        for stem, owner in families.items():
+            if dep.name == stem + ".so" or dep.name.startswith(stem + ".so.") or dep.name.startswith(stem + "_"):
+                assert dep.is_relative_to(owners[owner]), f"wrong owner: {dep}"
+    rows[str(target)] = result
+with (out / "share/gfx803/loader.json").open("x") as f:
+    json.dump(rows, f, indent=2, sort_keys=True)
+PY
+  printf '%s\n' 'candidate only; CPU assembly; no physical GPU acceptance, publication or release' > "$out/share/gfx803/ADMISSION"
+''
