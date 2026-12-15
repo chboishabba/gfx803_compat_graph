@@ -1,0 +1,216 @@
+Subject: [EXCLUDED RFC, NOT FOR DEPLOYMENT] VT-d: retain unresolved original QI backing at destruction
+
+Apply after upstream IQE reference and timeout retention candidate. Sticky
+unresolved ownership survives ordinary ring progress; original destructor
+transfers actual backing to a permanent quarantine list. Fallible reset
+and hotplug guards refuse it, IRQ-remap propagates failure. Existing caller
+serialization remains a prerequisite, not a proved exclusion. No reaper,
+no domain/DID or remapper MMIO lifetime proof, no legal mandatory teardown
+or physical recovery claim. Do not stage or deploy.
+
+diff --git a/drivers/iommu/intel/dmar.c b/drivers/iommu/intel/dmar.c
+--- a/drivers/iommu/intel/dmar.c
++++ b/drivers/iommu/intel/dmar.c
+@@ -1241,8 +1241,42 @@
+ 	return err;
+ }
+ 
+-static void free_iommu(struct intel_iommu *iommu)
+-{
++/* Original backing retention, not an independent cessation proof. */
++static LIST_HEAD(qi_unresolved_storage);
++static DEFINE_SPINLOCK(qi_unresolved_storage_lock);
++
++static bool qi_has_unresolved_iqe(struct intel_iommu *iommu)
++{
++	return iommu && iommu->qi && READ_ONCE(iommu->qi->unresolved_iqe);
++}
++
++static void qi_release_storage(struct intel_iommu *iommu)
++{
++	struct q_inval *qi = iommu->qi;
++	unsigned long flags;
++
++	if (!qi)
++		return;
++	if (qi_has_unresolved_iqe(iommu)) {
++		/* Original destruction must exclude software submitters.
++		 * Preserve the same hardware-addressable backing.
++		 */
++		qi->retired_reg_phys = iommu->reg_phys;
++		spin_lock_irqsave(&qi_unresolved_storage_lock, flags);
++		list_add_tail(&qi->retired_link, &qi_unresolved_storage);
++		spin_unlock_irqrestore(&qi_unresolved_storage_lock, flags);
++		pr_err("VT-d: retaining unresolved QI backing for %llx\n",
++		       (unsigned long long)qi->retired_reg_phys);
++	} else {
++		iommu_free_pages(qi->desc);
++		kfree(qi->desc_status);
++		kfree(qi);
++	}
++	iommu->qi = NULL;
++}
++
++static void free_iommu(struct intel_iommu *iommu)
++{
+ 	if (intel_iommu_enabled && !iommu->drhd->ignored) {
+ 		iommu_pmu_unregister(iommu);
+ 		iommu_device_unregister(&iommu->iommu);
+@@ -1262,11 +1296,7 @@
+ 		iommu->irq = 0;
+ 	}
+ 
+-	if (iommu->qi) {
+-		iommu_free_pages(iommu->qi->desc);
+-		kfree(iommu->qi->desc_status);
+-		kfree(iommu->qi);
+-	}
++	qi_release_storage(iommu);
+ 
+ 	if (iommu->reg)
+ 		unmap_iommu(iommu);
+@@ -1607,10 +1637,12 @@
+ 	 * ring-local retention only: reset/destruction and mandatory
+ 	 * failure disposition still require original-owner integration.
+ 	 */
+-	if (!unresolved_iqe) {
+-		for (i = 0; i <= count; i++)
+-			qi->desc_status[(index + i) % QI_LENGTH] = QI_FREE;
+-	}
++	if (unresolved_iqe) {
++		WRITE_ONCE(qi->unresolved_iqe, true);
++	} else {
++		for (i = 0; i <= count; i++)
++			qi->desc_status[(index + i) % QI_LENGTH] = QI_FREE;
++	}
+ 
+ 	reclaim_free_desc(qi);
+ 	raw_spin_unlock_irqrestore(&qi->q_lock, flags);
+@@ -1817,10 +1849,10 @@
+ 	/*
+ 	 * queued invalidation is already setup and enabled.
+ 	 */
+-	if (iommu->qi)
+-		return 0;
+-
+-	iommu->qi = kmalloc_obj(*qi, GFP_ATOMIC);
++	if (iommu->qi)
++		return qi_has_unresolved_iqe(iommu) ? -EBUSY : 0;
++
++	iommu->qi = kmalloc_obj(*qi, GFP_ATOMIC);
+ 	if (!iommu->qi)
+ 		return -ENOMEM;
+ 
+@@ -1849,9 +1881,12 @@
+ 		return -ENOMEM;
+ 	}
+ 
+-	raw_spin_lock_init(&qi->q_lock);
+-
+-	__dmar_enable_qi(iommu);
++	raw_spin_lock_init(&qi->q_lock);
++	qi->unresolved_iqe = false;
++	INIT_LIST_HEAD(&qi->retired_link);
++	qi->retired_reg_phys = 0;
++
++	__dmar_enable_qi(iommu);
+ 
+ 	return 0;
+ }
+@@ -2210,11 +2245,15 @@
+ 	if (!ecap_qis(iommu->ecap))
+ 		return -ENOENT;
+ 
+-	if (!iommu->qi)
+-		return -ENOENT;
+-
+-	/*
+-	 * First disable queued invalidation.
++	if (!iommu->qi)
++		return -ENOENT;
++
++	/* Requires the existing PM/IRQ-remap caller serialization. */
++	if (qi_has_unresolved_iqe(iommu))
++		return -EBUSY;
++
++	/*
++	 * First disable queued invalidation.
+ 	 */
+ 	dmar_disable_qi(iommu);
+ 	/*
+@@ -2348,11 +2387,13 @@
+ 	struct dmar_drhd_unit *dmaru;
+ 
+ 	dmaru = dmar_find_dmaru((struct acpi_dmar_hardware_unit *)header);
+-	if (!dmaru)
+-		return 0;
+-
+-	/*
+-	 * All PCI devices managed by this unit should have been destroyed.
++	if (!dmaru)
++		return 0;
++	if (qi_has_unresolved_iqe(dmaru->iommu))
++		return -EBUSY;
++
++	/*
++	 * All PCI devices managed by this unit should have been destroyed.
+ 	 */
+ 	if (!dmaru->include_all && dmaru->devices && dmaru->devices_cnt) {
+ 		for_each_active_dev_scope(dmaru->devices,
+@@ -2372,11 +2413,13 @@
+ 	struct dmar_drhd_unit *dmaru;
+ 
+ 	dmaru = dmar_find_dmaru((struct acpi_dmar_hardware_unit *)header);
+-	if (dmaru) {
+-		list_del_rcu(&dmaru->list);
+-		synchronize_rcu();
+-		dmar_free_drhd(dmaru);
+-	}
++	if (dmaru) {
++		if (qi_has_unresolved_iqe(dmaru->iommu))
++			return -EBUSY;
++		list_del_rcu(&dmaru->list);
++		synchronize_rcu();
++		dmar_free_drhd(dmaru);
++	}
+ 
+ 	return 0;
+ }
+diff --git a/drivers/iommu/intel/iommu.h b/drivers/iommu/intel/iommu.h
+--- a/drivers/iommu/intel/iommu.h
++++ b/drivers/iommu/intel/iommu.h
+@@ -479,8 +479,11 @@
+ 	int             *desc_status;   /* desc status */
+ 	int             free_head;      /* first free entry */
+ 	int             free_tail;      /* last free entry */
+-	int             free_cnt;
+-};
++	int             free_cnt;
++	bool		unresolved_iqe;
++	struct list_head retired_link;
++	u64		retired_reg_phys;
++};
+ 
+ /* Page Request Queue depth */
+ #define PRQ_ORDER	4
+diff --git a/drivers/iommu/intel/irq_remapping.c b/drivers/iommu/intel/irq_remapping.c
+--- a/drivers/iommu/intel/irq_remapping.c
++++ b/drivers/iommu/intel/irq_remapping.c
+@@ -1035,9 +1035,14 @@
+ 	bool setup = false;
+ 	struct intel_iommu *iommu = NULL;
+ 
+-	for_each_iommu(iommu, drhd)
+-		if (iommu->qi)
+-			dmar_reenable_qi(iommu);
++	for_each_iommu(iommu, drhd) {
++		if (iommu->qi) {
++			int ret = dmar_reenable_qi(iommu);
++
++			if (ret)
++				return ret;
++		}
++	}
+ 
+ 	/*
+ 	 * Setup Interrupt-remapping for all the DRHD's now.
