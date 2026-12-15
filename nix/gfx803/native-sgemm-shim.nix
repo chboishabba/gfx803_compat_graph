@@ -18,10 +18,11 @@ let
     "patches/rocblas/sgemm-shim/gfx803_gemm_lib.hip"
     "patches/rocblas/sgemm-shim/gfx803_sgemm.h"
   ];
-  # Only these four files affect this derivation, not the entire upstream tree.
+  # For local input, only these four files enter the store. For the factory's
+  # fixed-output donor, retain its dependency context without IFD.
   files = builtins.listToAttrs (map (path: {
     name = path;
-    value = builtins.path {
+    value = if pkgs.lib.isDerivation schakaSource then "${schakaSource}/${path}" else builtins.path {
       path = schakaSource + "/" + path;
       name = baseNameOf path;
     };
