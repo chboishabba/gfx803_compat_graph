@@ -24,6 +24,7 @@ REQUIRED_FIELDS = (
     "gtt_free_bytes",
     "pending_dispatches",
     "pending_copies",
+    "active_queues",
 )
 
 
@@ -58,6 +59,7 @@ def evaluate(snapshot: dict, policy: dict) -> dict:
     gtt_free = _integer(snapshot, "gtt_free_bytes")
     pending_dispatches = _integer(snapshot, "pending_dispatches")
     pending_copies = _integer(snapshot, "pending_copies")
+    active_queues = _integer(snapshot, "active_queues")
     if vram_free > vram_total or gtt_free > gtt_total:
         return deny("memory-free-exceeds-total")
     if display_reservation < _policy_int(policy, "min_display_reservation_bytes"):
@@ -70,6 +72,8 @@ def evaluate(snapshot: dict, policy: dict) -> dict:
         return deny("dispatch-depth-beyond-policy")
     if pending_copies > _policy_int(policy, "max_pending_copies"):
         return deny("copy-depth-beyond-policy")
+    if active_queues > _policy_int(policy, "max_active_queues"):
+        return deny("queue-count-beyond-policy")
     if bool(snapshot.get("device_quarantined")):
         return deny("device-quarantined")
     return {
