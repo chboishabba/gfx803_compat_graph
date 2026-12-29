@@ -27,4 +27,7 @@ export TORCH_BLAS_PREFER_HIPBLASLT="${TORCH_BLAS_PREFER_HIPBLASLT:-0}"
 # Bundle runtime
 export LD_LIBRARY_PATH="$ROCM_LIB_DIR:${LD_LIBRARY_PATH:-}"
 
+# Mandatory native HIP/ROCr admission; failure prevents Ollama from opening GPU queues.
+"$SCRIPT_DIR/gfx803_native_hip_launch_gate.sh" --workload ollama-bundle
+
 exec "$OLLAMA_BIN" "$@"
