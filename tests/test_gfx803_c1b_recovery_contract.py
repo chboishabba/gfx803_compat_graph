@@ -13,6 +13,7 @@ PATH = Path(__file__).parents[1] / "scripts" / "gfx803_c1b_recovery_contract.py"
 SPEC = importlib.util.spec_from_file_location("c1b_contract", PATH)
 assert SPEC is not None and SPEC.loader is not None
 MOD = importlib.util.module_from_spec(SPEC)
+sys.modules[SPEC.name] = MOD
 SPEC.loader.exec_module(MOD)
 
 
