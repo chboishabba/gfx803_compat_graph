@@ -41,6 +41,7 @@ class NativeHipObserveTests(unittest.TestCase):
             state.write_text(json.dumps({
                 "pending_dispatches": 1,
                 "pending_copies": 0,
+                "active_queues": 1,
                 "device_quarantined": False,
             }))
             result = MOD.collect(None, state, 536870912, sysfs)
@@ -66,6 +67,7 @@ class NativeHipObserveTests(unittest.TestCase):
             state.write_text(json.dumps({
                 "pending_dispatches": 0,
                 "pending_copies": 0,
+                "active_queues": 0,
                 "device_quarantined": True,
             }))
             result = MOD.collect(None, state, 536870912, sysfs)
