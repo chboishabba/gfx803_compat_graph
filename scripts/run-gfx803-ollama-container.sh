@@ -80,11 +80,13 @@ while [[ $# -gt 0 ]]; do
 done
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+source "$REPO_ROOT/scripts/gfx803_native_hip_prepare.sh"
 FALLBACK_CACHE_ROOT="$REPO_ROOT/.cache/gfx803-ollama"
 
 # Mandatory host-side native HIP/ROCr admission before exposing /dev/kfd to the
 # container. The container path must not bypass the same admission contract.
-"$REPO_ROOT/scripts/gfx803_native_hip_launch_gate.sh" --workload ollama-container
+gfx803_native_hip_prepare ollama-container
+unset LD_PRELOAD
 
 if [ -e "$CACHE_ROOT" ] && [ ! -w "$CACHE_ROOT" ]; then
   CACHE_ROOT="$FALLBACK_CACHE_ROOT"
@@ -138,6 +140,12 @@ DOCKER_OPTS=(
   -e OLLAMA_KEEP_ALIVE="${OLLAMA_KEEP_ALIVE:-5m}"
   -e OLLAMA_MAX_LOADED_MODELS="${OLLAMA_MAX_LOADED_MODELS:-0}"
   -v "$OLLAMA_MODELS_DIR:$RUNTIME_HOME"
+  -e GFX803_TELEMETRY_STATE="$GFX803_TELEMETRY_STATE"
+  -e GFX803_QUARANTINE_PATH="${GFX803_QUARANTINE_PATH:-}"
+  -e GFX803_HIP_ROCR_TELEMETRY_LIB="$GFX803_HIP_ROCR_TELEMETRY_LIB"
+  -e LD_PRELOAD="$GFX803_HIP_ROCR_TELEMETRY_LIB"
+  -v "$(dirname "$GFX803_TELEMETRY_STATE"):$(dirname "$GFX803_TELEMETRY_STATE")"
+  -v "$GFX803_HIP_ROCR_TELEMETRY_LIB:$GFX803_HIP_ROCR_TELEMETRY_LIB:ro"
 )
 
 if (( RUN_WEBUI == 1 )); then
