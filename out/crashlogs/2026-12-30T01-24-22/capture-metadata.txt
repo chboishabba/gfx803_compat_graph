@@ -1,0 +1,7 @@
+capture_time=2026-12-30T01:33:27+10:00
+host=cachy-lambo
+current_boot_id=6a66e36f-8cda-4b2e-8867-10990b829f1b
+previous_boot_id=f1358d77243c42328e0c03b8aee04ea9
+kernel=Linux cachy-lambo 7.3.7-2-cachyos-bore #1 SMP PREEMPT_DYNAMIC Wed, 02 Dec 2026 10:26:17 +0000 x86_64 GNU/Linux
+repo_head=993a55cbf92bc64c3e2199806d97f764fa280c5c
+repo_branch=fix/gfx803-c1b-kfd-recovery-model
