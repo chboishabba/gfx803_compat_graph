@@ -1,0 +1,85 @@
+2026-12-30T01:25:20+10:00 cachy-lambo systemd[1]: Listening on Factory Reset Management.
+2026-12-30T01:41:25+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x200 failed: response is 65535
+2026-12-30T01:41:25+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x282 failed: response is 65535
+2026-12-30T01:41:25+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x170 failed: response is 65535
+2026-12-30T01:41:25+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x171 failed: response is 65535
+2026-12-30T01:41:25+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x201 failed: response is 65535
+2026-12-30T01:41:25+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x200 failed: response is 65535
+2026-12-30T01:41:25+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x201 failed: response is 65535
+2026-12-30T01:41:25+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x200 failed: response is 65535
+2026-12-30T01:41:25+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x201 failed: response is 65535
+2026-12-30T01:41:25+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x282 failed: response is 65535
+2026-12-30T01:41:25+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x170 failed: response is 65535
+2026-12-30T01:41:26+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x171 failed: response is 65535
+2026-12-30T01:41:26+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x200 failed: response is 65535
+2026-12-30T01:41:26+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x282 failed: response is 65535
+2026-12-30T01:41:26+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x170 failed: response is 65535
+2026-12-30T01:41:26+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x171 failed: response is 65535
+2026-12-30T01:41:26+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x201 failed: response is 65535
+2026-12-30T01:41:26+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x200 failed: response is 65535
+2026-12-30T01:41:26+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x201 failed: response is 65535
+2026-12-30T01:41:26+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x200 failed: response is 65535
+2026-12-30T01:41:26+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x201 failed: response is 65535
+2026-12-30T01:41:26+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x282 failed: response is 65535
+2026-12-30T01:41:26+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x170 failed: response is 65535
+2026-12-30T01:41:27+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: [drm] Check your /sys/class/drm/card1/device/devcoredump/data
+2026-12-30T01:41:27+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: ring gfx timeout, signaled seq=525098, emitted seq=525100
+2026-12-30T01:41:27+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0:  Process plasmashell pid 2019 thread plasmashel:cs0 pid 3281
+2026-12-30T01:41:27+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: Starting gfx_v8_0 IP block soft reset
+2026-12-30T01:41:27+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x171 failed: response is 65535
+2026-12-30T01:41:27+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x200 failed: response is 65535
+2026-12-30T01:41:27+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x201 failed: response is 65535
+2026-12-30T01:41:28+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x261 failed: response is 65535
+2026-12-30T01:41:28+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x261 failed: response is 65535
+2026-12-30T01:41:28+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x261 failed: response is 65535
+2026-12-30T01:41:28+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x261 failed: response is 65535
+2026-12-30T01:41:28+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x261 failed: response is 65535
+2026-12-30T01:41:28+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: [drm:amdgpu_ring_test_helper [amdgpu]] *ERROR* ring kiq_0.2.1.0 test failed (-110)
+2026-12-30T01:41:28+10:00 cachy-lambo kernel: [drm:gfx_v8_0_hw_fini [amdgpu]] *ERROR* KCQ disable failed
+2026-12-30T01:41:28+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: GRBM_SOFT_RESET=0xFFFFFFFF
+2026-12-30T01:41:28+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: SRBM_SOFT_RESET=0xFFFFFFFF
+2026-12-30T01:41:28+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: [drm:amdgpu_ring_test_helper [amdgpu]] *ERROR* ring gfx test failed (-110)
+2026-12-30T01:41:28+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: Failed gfx_v8_0 IP block soft reset: -110
+2026-12-30T01:41:28+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: GPU reset begin!. Source:  1
+2026-12-30T01:41:28+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: device lost from bus!
+2026-12-30T01:41:28+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: GPU reset end with ret = -19
+2026-12-30T01:41:28+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: GPU Recovery Failed: -19
+2026-12-30T01:41:28+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: [drm] Check your /sys/class/drm/card1/device/devcoredump/data
+2026-12-30T01:41:28+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: ring comp_1.2.0 timeout, signaled seq=5974, emitted seq=5975
+2026-12-30T01:41:28+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0:  Process llama-server pid 20461 thread llama-server pid 20461
+2026-12-30T01:41:28+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: Starting gfx_v8_0 IP block soft reset
+2026-12-30T01:41:29+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x261 failed: response is 65535
+2026-12-30T01:41:29+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x261 failed: response is 65535
+2026-12-30T01:41:29+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x261 failed: response is 65535
+2026-12-30T01:41:29+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x261 failed: response is 65535
+2026-12-30T01:41:29+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x261 failed: response is 65535
+2026-12-30T01:41:29+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: [drm:amdgpu_ring_test_helper [amdgpu]] *ERROR* ring kiq_0.2.1.0 test failed (-110)
+2026-12-30T01:41:29+10:00 cachy-lambo kernel: [drm:gfx_v8_0_hw_fini [amdgpu]] *ERROR* KCQ disable failed
+2026-12-30T01:41:30+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: GRBM_SOFT_RESET=0xFFFFFFFF
+2026-12-30T01:41:30+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: SRBM_SOFT_RESET=0xFFFFFFFF
+2026-12-30T01:41:30+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: [drm:amdgpu_ring_test_helper [amdgpu]] *ERROR* ring gfx test failed (-110)
+2026-12-30T01:41:30+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: Failed gfx_v8_0 IP block soft reset: -110
+2026-12-30T01:41:30+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: GPU reset begin!. Source:  1
+2026-12-30T01:41:30+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: device lost from bus!
+2026-12-30T01:41:30+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: GPU reset end with ret = -19
+2026-12-30T01:41:30+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: GPU Recovery Failed: -19
+2026-12-30T01:41:30+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: [drm] Check your /sys/class/drm/card1/device/devcoredump/data
+2026-12-30T01:41:30+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: ring sdma1 timeout, signaled seq=4416, emitted seq=4417
+2026-12-30T01:41:30+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: GPU reset begin!. Source:  1
+2026-12-30T01:41:30+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: device lost from bus!
+2026-12-30T01:41:30+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: GPU reset end with ret = -19
+2026-12-30T01:41:30+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: GPU Recovery Failed: -19
+2026-12-30T01:41:30+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: ring sdma0 timeout, signaled seq=17620, emitted seq=17622
+2026-12-30T01:41:30+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: GPU reset begin!. Source:  1
+2026-12-30T01:41:30+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: device lost from bus!
+2026-12-30T01:41:30+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: GPU reset end with ret = -19
+2026-12-30T01:41:30+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: GPU Recovery Failed: -19
+2026-12-30T01:41:30+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x282 failed: response is 65535
+2026-12-30T01:41:30+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x170 failed: response is 65535
+2026-12-30T01:41:30+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: [drm] Check your /sys/class/drm/card1/device/devcoredump/data
+2026-12-30T01:41:30+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: ring gfx timeout, signaled seq=525098, emitted seq=525100
+2026-12-30T01:41:30+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0:  Process plasmashell pid 2019 thread plasmashel:cs0 pid 3281
+2026-12-30T01:41:30+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: Starting gfx_v8_0 IP block soft reset
+2026-12-30T01:41:31+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x171 failed: response is 65535
+2026-12-30T01:41:31+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x200 failed: response is 65535
+2026-12-30T01:41:31+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x201 failed: response is 65535

@@ -1,0 +1,1452 @@
+2026-12-30T01:35:00+10:00 cachy-lambo foreground_booster[3063]: Checking active tasks
+2026-12-30T01:35:00+10:00 cachy-lambo foreground_booster[3063]: No active task found
+2026-12-30T01:35:00+10:00 cachy-lambo foreground_booster[3063]: Checking active tasks
+2026-12-30T01:35:00+10:00 cachy-lambo foreground_booster[3063]: No active task found
+2026-12-30T01:35:00+10:00 cachy-lambo foreground_booster[3063]: Checking active tasks
+2026-12-30T01:35:00+10:00 cachy-lambo foreground_booster[3063]: Switching from "firefox" to "com.mitchellh.ghostty"
+2026-12-30T01:35:00+10:00 cachy-lambo foreground_booster[3063]: Previous  systemd  app focused: "app-com.mitchellh.ghostty.service" , appid = "com.mitchellh.ghostty" , pid = 3432
+2026-12-30T01:35:00+10:00 cachy-lambo foreground_booster[3063]: resetting "app-firefox@53f3ed0e7f7e426ca9b9ada2d616e4f6.service" weight to default
+2026-12-30T01:35:00+10:00 cachy-lambo foreground_booster[3063]: setting "app-com.mitchellh.ghostty.service" weight to 100 times normal weight
+2026-12-30T01:35:00+10:00 cachy-lambo foreground_booster[3063]: Checking active tasks
+2026-12-30T01:35:00+10:00 cachy-lambo foreground_booster[3063]: SAME PID "com.mitchellh.ghostty"
+2026-12-30T01:35:02+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:35:02.803Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=31.456µs
+2026-12-30T01:35:05+10:00 cachy-lambo nix-daemon[905]: accepted connection from pid 18637, user c (trusted)
+2026-12-30T01:35:05+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:35:05.803Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=29.571µs
+2026-12-30T01:35:06+10:00 cachy-lambo nix-daemon[905]: reaped child process 18647, status = succeeded
+2026-12-30T01:35:07+10:00 cachy-lambo kernel: [UFW BLOCK] IN=enp0s31f6 OUT= MAC=4c:cc:6a:b9:92:56:64:da:ed:56:a0:4d:86:dd SRC=2a04:4e42:0600:0000:0000:0000:0000:0347 DST=2400:3740:1102:5400:d8ab:40b4:0922:e2a7 LEN=161 TC=0 HOPLIMIT=52 FLOWLBL=92632 PROTO=TCP SPT=443 DPT=46844 WINDOW=284 RES=0x00 ACK PSH FIN URGP=0 
+2026-12-30T01:35:08+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:35:08.803Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=29.687µs
+2026-12-30T01:35:11+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:35:11.803Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=41.513µs
+2026-12-30T01:35:14+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:35:14.803Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=65.493µs
+2026-12-30T01:35:17+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:35:17.803Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=23.804µs
+2026-12-30T01:35:20+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:35:20.803Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=26.415µs
+2026-12-30T01:35:23+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:35:23.779Z DEBUG upload_stats{context="timer"}: actor_statistics::handler: Starting to upload stats
+2026-12-30T01:35:23+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:35:23.780Z  WARN upload_stats{context="timer"}: actor_statistics::handler: Skipped uploading aggregate stats because registration was none!
+2026-12-30T01:35:23+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:35:23.780Z  INFO upload_stats{context="timer"}: actor_statistics::handler: close time.busy=375µs time.idle=4.45ms
+2026-12-30T01:35:23+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:35:23.803Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=23.604µs
+2026-12-30T01:35:26+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:35:26.803Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=24.541µs
+2026-12-30T01:35:29+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:35:29.804Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=22.846µs
+2026-12-30T01:35:31+10:00 cachy-lambo foreground_booster[3063]: Checking active tasks
+2026-12-30T01:35:31+10:00 cachy-lambo foreground_booster[3063]: No active task found
+2026-12-30T01:35:31+10:00 cachy-lambo foreground_booster[3063]: Checking active tasks
+2026-12-30T01:35:31+10:00 cachy-lambo foreground_booster[3063]: No active task found
+2026-12-30T01:35:31+10:00 cachy-lambo foreground_booster[3063]: Checking active tasks
+2026-12-30T01:35:31+10:00 cachy-lambo foreground_booster[3063]: Switching from "com.mitchellh.ghostty" to "firefox"
+2026-12-30T01:35:31+10:00 cachy-lambo foreground_booster[3063]: Previous  systemd  app focused: "app-firefox@53f3ed0e7f7e426ca9b9ada2d616e4f6.service" , appid = "firefox" , pid = 3408
+2026-12-30T01:35:31+10:00 cachy-lambo foreground_booster[3063]: resetting "app-com.mitchellh.ghostty.service" weight to default
+2026-12-30T01:35:31+10:00 cachy-lambo foreground_booster[3063]: setting "app-firefox@53f3ed0e7f7e426ca9b9ada2d616e4f6.service" weight to 100 times normal weight
+2026-12-30T01:35:31+10:00 cachy-lambo foreground_booster[3063]: Checking active tasks
+2026-12-30T01:35:31+10:00 cachy-lambo foreground_booster[3063]: SAME PID "firefox"
+2026-12-30T01:35:32+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:35:32.804Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=21.11µs
+2026-12-30T01:35:35+10:00 cachy-lambo foreground_booster[3063]: Checking active tasks
+2026-12-30T01:35:35+10:00 cachy-lambo foreground_booster[3063]: No active task found
+2026-12-30T01:35:35+10:00 cachy-lambo foreground_booster[3063]: Checking active tasks
+2026-12-30T01:35:35+10:00 cachy-lambo foreground_booster[3063]: No active task found
+2026-12-30T01:35:35+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:35:35.803Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=35.114µs
+2026-12-30T01:35:36+10:00 cachy-lambo kwin_wayland[1949]: Input method is trying to show itself but without a context. Aborting.
+2026-12-30T01:35:36+10:00 cachy-lambo plasmashell[2019]: Error requesting matches; calling "org.kde.runners.baloo"  : "org.freedesktop.DBus.Error.NotSupported" ""
+2026-12-30T01:35:36+10:00 cachy-lambo plasmashell[2019]: Invalid path data; path truncated.
+2026-12-30T01:35:37+10:00 cachy-lambo plasmashell[2019]: Error requesting matches; calling "org.kde.runners.baloo"  : "org.freedesktop.DBus.Error.NotSupported" ""
+2026-12-30T01:35:38+10:00 cachy-lambo foreground_booster[3063]: Checking active tasks
+2026-12-30T01:35:38+10:00 cachy-lambo foreground_booster[3063]: SAME PID "firefox"
+2026-12-30T01:35:38+10:00 cachy-lambo foreground_booster[3063]: Checking active tasks
+2026-12-30T01:35:38+10:00 cachy-lambo foreground_booster[3063]: SAME PID "firefox"
+2026-12-30T01:35:38+10:00 cachy-lambo systemd[1626]: Started Antigravity - Agentic Platform.
+2026-12-30T01:35:38+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:35:38.768Z DEBUG actor_api::persistence_manager: Extracted 0 persisted requests. namespace=Unauthenticated
+2026-12-30T01:35:38+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:35:38.769Z DEBUG actor_api::persistence_manager: Extracted 0 persisted requests. namespace=Registration(Consumer("ddb76675-c357-42e2-9c94-c1a2ff256ef7"))
+2026-12-30T01:35:38+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:35:38.789Z DEBUG collect_device_state: actor_device_state::collector: close time.busy=7.11µs time.idle=15.6µs
+2026-12-30T01:35:38+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:35:38.803Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=18.8µs
+2026-12-30T01:35:39+10:00 cachy-lambo antigravity[19564]: Fontconfig warning: We will not regenerate the cache because some cache files were generated by a newer version (0x2012003) of Fontconfig. Please regenerate the cache with the latest version of Fontconfig to avoid any unexpected behavior. (current version: 0x2012001)
+2026-12-30T01:35:39+10:00 cachy-lambo systemd[1]: Bluetooth service skipped, unmet condition check ConditionPathIsDirectory=/sys/class/bluetooth
+2026-12-30T01:35:39+10:00 cachy-lambo systemd[1626]: Started app-antigravity-19564.scope.
+2026-12-30T01:35:40+10:00 cachy-lambo antigravity[19564]: 01:35:40.026 › [IDE Wizard] Already shown, skipping.
+2026-12-30T01:35:40+10:00 cachy-lambo antigravity[19564]: 01:35:40.040 › [BeyondCorpPAC] No local BeyondCorp PAC file found; skipping webview proxy configuration.
+2026-12-30T01:35:40+10:00 cachy-lambo antigravity[19564]: 01:35:40.041 › Starting app (v2.38.0) with dynamic port…
+2026-12-30T01:35:40+10:00 cachy-lambo antigravity[19564]: 01:35:40.054 › Host bridge server listening on http://127.0.0.1:45767
+2026-12-30T01:35:40+10:00 cachy-lambo antigravity[19564]: 01:35:40.058 › Spawning: /opt/Antigravity/resources/bin/language_server --standalone --override_ide_name antigravity --subclient_type hub --override_ide_version 2.38.0 --override_user_agent_name antigravity --https_server_port 0 --app_data_dir antigravity --api_server_url https://generativelanguage.googleapis.com --cloud_code_endpoint https://daily-cloudcode-pa.googleapis.com --enable_sidecars --host_bridge_url=http://127.0.0.1:45767 --read_host_bridge_token_from_stdin
+2026-12-30T01:35:40+10:00 cachy-lambo antigravity[19564]: 01:35:40.842 › [Auto-Restart] Port changed! Reloading all windows with URL: https://127.0.0.1:37725/
+2026-12-30T01:35:40+10:00 cachy-lambo antigravity[19564]: 01:35:40.858 ›
+2026-12-30T01:35:40+10:00 cachy-lambo antigravity[19564]: ============================================================
+2026-12-30T01:35:40+10:00 cachy-lambo antigravity[19564]: 01:35:40.859 ›   Local:       https://127.0.0.1:37725/
+2026-12-30T01:35:40+10:00 cachy-lambo antigravity[19564]: 01:35:40.859 ›   LS Logs:     /home/c/.config/Antigravity/logs/language_server.log
+2026-12-30T01:35:40+10:00 cachy-lambo antigravity[19564]: 01:35:40.860 ›   Electron Logs: /home/c/.config/Antigravity/logs/main.log
+2026-12-30T01:35:40+10:00 cachy-lambo antigravity[19564]: 01:35:40.860 › ============================================================
+2026-12-30T01:35:40+10:00 cachy-lambo foreground_booster[3063]: Checking active tasks
+2026-12-30T01:35:40+10:00 cachy-lambo foreground_booster[3063]: SAME PID "firefox"
+2026-12-30T01:35:40+10:00 cachy-lambo kernel: [UFW BLOCK] IN=enp0s31f6 OUT= MAC=4c:cc:6a:b9:92:56:64:da:ed:56:a0:4d:08:00 SRC=174.138.88.176 DST=192.168.4.53 LEN=83 TOS=0x00 PREC=0x00 TTL=43 ID=63194 DF PROTO=TCP SPT=443 DPT=58130 WINDOW=501 RES=0x00 ACK PSH URGP=0 
+2026-12-30T01:35:41+10:00 cachy-lambo antigravity[19564]: 01:35:41.257 › [AuthBootstrap] Loading Hub window URL: https://127.0.0.1:37725/#t=REDACTED
+2026-12-30T01:35:41+10:00 cachy-lambo kernel: traps: antigravity[19638] trap invalid opcode ip:55ce2df29d74 sp:7ffc7cfb7510 error:0 in antigravity[6e85d74,55ce2a4d0000+9eec000]
+2026-12-30T01:35:41+10:00 cachy-lambo systemd-coredump[19818]: Process 19638 (antigravity) of user 1000 terminated abnormally with signal 4/ILL, processing...
+2026-12-30T01:35:41+10:00 cachy-lambo systemd[1]: Started Process Core Dump (PID 19818/UID 0).
+2026-12-30T01:35:41+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:35:41.803Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=26.231µs
+2026-12-30T01:35:42+10:00 cachy-lambo systemd-coredump[19819]: Process 19638 (antigravity) of user 1000 dumped core.
+                                                               
+                                                               Module libLLVM.so.23.1 without build-id.
+                                                               Stack trace of thread 19638:
+                                                               #0  0x000055ce2df29d74 n/a (antigravity + 0x6e86d74)
+                                                               #1  0x000055ce2df294db n/a (antigravity + 0x6e864db)
+                                                               #2  0x000055ce2e12dbf3 n/a (antigravity + 0x708abf3)
+                                                               #3  0x000055ce31cf19b5 n/a (antigravity + 0xac4e9b5)
+                                                               #4  0x000055ce31cf17bd n/a (antigravity + 0xac4e7bd)
+                                                               #5  0x000055ce31cedca7 n/a (antigravity + 0xac4aca7)
+                                                               #6  0x000055ce31cedd6b n/a (antigravity + 0xac4ad6b)
+                                                               #7  0x000055ce31cede78 n/a (antigravity + 0xac4ae78)
+                                                               #8  0x000055ce31cc4f84 n/a (antigravity + 0xac21f84)
+                                                               #9  0x000055ce31bf9b21 n/a (antigravity + 0xab56b21)
+                                                               #10 0x000055ce31bf8038 n/a (antigravity + 0xab55038)
+                                                               #11 0x000055ce31cc1d3b n/a (antigravity + 0xac1ed3b)
+                                                               #12 0x000055ce31ee1659 n/a (antigravity + 0xae3e659)
+                                                               #13 0x000055ce31ee0cc8 n/a (antigravity + 0xae3dcc8)
+                                                               #14 0x000055ce31ed90ff n/a (antigravity + 0xae360ff)
+                                                               #15 0x000055ce31ed904f n/a (antigravity + 0xae3604f)
+                                                               #16 0x000055ce31ed9c22 n/a (antigravity + 0xae36c22)
+                                                               #17 0x000055ce2b39482d n/a (antigravity + 0x42f182d)
+                                                               #18 0x000055ce2a5d2942 n/a (antigravity + 0x352f942)
+                                                               #19 0x000055ce2a5c8a5c n/a (antigravity + 0x3525a5c)
+                                                               #20 0x000055ce2bee153f n/a (antigravity + 0x4e3e53f)
+                                                               #21 0x000055ce2bee0c71 n/a (antigravity + 0x4e3dc71)
+                                                               #22 0x000055ce2c8878a0 n/a (antigravity + 0x57e48a0)
+                                                               #23 0x000055ce2cc5174b n/a (antigravity + 0x5bae74b)
+                                                               #24 0x000055ce2cc5118f n/a (antigravity + 0x5bae18f)
+                                                               #25 0x000055ce2cc50e94 n/a (antigravity + 0x5bade94)
+                                                               #26 0x000055ce2cc53d73 n/a (antigravity + 0x5bb0d73)
+                                                               #27 0x000055ce2cc5362a n/a (antigravity + 0x5bb062a)
+                                                               #28 0x000055ce2cc53447 n/a (antigravity + 0x5bb0447)
+                                                               #29 0x00007ff00ea26d0e n/a (libc.so.6 + 0x27d0e)
+                                                               #30 0x00007ff00ea26e4b __libc_start_main (libc.so.6 + 0x27e4b)
+                                                               #31 0x000055ce2ceaeaba _start (antigravity + 0x5e0baba)
+                                                               
+                                                               Stack trace of thread 19669:
+                                                               #0  0x00007ff00eab49e2 n/a (libc.so.6 + 0xb59e2)
+                                                               #1  0x00007ff00eaa804a n/a (libc.so.6 + 0xa904a)
+                                                               #2  0x00007ff00eaaac30 pthread_cond_wait (libc.so.6 + 0xabc30)
+                                                               #3  0x00007feff7ea826e n/a (libgallium-26.3.1-arch3.5.so + 0x8e026e)
+                                                               #4  0x00007feff7e22d5d n/a (libgallium-26.3.1-arch3.5.so + 0x85ad5d)
+                                                               #5  0x00007feff7ea81ac n/a (libgallium-26.3.1-arch3.5.so + 0x8e01ac)
+                                                               #6  0x00007ff00eaab8ff n/a (libc.so.6 + 0xac8ff)
+                                                               #7  0x00007ff00eb4e02c n/a (libc.so.6 + 0x14f02c)
+                                                               
+                                                               Stack trace of thread 19671:
+                                                               #0  0x00007ff00eab49e2 n/a (libc.so.6 + 0xb59e2)
+                                                               #1  0x00007ff00eaa804a n/a (libc.so.6 + 0xa904a)
+                                                               #2  0x00007ff00eaaac30 pthread_cond_wait (libc.so.6 + 0xabc30)
+                                                               #3  0x00007feff7ea826e n/a (libgallium-26.3.1-arch3.5.so + 0x8e026e)
+                                                               #4  0x00007feff7e22d5d n/a (libgallium-26.3.1-arch3.5.so + 0x85ad5d)
+                                                               #5  0x00007feff7ea81ac n/a (libgallium-26.3.1-arch3.5.so + 0x8e01ac)
+                                                               #6  0x00007ff00eaab8ff n/a (libc.so.6 + 0xac8ff)
+                                                               #7  0x00007ff00eb4e02c n/a (libc.so.6 + 0x14f02c)
+                                                               
+                                                               Stack trace of thread 19682:
+                                                               #0  0x00007ff00eab49e2 n/a (libc.so.6 + 0xb59e2)
+                                                               #1  0x00007ff00eaa804a n/a (libc.so.6 + 0xa904a)
+                                                               #2  0x00007ff00eaaac30 pthread_cond_wait (libc.so.6 + 0xabc30)
+                                                               #3  0x00007feff7ea826e n/a (libgallium-26.3.1-arch3.5.so + 0x8e026e)
+                                                               #4  0x00007feff7e22d5d n/a (libgallium-26.3.1-arch3.5.so + 0x85ad5d)
+                                                               #5  0x00007feff7ea81ac n/a (libgallium-26.3.1-arch3.5.so + 0x8e01ac)
+                                                               #6  0x00007ff00eaab8ff n/a (libc.so.6 + 0xac8ff)
+                                                               #7  0x00007ff00eb4e02c n/a (libc.so.6 + 0x14f02c)
+                                                               
+                                                               Stack trace of thread 19697:
+                                                               #0  0x00007ff00eab49e2 n/a (libc.so.6 + 0xb59e2)
+                                                               #1  0x00007ff00eaa804a n/a (libc.so.6 + 0xa904a)
+                                                               #2  0x00007ff00eaaaeea pthread_cond_timedwait (libc.so.6 + 0xabeea)
+                                                               #3  0x000055ce2aac709b n/a (antigravity + 0x3a2409b)
+                                                               #4  0x000055ce2aac6b5a n/a (antigravity + 0x3a23b5a)
+                                                               #5  0x000055ce2a5c8a0b n/a (antigravity + 0x3525a0b)
+                                                               #6  0x000055ce2bee153f n/a (antigravity + 0x4e3e53f)
+                                                               #7  0x000055ce2bee0c71 n/a (antigravity + 0x4e3dc71)
+                                                               #8  0x000055ce2bee0b38 n/a (antigravity + 0x4e3db38)
+                                                               #9  0x000055ce2bee285d n/a (antigravity + 0x4e3f85d)
+                                                               #10 0x000055ce2c3566e0 n/a (antigravity + 0x52b36e0)
+                                                               #11 0x00007ff00eaab8ff n/a (libc.so.6 + 0xac8ff)
+                                                               #12 0x00007ff00eb4e02c n/a (libc.so.6 + 0x14f02c)
+                                                               
+                                                               Stack trace of thread 19806:
+                                                               #0  0x00007ff00eab49e2 n/a (libc.so.6 + 0xb59e2)
+                                                               #1  0x00007ff00eaa804a n/a (libc.so.6 + 0xa904a)
+                                                               #2  0x00007ff00eaaac30 pthread_cond_wait (libc.so.6 + 0xabc30)
+                                                               #3  0x00007feff7ea826e n/a (libgallium-26.3.1-arch3.5.so + 0x8e026e)
+                                                               #4  0x00007feff7e22d5d n/a (libgallium-26.3.1-arch3.5.so + 0x85ad5d)
+                                                               #5  0x00007feff7ea81ac n/a (libgallium-26.3.1-arch3.5.so + 0x8e01ac)
+                                                               #6  0x00007ff00eaab8ff n/a (libc.so.6 + 0xac8ff)
+                                                               #7  0x00007ff00eb4e02c n/a (libc.so.6 + 0x14f02c)
+                                                               
+                                                               Stack trace of thread 19681:
+                                                               #0  0x00007ff00eab49e2 n/a (libc.so.6 + 0xb59e2)
+                                                               #1  0x00007ff00eaa804a n/a (libc.so.6 + 0xa904a)
+                                                               #2  0x00007ff00eaaac30 pthread_cond_wait (libc.so.6 + 0xabc30)
+                                                               #3  0x00007feff7ea826e n/a (libgallium-26.3.1-arch3.5.so + 0x8e026e)
+                                                               #4  0x00007feff7e22d5d n/a (libgallium-26.3.1-arch3.5.so + 0x85ad5d)
+                                                               #5  0x00007feff7ea81ac n/a (libgallium-26.3.1-arch3.5.so + 0x8e01ac)
+                                                               #6  0x00007ff00eaab8ff n/a (libc.so.6 + 0xac8ff)
+                                                               #7  0x00007ff00eb4e02c n/a (libc.so.6 + 0x14f02c)
+                                                               
+                                                               Stack trace of thread 19692:
+                                                               #0  0x00007ff00eab49e2 n/a (libc.so.6 + 0xb59e2)
+                                                               #1  0x00007ff00eaa804a n/a (libc.so.6 + 0xa904a)
+                                                               #2  0x00007ff00eaaaeea pthread_cond_timedwait (libc.so.6 + 0xabeea)
+                                                               #3  0x000055ce2aac709b n/a (antigravity + 0x3a2409b)
+                                                               #4  0x000055ce2aac6b5a n/a (antigravity + 0x3a23b5a)
+                                                               #5  0x000055ce2a5c8a0b n/a (antigravity + 0x3525a0b)
+                                                               #6  0x000055ce2bee153f n/a (antigravity + 0x4e3e53f)
+                                                               #7  0x000055ce2bee0c71 n/a (antigravity + 0x4e3dc71)
+                                                               #8  0x000055ce2bee0b38 n/a (antigravity + 0x4e3db38)
+                                                               #9  0x000055ce2bee285d n/a (antigravity + 0x4e3f85d)
+                                                               #10 0x000055ce2c3566e0 n/a (antigravity + 0x52b36e0)
+                                                               #11 0x00007ff00eaab8ff n/a (libc.so.6 + 0xac8ff)
+                                                               #12 0x00007ff00eb4e02c n/a (libc.so.6 + 0x14f02c)
+                                                               
+                                                               Stack trace of thread 19695:
+                                                               #0  0x00007ff00eab49e2 n/a (libc.so.6 + 0xb59e2)
+                                                               #1  0x00007ff00eaa804a n/a (libc.so.6 + 0xa904a)
+                                                               #2  0x00007ff00eaaaeea pthread_cond_timedwait (libc.so.6 + 0xabeea)
+                                                               #3  0x000055ce2aac709b n/a (antigravity + 0x3a2409b)
+                                                               #4  0x000055ce2a5e1b38 n/a (antigravity + 0x353eb38)
+                                                               #5  0x000055ce2c88382d n/a (antigravity + 0x57e082d)
+                                                               #6  0x000055ce2c88379f n/a (antigravity + 0x57e079f)
+                                                               #7  0x000055ce2c3566e0 n/a (antigravity + 0x52b36e0)
+                                                               #8  0x00007ff00eaab8ff n/a (libc.so.6 + 0xac8ff)
+                                                               #9  0x00007ff00eb4e02c n/a (libc.so.6 + 0x14f02c)
+                                                               
+                                                               Stack trace of thread 19670:
+                                                               #0  0x00007ff00eab49e2 n/a (libc.so.6 + 0xb59e2)
+                                                               #1  0x00007ff00eaa804a n/a (libc.so.6 + 0xa904a)
+                                                               #2  0x00007ff00eaaac30 pthread_cond_wait (libc.so.6 + 0xabc30)
+                                                               #3  0x00007feff7ea826e n/a (libgallium-26.3.1-arch3.5.so + 0x8e026e)
+                                                               #4  0x00007feff7e22d5d n/a (libgallium-26.3.1-arch3.5.so + 0x85ad5d)
+                                                               #5  0x00007feff7ea81ac n/a (libgallium-26.3.1-arch3.5.so + 0x8e01ac)
+                                                               #6  0x00007ff00eaab8ff n/a (libc.so.6 + 0xac8ff)
+                                                               #7  0x00007ff00eb4e02c n/a (libc.so.6 + 0x14f02c)
+                                                               
+                                                               Stack trace of thread 19698:
+                                                               #0  0x00007ff00eab49e2 n/a (libc.so.6 + 0xb59e2)
+                                                               #1  0x00007ff00eaa804a n/a (libc.so.6 + 0xa904a)
+                                                               #2  0x00007ff00eaaaeea pthread_cond_timedwait (libc.so.6 + 0xabeea)
+                                                               #3  0x000055ce2aac709b n/a (antigravity + 0x3a2409b)
+                                                               #4  0x000055ce2a5e1b38 n/a (antigravity + 0x353eb38)
+                                                               #5  0x000055ce2c8836ed n/a (antigravity + 0x57e06ed)
+                                                               #6  0x000055ce2c8837c0 n/a (antigravity + 0x57e07c0)
+                                                               #7  0x000055ce2c3566e0 n/a (antigravity + 0x52b36e0)
+                                                               #8  0x00007ff00eaab8ff n/a (libc.so.6 + 0xac8ff)
+                                                               #9  0x00007ff00eb4e02c n/a (libc.so.6 + 0x14f02c)
+                                                               
+                                                               Stack trace of thread 19807:
+                                                               #0  0x00007ff00eab49e2 n/a (libc.so.6 + 0xb59e2)
+                                                               #1  0x00007ff00eaa804a n/a (libc.so.6 + 0xa904a)
+                                                               #2  0x00007ff00eaaac30 pthread_cond_wait (libc.so.6 + 0xabc30)
+                                                               #3  0x00007feff7ea826e n/a (libgallium-26.3.1-arch3.5.so + 0x8e026e)
+                                                               #4  0x00007feff7e22d5d n/a (libgallium-26.3.1-arch3.5.so + 0x85ad5d)
+                                                               #5  0x00007feff7ea81ac n/a (libgallium-26.3.1-arch3.5.so + 0x8e01ac)
+                                                               #6  0x00007ff00eaab8ff n/a (libc.so.6 + 0xac8ff)
+                                                               #7  0x00007ff00eb4e02c n/a (libc.so.6 + 0x14f02c)
+                                                               
+                                                               Stack trace of thread 19683:
+                                                               #0  0x00007ff00eab49e2 n/a (libc.so.6 + 0xb59e2)
+                                                               #1  0x00007ff00eaa804a n/a (libc.so.6 + 0xa904a)
+                                                               #2  0x00007ff00eaaac30 pthread_cond_wait (libc.so.6 + 0xabc30)
+                                                               #3  0x00007feff7ea826e n/a (libgallium-26.3.1-arch3.5.so + 0x8e026e)
+                                                               #4  0x00007feff7e22d5d n/a (libgallium-26.3.1-arch3.5.so + 0x85ad5d)
+                                                               #5  0x00007feff7ea81ac n/a (libgallium-26.3.1-arch3.5.so + 0x8e01ac)
+                                                               #6  0x00007ff00eaab8ff n/a (libc.so.6 + 0xac8ff)
+                                                               #7  0x00007ff00eb4e02c n/a (libc.so.6 + 0x14f02c)
+                                                               
+                                                               Stack trace of thread 19672:
+                                                               #0  0x00007ff00eab49e2 n/a (libc.so.6 + 0xb59e2)
+                                                               #1  0x00007ff00eaa804a n/a (libc.so.6 + 0xa904a)
+                                                               #2  0x00007ff00eaaac30 pthread_cond_wait (libc.so.6 + 0xabc30)
+                                                               #3  0x00007feff7ea826e n/a (libgallium-26.3.1-arch3.5.so + 0x8e026e)
+                                                               #4  0x00007feff7e22d5d n/a (libgallium-26.3.1-arch3.5.so + 0x85ad5d)
+                                                               #5  0x00007feff7ea81ac n/a (libgallium-26.3.1-arch3.5.so + 0x8e01ac)
+                                                               #6  0x00007ff00eaab8ff n/a (libc.so.6 + 0xac8ff)
+                                                               #7  0x00007ff00eb4e02c n/a (libc.so.6 + 0x14f02c)
+                                                               
+                                                               Stack trace of thread 19693:
+                                                               #0  0x00007ff00eab49e2 n/a (libc.so.6 + 0xb59e2)
+                                                               #1  0x00007ff00eb4e2b8 epoll_wait (libc.so.6 + 0x14f2b8)
+                                                               #2  0x000055ce2a5cadf2 n/a (antigravity + 0x3527df2)
+                                                               #3  0x000055ce2bee153f n/a (antigravity + 0x4e3e53f)
+                                                               #4  0x000055ce2bee0c71 n/a (antigravity + 0x4e3dc71)
+                                                               #5  0x000055ce2bee0b38 n/a (antigravity + 0x4e3db38)
+                                                               #6  0x000055ce2bee285d n/a (antigravity + 0x4e3f85d)
+                                                               #7  0x000055ce2c3566e0 n/a (antigravity + 0x52b36e0)
+                                                               #8  0x00007ff00eaab8ff n/a (libc.so.6 + 0xac8ff)
+                                                               #9  0x00007ff00eb4e02c n/a (libc.so.6 + 0x14f02c)
+                                                               
+                                                               Stack trace of thread 19673:
+                                                               #0  0x00007ff00eab49e2 n/a (libc.so.6 + 0xb59e2)
+                                                               #1  0x00007ff00eaa804a n/a (libc.so.6 + 0xa904a)
+                                                               #2  0x00007ff00eaaac30 pthread_cond_wait (libc.so.6 + 0xabc30)
+                                                               #3  0x00007feff7ea826e n/a (libgallium-26.3.1-arch3.5.so + 0x8e026e)
+                                                               #4  0x00007feff7e22d5d n/a (libgallium-26.3.1-arch3.5.so + 0x85ad5d)
+                                                               #5  0x00007feff7ea81ac n/a (libgallium-26.3.1-arch3.5.so + 0x8e01ac)
+                                                               #6  0x00007ff00eaab8ff n/a (libc.so.6 + 0xac8ff)
+                                                               #7  0x00007ff00eb4e02c n/a (libc.so.6 + 0x14f02c)
+                                                               
+                                                               Stack trace of thread 19694:
+                                                               #0  0x00007ff00eab49e2 n/a (libc.so.6 + 0xb59e2)
+                                                               #1  0x00007ff00eb4e2b8 epoll_wait (libc.so.6 + 0x14f2b8)
+                                                               #2  0x000055ce2a5cadf2 n/a (antigravity + 0x3527df2)
+                                                               #3  0x000055ce2bee153f n/a (antigravity + 0x4e3e53f)
+                                                               #4  0x000055ce2bee0c71 n/a (antigravity + 0x4e3dc71)
+                                                               #5  0x000055ce2bee0b38 n/a (antigravity + 0x4e3db38)
+                                                               #6  0x000055ce2bee0add n/a (antigravity + 0x4e3dadd)
+                                                               #7  0x000055ce2bee285d n/a (antigravity + 0x4e3f85d)
+                                                               #8  0x000055ce2c3566e0 n/a (antigravity + 0x52b36e0)
+                                                               #9  0x00007ff00eaab8ff n/a (libc.so.6 + 0xac8ff)
+                                                               #10 0x00007ff00eb4e02c n/a (libc.so.6 + 0x14f02c)
+                                                               
+                                                               Stack trace of thread 19674:
+                                                               #0  0x00007ff00eab49e2 n/a (libc.so.6 + 0xb59e2)
+                                                               #1  0x00007ff00eaa804a n/a (libc.so.6 + 0xa904a)
+                                                               #2  0x00007ff00eaaac30 pthread_cond_wait (libc.so.6 + 0xabc30)
+                                                               #3  0x00007feff7ea826e n/a (libgallium-26.3.1-arch3.5.so + 0x8e026e)
+                                                               #4  0x00007feff7e22d5d n/a (libgallium-26.3.1-arch3.5.so + 0x85ad5d)
+                                                               #5  0x00007feff7ea81ac n/a (libgallium-26.3.1-arch3.5.so + 0x8e01ac)
+                                                               #6  0x00007ff00eaab8ff n/a (libc.so.6 + 0xac8ff)
+                                                               #7  0x00007ff00eb4e02c n/a (libc.so.6 + 0x14f02c)
+                                                               
+                                                               Stack trace of thread 19675:
+                                                               #0  0x00007ff00eab49e2 n/a (libc.so.6 + 0xb59e2)
+                                                               #1  0x00007ff00eaa804a n/a (libc.so.6 + 0xa904a)
+                                                               #2  0x00007ff00eaaac30 pthread_cond_wait (libc.so.6 + 0xabc30)
+                                                               #3  0x00007feff7ea826e n/a (libgallium-26.3.1-arch3.5.so + 0x8e026e)
+                                                               #4  0x00007feff7e22d5d n/a (libgallium-26.3.1-arch3.5.so + 0x85ad5d)
+                                                               #5  0x00007feff7ea81ac n/a (libgallium-26.3.1-arch3.5.so + 0x8e01ac)
+                                                               #6  0x00007ff00eaab8ff n/a (libc.so.6 + 0xac8ff)
+                                                               #7  0x00007ff00eb4e02c n/a (libc.so.6 + 0x14f02c)
+                                                               
+                                                               Stack trace of thread 19679:
+                                                               #0  0x00007ff00eab49e2 n/a (libc.so.6 + 0xb59e2)
+                                                               #1  0x00007ff00eaa804a n/a (libc.so.6 + 0xa904a)
+                                                               #2  0x00007ff00eaaac30 pthread_cond_wait (libc.so.6 + 0xabc30)
+                                                               #3  0x00007feff7ea826e n/a (libgallium-26.3.1-arch3.5.so + 0x8e026e)
+                                                               #4  0x00007feff7e22d5d n/a (libgallium-26.3.1-arch3.5.so + 0x85ad5d)
+                                                               #5  0x00007feff7ea81ac n/a (libgallium-26.3.1-arch3.5.so + 0x8e01ac)
+                                                               #6  0x00007ff00eaab8ff n/a (libc.so.6 + 0xac8ff)
+                                                               #7  0x00007ff00eb4e02c n/a (libc.so.6 + 0x14f02c)
+                                                               
+                                                               Stack trace of thread 19817:
+                                                               #0  0x00007ff00eab49e2 n/a (libc.so.6 + 0xb59e2)
+                                                               #1  0x00007ff00eaa804a n/a (libc.so.6 + 0xa904a)
+                                                               #2  0x00007ff00eaaac30 pthread_cond_wait (libc.so.6 + 0xabc30)
+                                                               #3  0x00007feff7ea826e n/a (libgallium-26.3.1-arch3.5.so + 0x8e026e)
+                                                               #4  0x00007feff7e22d5d n/a (libgallium-26.3.1-arch3.5.so + 0x85ad5d)
+                                                               #5  0x00007feff7ea81ac n/a (libgallium-26.3.1-arch3.5.so + 0x8e01ac)
+                                                               #6  0x00007ff00eaab8ff n/a (libc.so.6 + 0xac8ff)
+                                                               #7  0x00007ff00eb4e02c n/a (libc.so.6 + 0x14f02c)
+                                                               
+                                                               Stack trace of thread 19696:
+                                                               #0  0x00007ff00eab49e2 n/a (libc.so.6 + 0xb59e2)
+                                                               #1  0x00007ff00eb4e2b8 epoll_wait (libc.so.6 + 0x14f2b8)
+                                                               #2  0x000055ce2a5cadf2 n/a (antigravity + 0x3527df2)
+                                                               #3  0x000055ce2bee153f n/a (antigravity + 0x4e3e53f)
+                                                               #4  0x000055ce2bee0c71 n/a (antigravity + 0x4e3dc71)
+                                                               #5  0x000055ce2bee0b38 n/a (antigravity + 0x4e3db38)
+                                                               #6  0x000055ce2c8864e8 n/a (antigravity + 0x57e34e8)
+                                                               #7  0x000055ce2bee285d n/a (antigravity + 0x4e3f85d)
+                                                               #8  0x000055ce2c3566e0 n/a (antigravity + 0x52b36e0)
+                                                               #9  0x00007ff00eaab8ff n/a (libc.so.6 + 0xac8ff)
+                                                               #10 0x00007ff00eb4e02c n/a (libc.so.6 + 0x14f02c)
+                                                               
+                                                               Stack trace of thread 19680:
+                                                               #0  0x00007ff00eab49e2 n/a (libc.so.6 + 0xb59e2)
+                                                               #1  0x00007ff00eaa804a n/a (libc.so.6 + 0xa904a)
+                                                               #2  0x00007ff00eaaac30 pthread_cond_wait (libc.so.6 + 0xabc30)
+                                                               #3  0x00007feff7ea826e n/a (libgallium-26.3.1-arch3.5.so + 0x8e026e)
+                                                               #4  0x00007feff7e22d5d n/a (libgallium-26.3.1-arch3.5.so + 0x85ad5d)
+                                                               #5  0x00007feff7ea81ac n/a (libgallium-26.3.1-arch3.5.so + 0x8e01ac)
+                                                               #6  0x00007ff00eaab8ff n/a (libc.so.6 + 0xac8ff)
+                                                               #7  0x00007ff00eb4e02c n/a (libc.so.6 + 0x14f02c)
+                                                               ELF object binary architecture: AMD x86-64
+2026-12-30T01:35:42+10:00 cachy-lambo systemd[1]: systemd-coredump@6-24587-19818_2709-0.service: Deactivated successfully.
+2026-12-30T01:35:42+10:00 cachy-lambo antigravity[19808]: [19808:1230/013542.267490:ERROR:gpu/ipc/client/command_buffer_proxy_impl.cc:285] ContextResult::kTransientFailure: Failed to send GpuControl.CreateCommandBuffer.
+2026-12-30T01:35:42+10:00 cachy-lambo antigravity[19564]: [19564:1230/013542.271743:ERROR:content/browser/gpu/gpu_process_host.cc:1035] GPU process exited unexpectedly: exit_code=132
+2026-12-30T01:35:42+10:00 cachy-lambo kernel: traps: antigravity[19844] trap invalid opcode ip:55ce2df29d74 sp:7ffc7cfb7510 error:0 in antigravity[6e85d74,55ce2a4d0000+9eec000]
+2026-12-30T01:35:42+10:00 cachy-lambo systemd-coredump[19875]: Process 19844 (antigravity) of user 1000 terminated abnormally with signal 4/ILL, processing...
+2026-12-30T01:35:42+10:00 cachy-lambo systemd[1]: Started Process Core Dump (PID 19875/UID 0).
+2026-12-30T01:35:43+10:00 cachy-lambo systemd-coredump[19876]: Process 19844 (antigravity) of user 1000 dumped core.
+                                                               
+                                                               Module libLLVM.so.23.1 without build-id.
+                                                               Stack trace of thread 19844:
+                                                               #0  0x000055ce2df29d74 n/a (antigravity + 0x6e86d74)
+                                                               #1  0x000055ce2df294db n/a (antigravity + 0x6e864db)
+                                                               #2  0x000055ce2e12dbf3 n/a (antigravity + 0x708abf3)
+                                                               #3  0x000055ce31cf19b5 n/a (antigravity + 0xac4e9b5)
+                                                               #4  0x000055ce31cf17bd n/a (antigravity + 0xac4e7bd)
+                                                               #5  0x000055ce31cedca7 n/a (antigravity + 0xac4aca7)
+                                                               #6  0x000055ce31cedd6b n/a (antigravity + 0xac4ad6b)
+                                                               #7  0x000055ce31cede78 n/a (antigravity + 0xac4ae78)
+                                                               #8  0x000055ce31cc4f84 n/a (antigravity + 0xac21f84)
+                                                               #9  0x000055ce31bf9b21 n/a (antigravity + 0xab56b21)
+                                                               #10 0x000055ce31bf8038 n/a (antigravity + 0xab55038)
+                                                               #11 0x000055ce31cc1d3b n/a (antigravity + 0xac1ed3b)
+                                                               #12 0x000055ce31ee1659 n/a (antigravity + 0xae3e659)
+                                                               #13 0x000055ce31ee0cc8 n/a (antigravity + 0xae3dcc8)
+                                                               #14 0x000055ce31ed90ff n/a (antigravity + 0xae360ff)
+                                                               #15 0x000055ce31ed904f n/a (antigravity + 0xae3604f)
+                                                               #16 0x000055ce31ed9c22 n/a (antigravity + 0xae36c22)
+                                                               #17 0x000055ce2b39482d n/a (antigravity + 0x42f182d)
+                                                               #18 0x000055ce2a5d2942 n/a (antigravity + 0x352f942)
+                                                               #19 0x000055ce2a5c8a5c n/a (antigravity + 0x3525a5c)
+                                                               #20 0x000055ce2bee153f n/a (antigravity + 0x4e3e53f)
+                                                               #21 0x000055ce2bee0c71 n/a (antigravity + 0x4e3dc71)
+                                                               #22 0x000055ce2c8878a0 n/a (antigravity + 0x57e48a0)
+                                                               #23 0x000055ce2cc5174b n/a (antigravity + 0x5bae74b)
+                                                               #24 0x000055ce2cc5118f n/a (antigravity + 0x5bae18f)
+                                                               #25 0x000055ce2cc50e94 n/a (antigravity + 0x5bade94)
+                                                               #26 0x000055ce2cc53d73 n/a (antigravity + 0x5bb0d73)
+                                                               #27 0x000055ce2cc5362a n/a (antigravity + 0x5bb062a)
+                                                               #28 0x000055ce2cc53447 n/a (antigravity + 0x5bb0447)
+                                                               #29 0x00007ff00ea26d0e n/a (libc.so.6 + 0x27d0e)
+                                                               #30 0x00007ff00ea26e4b __libc_start_main (libc.so.6 + 0x27e4b)
+                                                               #31 0x000055ce2ceaeaba _start (antigravity + 0x5e0baba)
+                                                               
+                                                               Stack trace of thread 19874:
+                                                               #0  0x00007ff00eab49e2 n/a (libc.so.6 + 0xb59e2)
+                                                               #1  0x00007ff00eaa804a n/a (libc.so.6 + 0xa904a)
+                                                               #2  0x00007ff00eaaac30 pthread_cond_wait (libc.so.6 + 0xabc30)
+                                                               #3  0x00007feff7ea826e n/a (libgallium-26.3.1-arch3.5.so + 0x8e026e)
+                                                               #4  0x00007feff7e22d5d n/a (libgallium-26.3.1-arch3.5.so + 0x85ad5d)
+                                                               #5  0x00007feff7ea81ac n/a (libgallium-26.3.1-arch3.5.so + 0x8e01ac)
+                                                               #6  0x00007ff00eaab8ff n/a (libc.so.6 + 0xac8ff)
+                                                               #7  0x00007ff00eb4e02c n/a (libc.so.6 + 0x14f02c)
+                                                               
+                                                               Stack trace of thread 19870:
+                                                               #0  0x00007ff00eab49e2 n/a (libc.so.6 + 0xb59e2)
+                                                               #1  0x00007ff00eb4e2b8 epoll_wait (libc.so.6 + 0x14f2b8)
+                                                               #2  0x000055ce2a5cadf2 n/a (antigravity + 0x3527df2)
+                                                               #3  0x000055ce2bee153f n/a (antigravity + 0x4e3e53f)
+                                                               #4  0x000055ce2bee0c71 n/a (antigravity + 0x4e3dc71)
+                                                               #5  0x000055ce2bee0b38 n/a (antigravity + 0x4e3db38)
+                                                               #6  0x000055ce2c8864e8 n/a (antigravity + 0x57e34e8)
+                                                               #7  0x000055ce2bee285d n/a (antigravity + 0x4e3f85d)
+                                                               #8  0x000055ce2c3566e0 n/a (antigravity + 0x52b36e0)
+                                                               #9  0x00007ff00eaab8ff n/a (libc.so.6 + 0xac8ff)
+                                                               #10 0x00007ff00eb4e02c n/a (libc.so.6 + 0x14f02c)
+                                                               
+                                                               Stack trace of thread 19867:
+                                                               #0  0x00007ff00eab49e2 n/a (libc.so.6 + 0xb59e2)
+                                                               #1  0x00007ff00eb4e2b8 epoll_wait (libc.so.6 + 0x14f2b8)
+                                                               #2  0x000055ce2a5cadf2 n/a (antigravity + 0x3527df2)
+                                                               #3  0x000055ce2bee153f n/a (antigravity + 0x4e3e53f)
+                                                               #4  0x000055ce2bee0c71 n/a (antigravity + 0x4e3dc71)
+                                                               #5  0x000055ce2bee0b38 n/a (antigravity + 0x4e3db38)
+                                                               #6  0x000055ce2bee285d n/a (antigravity + 0x4e3f85d)
+                                                               #7  0x000055ce2c3566e0 n/a (antigravity + 0x52b36e0)
+                                                               #8  0x00007ff00eaab8ff n/a (libc.so.6 + 0xac8ff)
+                                                               #9  0x00007ff00eb4e02c n/a (libc.so.6 + 0x14f02c)
+                                                               
+                                                               Stack trace of thread 19854:
+                                                               #0  0x00007ff00eab49e2 n/a (libc.so.6 + 0xb59e2)
+                                                               #1  0x00007ff00eaa804a n/a (libc.so.6 + 0xa904a)
+                                                               #2  0x00007ff00eaaac30 pthread_cond_wait (libc.so.6 + 0xabc30)
+                                                               #3  0x00007feff7ea826e n/a (libgallium-26.3.1-arch3.5.so + 0x8e026e)
+                                                               #4  0x00007feff7e22d5d n/a (libgallium-26.3.1-arch3.5.so + 0x85ad5d)
+                                                               #5  0x00007feff7ea81ac n/a (libgallium-26.3.1-arch3.5.so + 0x8e01ac)
+                                                               #6  0x00007ff00eaab8ff n/a (libc.so.6 + 0xac8ff)
+                                                               #7  0x00007ff00eb4e02c n/a (libc.so.6 + 0x14f02c)
+                                                               
+                                                               Stack trace of thread 19858:
+                                                               #0  0x00007ff00eab49e2 n/a (libc.so.6 + 0xb59e2)
+                                                               #1  0x00007ff00eaa804a n/a (libc.so.6 + 0xa904a)
+                                                               #2  0x00007ff00eaaac30 pthread_cond_wait (libc.so.6 + 0xabc30)
+                                                               #3  0x00007feff7ea826e n/a (libgallium-26.3.1-arch3.5.so + 0x8e026e)
+                                                               #4  0x00007feff7e22d5d n/a (libgallium-26.3.1-arch3.5.so + 0x85ad5d)
+                                                               #5  0x00007feff7ea81ac n/a (libgallium-26.3.1-arch3.5.so + 0x8e01ac)
+                                                               #6  0x00007ff00eaab8ff n/a (libc.so.6 + 0xac8ff)
+                                                               #7  0x00007ff00eb4e02c n/a (libc.so.6 + 0x14f02c)
+                                                               
+                                                               Stack trace of thread 19857:
+                                                               #0  0x00007ff00eab49e2 n/a (libc.so.6 + 0xb59e2)
+                                                               #1  0x00007ff00eaa804a n/a (libc.so.6 + 0xa904a)
+                                                               #2  0x00007ff00eaaac30 pthread_cond_wait (libc.so.6 + 0xabc30)
+                                                               #3  0x00007feff7ea826e n/a (libgallium-26.3.1-arch3.5.so + 0x8e026e)
+                                                               #4  0x00007feff7e22d5d n/a (libgallium-26.3.1-arch3.5.so + 0x85ad5d)
+                                                               #5  0x00007feff7ea81ac n/a (libgallium-26.3.1-arch3.5.so + 0x8e01ac)
+                                                               #6  0x00007ff00eaab8ff n/a (libc.so.6 + 0xac8ff)
+                                                               #7  0x00007ff00eb4e02c n/a (libc.so.6 + 0x14f02c)
+                                                               
+                                                               Stack trace of thread 19855:
+                                                               #0  0x00007ff00eab49e2 n/a (libc.so.6 + 0xb59e2)
+                                                               #1  0x00007ff00eaa804a n/a (libc.so.6 + 0xa904a)
+                                                               #2  0x00007ff00eaaac30 pthread_cond_wait (libc.so.6 + 0xabc30)
+                                                               #3  0x00007feff7ea826e n/a (libgallium-26.3.1-arch3.5.so + 0x8e026e)
+                                                               #4  0x00007feff7e22d5d n/a (libgallium-26.3.1-arch3.5.so + 0x85ad5d)
+                                                               #5  0x00007feff7ea81ac n/a (libgallium-26.3.1-arch3.5.so + 0x8e01ac)
+                                                               #6  0x00007ff00eaab8ff n/a (libc.so.6 + 0xac8ff)
+                                                               #7  0x00007ff00eb4e02c n/a (libc.so.6 + 0x14f02c)
+                                                               
+                                                               Stack trace of thread 19849:
+                                                               #0  0x00007ff00eab49e2 n/a (libc.so.6 + 0xb59e2)
+                                                               #1  0x00007ff00eaa804a n/a (libc.so.6 + 0xa904a)
+                                                               #2  0x00007ff00eaaac30 pthread_cond_wait (libc.so.6 + 0xabc30)
+                                                               #3  0x00007feff7ea826e n/a (libgallium-26.3.1-arch3.5.so + 0x8e026e)
+                                                               #4  0x00007feff7e22d5d n/a (libgallium-26.3.1-arch3.5.so + 0x85ad5d)
+                                                               #5  0x00007feff7ea81ac n/a (libgallium-26.3.1-arch3.5.so + 0x8e01ac)
+                                                               #6  0x00007ff00eaab8ff n/a (libc.so.6 + 0xac8ff)
+                                                               #7  0x00007ff00eb4e02c n/a (libc.so.6 + 0x14f02c)
+                                                               
+                                                               Stack trace of thread 19868:
+                                                               #0  0x00007ff00eab49e2 n/a (libc.so.6 + 0xb59e2)
+                                                               #1  0x00007ff00eb4e2b8 epoll_wait (libc.so.6 + 0x14f2b8)
+                                                               #2  0x000055ce2a5cadf2 n/a (antigravity + 0x3527df2)
+                                                               #3  0x000055ce2bee153f n/a (antigravity + 0x4e3e53f)
+                                                               #4  0x000055ce2bee0c71 n/a (antigravity + 0x4e3dc71)
+                                                               #5  0x000055ce2bee0b38 n/a (antigravity + 0x4e3db38)
+                                                               #6  0x000055ce2bee0add n/a (antigravity + 0x4e3dadd)
+                                                               #7  0x000055ce2bee285d n/a (antigravity + 0x4e3f85d)
+                                                               #8  0x000055ce2c3566e0 n/a (antigravity + 0x52b36e0)
+                                                               #9  0x00007ff00eaab8ff n/a (libc.so.6 + 0xac8ff)
+                                                               #10 0x00007ff00eb4e02c n/a (libc.so.6 + 0x14f02c)
+                                                               
+                                                               Stack trace of thread 19850:
+                                                               #0  0x00007ff00eab49e2 n/a (libc.so.6 + 0xb59e2)
+                                                               #1  0x00007ff00eaa804a n/a (libc.so.6 + 0xa904a)
+                                                               #2  0x00007ff00eaaac30 pthread_cond_wait (libc.so.6 + 0xabc30)
+                                                               #3  0x00007feff7ea826e n/a (libgallium-26.3.1-arch3.5.so + 0x8e026e)
+                                                               #4  0x00007feff7e22d5d n/a (libgallium-26.3.1-arch3.5.so + 0x85ad5d)
+                                                               #5  0x00007feff7ea81ac n/a (libgallium-26.3.1-arch3.5.so + 0x8e01ac)
+                                                               #6  0x00007ff00eaab8ff n/a (libc.so.6 + 0xac8ff)
+                                                               #7  0x00007ff00eb4e02c n/a (libc.so.6 + 0x14f02c)
+                                                               
+                                                               Stack trace of thread 19856:
+                                                               #0  0x00007ff00eab49e2 n/a (libc.so.6 + 0xb59e2)
+                                                               #1  0x00007ff00eaa804a n/a (libc.so.6 + 0xa904a)
+                                                               #2  0x00007ff00eaaac30 pthread_cond_wait (libc.so.6 + 0xabc30)
+                                                               #3  0x00007feff7ea826e n/a (libgallium-26.3.1-arch3.5.so + 0x8e026e)
+                                                               #4  0x00007feff7e22d5d n/a (libgallium-26.3.1-arch3.5.so + 0x85ad5d)
+                                                               #5  0x00007feff7ea81ac n/a (libgallium-26.3.1-arch3.5.so + 0x8e01ac)
+                                                               #6  0x00007ff00eaab8ff n/a (libc.so.6 + 0xac8ff)
+                                                               #7  0x00007ff00eb4e02c n/a (libc.so.6 + 0x14f02c)
+                                                               
+                                                               Stack trace of thread 19866:
+                                                               #0  0x00007ff00eab49e2 n/a (libc.so.6 + 0xb59e2)
+                                                               #1  0x00007ff00eaa804a n/a (libc.so.6 + 0xa904a)
+                                                               #2  0x00007ff00eaaaeea pthread_cond_timedwait (libc.so.6 + 0xabeea)
+                                                               #3  0x000055ce2aac709b n/a (antigravity + 0x3a2409b)
+                                                               #4  0x000055ce2aac6b5a n/a (antigravity + 0x3a23b5a)
+                                                               #5  0x000055ce2a5c8a0b n/a (antigravity + 0x3525a0b)
+                                                               #6  0x000055ce2bee153f n/a (antigravity + 0x4e3e53f)
+                                                               #7  0x000055ce2bee0c71 n/a (antigravity + 0x4e3dc71)
+                                                               #8  0x000055ce2bee0b38 n/a (antigravity + 0x4e3db38)
+                                                               #9  0x000055ce2bee285d n/a (antigravity + 0x4e3f85d)
+                                                               #10 0x000055ce2c3566e0 n/a (antigravity + 0x52b36e0)
+                                                               #11 0x00007ff00eaab8ff n/a (libc.so.6 + 0xac8ff)
+                                                               #12 0x00007ff00eb4e02c n/a (libc.so.6 + 0x14f02c)
+                                                               
+                                                               Stack trace of thread 19869:
+                                                               #0  0x00007ff00eab49e2 n/a (libc.so.6 + 0xb59e2)
+                                                               #1  0x00007ff00eaa804a n/a (libc.so.6 + 0xa904a)
+                                                               #2  0x00007ff00eaaaeea pthread_cond_timedwait (libc.so.6 + 0xabeea)
+                                                               #3  0x000055ce2aac709b n/a (antigravity + 0x3a2409b)
+                                                               #4  0x000055ce2a5e1b38 n/a (antigravity + 0x353eb38)
+                                                               #5  0x000055ce2c88382d n/a (antigravity + 0x57e082d)
+                                                               #6  0x000055ce2c88379f n/a (antigravity + 0x57e079f)
+                                                               #7  0x000055ce2c3566e0 n/a (antigravity + 0x52b36e0)
+                                                               #8  0x00007ff00eaab8ff n/a (libc.so.6 + 0xac8ff)
+                                                               #9  0x00007ff00eb4e02c n/a (libc.so.6 + 0x14f02c)
+                                                               
+                                                               Stack trace of thread 19872:
+                                                               #0  0x00007ff00eab49e2 n/a (libc.so.6 + 0xb59e2)
+                                                               #1  0x00007ff00eaa804a n/a (libc.so.6 + 0xa904a)
+                                                               #2  0x00007ff00eaaac30 pthread_cond_wait (libc.so.6 + 0xabc30)
+                                                               #3  0x00007feff7ea826e n/a (libgallium-26.3.1-arch3.5.so + 0x8e026e)
+                                                               #4  0x00007feff7e22d5d n/a (libgallium-26.3.1-arch3.5.so + 0x85ad5d)
+                                                               #5  0x00007feff7ea81ac n/a (libgallium-26.3.1-arch3.5.so + 0x8e01ac)
+                                                               #6  0x00007ff00eaab8ff n/a (libc.so.6 + 0xac8ff)
+                                                               #7  0x00007ff00eb4e02c n/a (libc.so.6 + 0x14f02c)
+                                                               
+                                                               Stack trace of thread 19871:
+                                                               #0  0x00007ff00eab49e2 n/a (libc.so.6 + 0xb59e2)
+                                                               #1  0x00007ff00eaa804a n/a (libc.so.6 + 0xa904a)
+                                                               #2  0x00007ff00eaaaeea pthread_cond_timedwait (libc.so.6 + 0xabeea)
+                                                               #3  0x000055ce2aac709b n/a (antigravity + 0x3a2409b)
+                                                               #4  0x000055ce2aac6b5a n/a (antigravity + 0x3a23b5a)
+                                                               #5  0x000055ce2a5c8a0b n/a (antigravity + 0x3525a0b)
+                                                               #6  0x000055ce2bee153f n/a (antigravity + 0x4e3e53f)
+                                                               #7  0x000055ce2bee0c71 n/a (antigravity + 0x4e3dc71)
+                                                               #8  0x000055ce2bee0b38 n/a (antigravity + 0x4e3db38)
+                                                               #9  0x000055ce2bee285d n/a (antigravity + 0x4e3f85d)
+                                                               #10 0x000055ce2c3566e0 n/a (antigravity + 0x52b36e0)
+                                                               #11 0x00007ff00eaab8ff n/a (libc.so.6 + 0xac8ff)
+                                                               #12 0x00007ff00eb4e02c n/a (libc.so.6 + 0x14f02c)
+                                                               
+                                                               Stack trace of thread 19873:
+                                                               #0  0x00007ff00eab49e2 n/a (libc.so.6 + 0xb59e2)
+                                                               #1  0x00007ff00eaa804a n/a (libc.so.6 + 0xa904a)
+                                                               #2  0x00007ff00eaaac30 pthread_cond_wait (libc.so.6 + 0xabc30)
+                                                               #3  0x00007feff7ea826e n/a (libgallium-26.3.1-arch3.5.so + 0x8e026e)
+                                                               #4  0x00007feff7e22d5d n/a (libgallium-26.3.1-arch3.5.so + 0x85ad5d)
+                                                               #5  0x00007feff7ea81ac n/a (libgallium-26.3.1-arch3.5.so + 0x8e01ac)
+                                                               #6  0x00007ff00eaab8ff n/a (libc.so.6 + 0xac8ff)
+                                                               #7  0x00007ff00eb4e02c n/a (libc.so.6 + 0x14f02c)
+                                                               
+                                                               Stack trace of thread 19853:
+                                                               #0  0x00007ff00eab49e2 n/a (libc.so.6 + 0xb59e2)
+                                                               #1  0x00007ff00eaa804a n/a (libc.so.6 + 0xa904a)
+                                                               #2  0x00007ff00eaaac30 pthread_cond_wait (libc.so.6 + 0xabc30)
+                                                               #3  0x00007feff7ea826e n/a (libgallium-26.3.1-arch3.5.so + 0x8e026e)
+                                                               #4  0x00007feff7e22d5d n/a (libgallium-26.3.1-arch3.5.so + 0x85ad5d)
+                                                               #5  0x00007feff7ea81ac n/a (libgallium-26.3.1-arch3.5.so + 0x8e01ac)
+                                                               #6  0x00007ff00eaab8ff n/a (libc.so.6 + 0xac8ff)
+                                                               #7  0x00007ff00eb4e02c n/a (libc.so.6 + 0x14f02c)
+                                                               
+                                                               Stack trace of thread 19851:
+                                                               #0  0x00007ff00eab49e2 n/a (libc.so.6 + 0xb59e2)
+                                                               #1  0x00007ff00eaa804a n/a (libc.so.6 + 0xa904a)
+                                                               #2  0x00007ff00eaaac30 pthread_cond_wait (libc.so.6 + 0xabc30)
+                                                               #3  0x00007feff7ea826e n/a (libgallium-26.3.1-arch3.5.so + 0x8e026e)
+                                                               #4  0x00007feff7e22d5d n/a (libgallium-26.3.1-arch3.5.so + 0x85ad5d)
+                                                               #5  0x00007feff7ea81ac n/a (libgallium-26.3.1-arch3.5.so + 0x8e01ac)
+                                                               #6  0x00007ff00eaab8ff n/a (libc.so.6 + 0xac8ff)
+                                                               #7  0x00007ff00eb4e02c n/a (libc.so.6 + 0x14f02c)
+                                                               
+                                                               Stack trace of thread 19852:
+                                                               #0  0x00007ff00eab49e2 n/a (libc.so.6 + 0xb59e2)
+                                                               #1  0x00007ff00eaa804a n/a (libc.so.6 + 0xa904a)
+                                                               #2  0x00007ff00eaaac30 pthread_cond_wait (libc.so.6 + 0xabc30)
+                                                               #3  0x00007feff7ea826e n/a (libgallium-26.3.1-arch3.5.so + 0x8e026e)
+                                                               #4  0x00007feff7e22d5d n/a (libgallium-26.3.1-arch3.5.so + 0x85ad5d)
+                                                               #5  0x00007feff7ea81ac n/a (libgallium-26.3.1-arch3.5.so + 0x8e01ac)
+                                                               #6  0x00007ff00eaab8ff n/a (libc.so.6 + 0xac8ff)
+                                                               #7  0x00007ff00eb4e02c n/a (libc.so.6 + 0x14f02c)
+                                                               
+                                                               Stack trace of thread 19860:
+                                                               #0  0x00007ff00eab49e2 n/a (libc.so.6 + 0xb59e2)
+                                                               #1  0x00007ff00eaa804a n/a (libc.so.6 + 0xa904a)
+                                                               #2  0x00007ff00eaaac30 pthread_cond_wait (libc.so.6 + 0xabc30)
+                                                               #3  0x00007feff7ea826e n/a (libgallium-26.3.1-arch3.5.so + 0x8e026e)
+                                                               #4  0x00007feff7e22d5d n/a (libgallium-26.3.1-arch3.5.so + 0x85ad5d)
+                                                               #5  0x00007feff7ea81ac n/a (libgallium-26.3.1-arch3.5.so + 0x8e01ac)
+                                                               #6  0x00007ff00eaab8ff n/a (libc.so.6 + 0xac8ff)
+                                                               #7  0x00007ff00eb4e02c n/a (libc.so.6 + 0x14f02c)
+                                                               
+                                                               Stack trace of thread 19859:
+                                                               #0  0x00007ff00eab49e2 n/a (libc.so.6 + 0xb59e2)
+                                                               #1  0x00007ff00eaa804a n/a (libc.so.6 + 0xa904a)
+                                                               #2  0x00007ff00eaaac30 pthread_cond_wait (libc.so.6 + 0xabc30)
+                                                               #3  0x00007feff7ea826e n/a (libgallium-26.3.1-arch3.5.so + 0x8e026e)
+                                                               #4  0x00007feff7e22d5d n/a (libgallium-26.3.1-arch3.5.so + 0x85ad5d)
+                                                               #5  0x00007feff7ea81ac n/a (libgallium-26.3.1-arch3.5.so + 0x8e01ac)
+                                                               #6  0x00007ff00eaab8ff n/a (libc.so.6 + 0xac8ff)
+                                                               #7  0x00007ff00eb4e02c n/a (libc.so.6 + 0x14f02c)
+                                                               ELF object binary architecture: AMD x86-64
+2026-12-30T01:35:43+10:00 cachy-lambo systemd[1]: systemd-coredump@7-12303-19875_31064-0.service: Deactivated successfully.
+2026-12-30T01:35:43+10:00 cachy-lambo antigravity[19808]: [19808:1230/013543.022232:ERROR:gpu/ipc/client/command_buffer_proxy_impl.cc:285] ContextResult::kTransientFailure: Failed to send GpuControl.CreateCommandBuffer.
+2026-12-30T01:35:43+10:00 cachy-lambo antigravity[19564]: [19564:1230/013543.023258:ERROR:content/browser/gpu/gpu_process_host.cc:1035] GPU process exited unexpectedly: exit_code=132
+2026-12-30T01:35:43+10:00 cachy-lambo kernel: traps: antigravity[19895] trap invalid opcode ip:55ce2df29d74 sp:7ffc7cfb7510 error:0 in antigravity[6e85d74,55ce2a4d0000+9eec000]
+2026-12-30T01:35:43+10:00 cachy-lambo systemd-coredump[19934]: Process 19895 (antigravity) of user 1000 terminated abnormally with signal 4/ILL, processing...
+2026-12-30T01:35:43+10:00 cachy-lambo systemd[1]: Started Process Core Dump (PID 19934/UID 0).
+2026-12-30T01:35:43+10:00 cachy-lambo systemd-coredump[19936]: Process 19895 (antigravity) of user 1000 dumped core.
+                                                               
+                                                               Module libLLVM.so.23.1 without build-id.
+                                                               Stack trace of thread 19895:
+                                                               #0  0x000055ce2df29d74 n/a (antigravity + 0x6e86d74)
+                                                               #1  0x000055ce2df294db n/a (antigravity + 0x6e864db)
+                                                               #2  0x000055ce2e12dbf3 n/a (antigravity + 0x708abf3)
+                                                               #3  0x000055ce31cf19b5 n/a (antigravity + 0xac4e9b5)
+                                                               #4  0x000055ce31cf17bd n/a (antigravity + 0xac4e7bd)
+                                                               #5  0x000055ce31cedca7 n/a (antigravity + 0xac4aca7)
+                                                               #6  0x000055ce31cedd6b n/a (antigravity + 0xac4ad6b)
+                                                               #7  0x000055ce31cede78 n/a (antigravity + 0xac4ae78)
+                                                               #8  0x000055ce31cc4f84 n/a (antigravity + 0xac21f84)
+                                                               #9  0x000055ce31bf9b21 n/a (antigravity + 0xab56b21)
+                                                               #10 0x000055ce31bf8038 n/a (antigravity + 0xab55038)
+                                                               #11 0x000055ce31cc1d3b n/a (antigravity + 0xac1ed3b)
+                                                               #12 0x000055ce31ee1659 n/a (antigravity + 0xae3e659)
+                                                               #13 0x000055ce31ee0cc8 n/a (antigravity + 0xae3dcc8)
+                                                               #14 0x000055ce31ed90ff n/a (antigravity + 0xae360ff)
+                                                               #15 0x000055ce31ed904f n/a (antigravity + 0xae3604f)
+                                                               #16 0x000055ce31ed9c22 n/a (antigravity + 0xae36c22)
+                                                               #17 0x000055ce2b39482d n/a (antigravity + 0x42f182d)
+                                                               #18 0x000055ce2a5d2942 n/a (antigravity + 0x352f942)
+                                                               #19 0x000055ce2a5c8a5c n/a (antigravity + 0x3525a5c)
+                                                               #20 0x000055ce2bee153f n/a (antigravity + 0x4e3e53f)
+                                                               #21 0x000055ce2bee0c71 n/a (antigravity + 0x4e3dc71)
+                                                               #22 0x000055ce2c8878a0 n/a (antigravity + 0x57e48a0)
+                                                               #23 0x000055ce2cc5174b n/a (antigravity + 0x5bae74b)
+                                                               #24 0x000055ce2cc5118f n/a (antigravity + 0x5bae18f)
+                                                               #25 0x000055ce2cc50e94 n/a (antigravity + 0x5bade94)
+                                                               #26 0x000055ce2cc53d73 n/a (antigravity + 0x5bb0d73)
+                                                               #27 0x000055ce2cc5362a n/a (antigravity + 0x5bb062a)
+                                                               #28 0x000055ce2cc53447 n/a (antigravity + 0x5bb0447)
+                                                               #29 0x00007ff00ea26d0e n/a (libc.so.6 + 0x27d0e)
+                                                               #30 0x00007ff00ea26e4b __libc_start_main (libc.so.6 + 0x27e4b)
+                                                               #31 0x000055ce2ceaeaba _start (antigravity + 0x5e0baba)
+                                                               
+                                                               Stack trace of thread 19904:
+                                                               #0  0x00007ff00eab49e2 n/a (libc.so.6 + 0xb59e2)
+                                                               #1  0x00007ff00eaa804a n/a (libc.so.6 + 0xa904a)
+                                                               #2  0x00007ff00eaaac30 pthread_cond_wait (libc.so.6 + 0xabc30)
+                                                               #3  0x00007feff7ea826e n/a (libgallium-26.3.1-arch3.5.so + 0x8e026e)
+                                                               #4  0x00007feff7e22d5d n/a (libgallium-26.3.1-arch3.5.so + 0x85ad5d)
+                                                               #5  0x00007feff7ea81ac n/a (libgallium-26.3.1-arch3.5.so + 0x8e01ac)
+                                                               #6  0x00007ff00eaab8ff n/a (libc.so.6 + 0xac8ff)
+                                                               #7  0x00007ff00eb4e02c n/a (libc.so.6 + 0x14f02c)
+                                                               
+                                                               Stack trace of thread 19908:
+                                                               #0  0x00007ff00eab49e2 n/a (libc.so.6 + 0xb59e2)
+                                                               #1  0x00007ff00eaa804a n/a (libc.so.6 + 0xa904a)
+                                                               #2  0x00007ff00eaaac30 pthread_cond_wait (libc.so.6 + 0xabc30)
+                                                               #3  0x00007feff7ea826e n/a (libgallium-26.3.1-arch3.5.so + 0x8e026e)
+                                                               #4  0x00007feff7e22d5d n/a (libgallium-26.3.1-arch3.5.so + 0x85ad5d)
+                                                               #5  0x00007feff7ea81ac n/a (libgallium-26.3.1-arch3.5.so + 0x8e01ac)
+                                                               #6  0x00007ff00eaab8ff n/a (libc.so.6 + 0xac8ff)
+                                                               #7  0x00007ff00eb4e02c n/a (libc.so.6 + 0x14f02c)
+                                                               
+                                                               Stack trace of thread 19906:
+                                                               #0  0x00007ff00eab49e2 n/a (libc.so.6 + 0xb59e2)
+                                                               #1  0x00007ff00eaa804a n/a (libc.so.6 + 0xa904a)
+                                                               #2  0x00007ff00eaaac30 pthread_cond_wait (libc.so.6 + 0xabc30)
+                                                               #3  0x00007feff7ea826e n/a (libgallium-26.3.1-arch3.5.so + 0x8e026e)
+                                                               #4  0x00007feff7e22d5d n/a (libgallium-26.3.1-arch3.5.so + 0x85ad5d)
+                                                               #5  0x00007feff7ea81ac n/a (libgallium-26.3.1-arch3.5.so + 0x8e01ac)
+                                                               #6  0x00007ff00eaab8ff n/a (libc.so.6 + 0xac8ff)
+                                                               #7  0x00007ff00eb4e02c n/a (libc.so.6 + 0x14f02c)
+                                                               
+                                                               Stack trace of thread 19927:
+                                                               #0  0x00007ff00eab49e2 n/a (libc.so.6 + 0xb59e2)
+                                                               #1  0x00007ff00eaa804a n/a (libc.so.6 + 0xa904a)
+                                                               #2  0x00007ff00eaaaeea pthread_cond_timedwait (libc.so.6 + 0xabeea)
+                                                               #3  0x000055ce2aac709b n/a (antigravity + 0x3a2409b)
+                                                               #4  0x000055ce2aac6b5a n/a (antigravity + 0x3a23b5a)
+                                                               #5  0x000055ce2a5c8a0b n/a (antigravity + 0x3525a0b)
+                                                               #6  0x000055ce2bee153f n/a (antigravity + 0x4e3e53f)
+                                                               #7  0x000055ce2bee0c71 n/a (antigravity + 0x4e3dc71)
+                                                               #8  0x000055ce2bee0b38 n/a (antigravity + 0x4e3db38)
+                                                               #9  0x000055ce2bee285d n/a (antigravity + 0x4e3f85d)
+                                                               #10 0x000055ce2c3566e0 n/a (antigravity + 0x52b36e0)
+                                                               #11 0x00007ff00eaab8ff n/a (libc.so.6 + 0xac8ff)
+                                                               #12 0x00007ff00eb4e02c n/a (libc.so.6 + 0x14f02c)
+                                                               
+                                                               Stack trace of thread 19909:
+                                                               #0  0x00007ff00eab49e2 n/a (libc.so.6 + 0xb59e2)
+                                                               #1  0x00007ff00eaa804a n/a (libc.so.6 + 0xa904a)
+                                                               #2  0x00007ff00eaaac30 pthread_cond_wait (libc.so.6 + 0xabc30)
+                                                               #3  0x00007feff7ea826e n/a (libgallium-26.3.1-arch3.5.so + 0x8e026e)
+                                                               #4  0x00007feff7e22d5d n/a (libgallium-26.3.1-arch3.5.so + 0x85ad5d)
+                                                               #5  0x00007feff7ea81ac n/a (libgallium-26.3.1-arch3.5.so + 0x8e01ac)
+                                                               #6  0x00007ff00eaab8ff n/a (libc.so.6 + 0xac8ff)
+                                                               #7  0x00007ff00eb4e02c n/a (libc.so.6 + 0x14f02c)
+                                                               
+                                                               Stack trace of thread 19905:
+                                                               #0  0x00007ff00eab49e2 n/a (libc.so.6 + 0xb59e2)
+                                                               #1  0x00007ff00eaa804a n/a (libc.so.6 + 0xa904a)
+                                                               #2  0x00007ff00eaaac30 pthread_cond_wait (libc.so.6 + 0xabc30)
+                                                               #3  0x00007feff7ea826e n/a (libgallium-26.3.1-arch3.5.so + 0x8e026e)
+                                                               #4  0x00007feff7e22d5d n/a (libgallium-26.3.1-arch3.5.so + 0x85ad5d)
+                                                               #5  0x00007feff7ea81ac n/a (libgallium-26.3.1-arch3.5.so + 0x8e01ac)
+                                                               #6  0x00007ff00eaab8ff n/a (libc.so.6 + 0xac8ff)
+                                                               #7  0x00007ff00eb4e02c n/a (libc.so.6 + 0x14f02c)
+                                                               
+                                                               Stack trace of thread 19925:
+                                                               #0  0x00007ff00eab49e2 n/a (libc.so.6 + 0xb59e2)
+                                                               #1  0x00007ff00eaa804a n/a (libc.so.6 + 0xa904a)
+                                                               #2  0x00007ff00eaaaeea pthread_cond_timedwait (libc.so.6 + 0xabeea)
+                                                               #3  0x000055ce2aac709b n/a (antigravity + 0x3a2409b)
+                                                               #4  0x000055ce2a5e1b38 n/a (antigravity + 0x353eb38)
+                                                               #5  0x000055ce2c88382d n/a (antigravity + 0x57e082d)
+                                                               #6  0x000055ce2c88379f n/a (antigravity + 0x57e079f)
+                                                               #7  0x000055ce2c3566e0 n/a (antigravity + 0x52b36e0)
+                                                               #8  0x00007ff00eaab8ff n/a (libc.so.6 + 0xac8ff)
+                                                               #9  0x00007ff00eb4e02c n/a (libc.so.6 + 0x14f02c)
+                                                               
+                                                               Stack trace of thread 19922:
+                                                               #0  0x00007ff00eab49e2 n/a (libc.so.6 + 0xb59e2)
+                                                               #1  0x00007ff00eaa804a n/a (libc.so.6 + 0xa904a)
+                                                               #2  0x00007ff00eaaaeea pthread_cond_timedwait (libc.so.6 + 0xabeea)
+                                                               #3  0x000055ce2aac709b n/a (antigravity + 0x3a2409b)
+                                                               #4  0x000055ce2aac6b5a n/a (antigravity + 0x3a23b5a)
+                                                               #5  0x000055ce2a5c8a0b n/a (antigravity + 0x3525a0b)
+                                                               #6  0x000055ce2bee153f n/a (antigravity + 0x4e3e53f)
+                                                               #7  0x000055ce2bee0c71 n/a (antigravity + 0x4e3dc71)
+                                                               #8  0x000055ce2bee0b38 n/a (antigravity + 0x4e3db38)
+                                                               #9  0x000055ce2bee285d n/a (antigravity + 0x4e3f85d)
+                                                               #10 0x000055ce2c3566e0 n/a (antigravity + 0x52b36e0)
+                                                               #11 0x00007ff00eaab8ff n/a (libc.so.6 + 0xac8ff)
+                                                               #12 0x00007ff00eb4e02c n/a (libc.so.6 + 0x14f02c)
+                                                               
+                                                               Stack trace of thread 19900:
+                                                               #0  0x00007ff00eab49e2 n/a (libc.so.6 + 0xb59e2)
+                                                               #1  0x00007ff00eaa804a n/a (libc.so.6 + 0xa904a)
+                                                               #2  0x00007ff00eaaac30 pthread_cond_wait (libc.so.6 + 0xabc30)
+                                                               #3  0x00007feff7ea826e n/a (libgallium-26.3.1-arch3.5.so + 0x8e026e)
+                                                               #4  0x00007feff7e22d5d n/a (libgallium-26.3.1-arch3.5.so + 0x85ad5d)
+                                                               #5  0x00007feff7ea81ac n/a (libgallium-26.3.1-arch3.5.so + 0x8e01ac)
+                                                               #6  0x00007ff00eaab8ff n/a (libc.so.6 + 0xac8ff)
+                                                               #7  0x00007ff00eb4e02c n/a (libc.so.6 + 0x14f02c)
+                                                               
+                                                               Stack trace of thread 19907:
+                                                               #0  0x00007ff00eab49e2 n/a (libc.so.6 + 0xb59e2)
+                                                               #1  0x00007ff00eaa804a n/a (libc.so.6 + 0xa904a)
+                                                               #2  0x00007ff00eaaac30 pthread_cond_wait (libc.so.6 + 0xabc30)
+                                                               #3  0x00007feff7ea826e n/a (libgallium-26.3.1-arch3.5.so + 0x8e026e)
+                                                               #4  0x00007feff7e22d5d n/a (libgallium-26.3.1-arch3.5.so + 0x85ad5d)
+                                                               #5  0x00007feff7ea81ac n/a (libgallium-26.3.1-arch3.5.so + 0x8e01ac)
+                                                               #6  0x00007ff00eaab8ff n/a (libc.so.6 + 0xac8ff)
+                                                               #7  0x00007ff00eb4e02c n/a (libc.so.6 + 0x14f02c)
+                                                               
+                                                               Stack trace of thread 19930:
+                                                               #0  0x00007ff00eab49e2 n/a (libc.so.6 + 0xb59e2)
+                                                               #1  0x00007ff00eaa804a n/a (libc.so.6 + 0xa904a)
+                                                               #2  0x00007ff00eaaac30 pthread_cond_wait (libc.so.6 + 0xabc30)
+                                                               #3  0x00007feff7ea826e n/a (libgallium-26.3.1-arch3.5.so + 0x8e026e)
+                                                               #4  0x00007feff7e22d5d n/a (libgallium-26.3.1-arch3.5.so + 0x85ad5d)
+                                                               #5  0x00007feff7ea81ac n/a (libgallium-26.3.1-arch3.5.so + 0x8e01ac)
+                                                               #6  0x00007ff00eaab8ff n/a (libc.so.6 + 0xac8ff)
+                                                               #7  0x00007ff00eb4e02c n/a (libc.so.6 + 0x14f02c)
+                                                               
+                                                               Stack trace of thread 19924:
+                                                               #0  0x00007ff00eab49e2 n/a (libc.so.6 + 0xb59e2)
+                                                               #1  0x00007ff00eb4e2b8 epoll_wait (libc.so.6 + 0x14f2b8)
+                                                               #2  0x000055ce2a5cadf2 n/a (antigravity + 0x3527df2)
+                                                               #3  0x000055ce2bee153f n/a (antigravity + 0x4e3e53f)
+                                                               #4  0x000055ce2bee0c71 n/a (antigravity + 0x4e3dc71)
+                                                               #5  0x000055ce2bee0b38 n/a (antigravity + 0x4e3db38)
+                                                               #6  0x000055ce2bee0add n/a (antigravity + 0x4e3dadd)
+                                                               #7  0x000055ce2bee285d n/a (antigravity + 0x4e3f85d)
+                                                               #8  0x000055ce2c3566e0 n/a (antigravity + 0x52b36e0)
+                                                               #9  0x00007ff00eaab8ff n/a (libc.so.6 + 0xac8ff)
+                                                               #10 0x00007ff00eb4e02c n/a (libc.so.6 + 0x14f02c)
+                                                               
+                                                               Stack trace of thread 19902:
+                                                               #0  0x00007ff00eab49e2 n/a (libc.so.6 + 0xb59e2)
+                                                               #1  0x00007ff00eaa804a n/a (libc.so.6 + 0xa904a)
+                                                               #2  0x00007ff00eaaac30 pthread_cond_wait (libc.so.6 + 0xabc30)
+                                                               #3  0x00007feff7ea826e n/a (libgallium-26.3.1-arch3.5.so + 0x8e026e)
+                                                               #4  0x00007feff7e22d5d n/a (libgallium-26.3.1-arch3.5.so + 0x85ad5d)
+                                                               #5  0x00007feff7ea81ac n/a (libgallium-26.3.1-arch3.5.so + 0x8e01ac)
+                                                               #6  0x00007ff00eaab8ff n/a (libc.so.6 + 0xac8ff)
+                                                               #7  0x00007ff00eb4e02c n/a (libc.so.6 + 0x14f02c)
+                                                               
+                                                               Stack trace of thread 19932:
+                                                               #0  0x00007ff00eab49e2 n/a (libc.so.6 + 0xb59e2)
+                                                               #1  0x00007ff00eaa804a n/a (libc.so.6 + 0xa904a)
+                                                               #2  0x00007ff00eaaac30 pthread_cond_wait (libc.so.6 + 0xabc30)
+                                                               #3  0x00007feff7ea826e n/a (libgallium-26.3.1-arch3.5.so + 0x8e026e)
+                                                               #4  0x00007feff7e22d5d n/a (libgallium-26.3.1-arch3.5.so + 0x85ad5d)
+                                                               #5  0x00007feff7ea81ac n/a (libgallium-26.3.1-arch3.5.so + 0x8e01ac)
+                                                               #6  0x00007ff00eaab8ff n/a (libc.so.6 + 0xac8ff)
+                                                               #7  0x00007ff00eb4e02c n/a (libc.so.6 + 0x14f02c)
+                                                               
+                                                               Stack trace of thread 19923:
+                                                               #0  0x00007ff00eab49e2 n/a (libc.so.6 + 0xb59e2)
+                                                               #1  0x00007ff00eb4e2b8 epoll_wait (libc.so.6 + 0x14f2b8)
+                                                               #2  0x000055ce2a5cadf2 n/a (antigravity + 0x3527df2)
+                                                               #3  0x000055ce2bee153f n/a (antigravity + 0x4e3e53f)
+                                                               #4  0x000055ce2bee0c71 n/a (antigravity + 0x4e3dc71)
+                                                               #5  0x000055ce2bee0b38 n/a (antigravity + 0x4e3db38)
+                                                               #6  0x000055ce2bee285d n/a (antigravity + 0x4e3f85d)
+                                                               #7  0x000055ce2c3566e0 n/a (antigravity + 0x52b36e0)
+                                                               #8  0x00007ff00eaab8ff n/a (libc.so.6 + 0xac8ff)
+                                                               #9  0x00007ff00eb4e02c n/a (libc.so.6 + 0x14f02c)
+                                                               
+                                                               Stack trace of thread 19903:
+                                                               #0  0x00007ff00eab49e2 n/a (libc.so.6 + 0xb59e2)
+                                                               #1  0x00007ff00eaa804a n/a (libc.so.6 + 0xa904a)
+                                                               #2  0x00007ff00eaaac30 pthread_cond_wait (libc.so.6 + 0xabc30)
+                                                               #3  0x00007feff7ea826e n/a (libgallium-26.3.1-arch3.5.so + 0x8e026e)
+                                                               #4  0x00007feff7e22d5d n/a (libgallium-26.3.1-arch3.5.so + 0x85ad5d)
+                                                               #5  0x00007feff7ea81ac n/a (libgallium-26.3.1-arch3.5.so + 0x8e01ac)
+                                                               #6  0x00007ff00eaab8ff n/a (libc.so.6 + 0xac8ff)
+                                                               #7  0x00007ff00eb4e02c n/a (libc.so.6 + 0x14f02c)
+                                                               
+                                                               Stack trace of thread 19910:
+                                                               #0  0x00007ff00eab49e2 n/a (libc.so.6 + 0xb59e2)
+                                                               #1  0x00007ff00eaa804a n/a (libc.so.6 + 0xa904a)
+                                                               #2  0x00007ff00eaaac30 pthread_cond_wait (libc.so.6 + 0xabc30)
+                                                               #3  0x00007feff7ea826e n/a (libgallium-26.3.1-arch3.5.so + 0x8e026e)
+                                                               #4  0x00007feff7e22d5d n/a (libgallium-26.3.1-arch3.5.so + 0x85ad5d)
+                                                               #5  0x00007feff7ea81ac n/a (libgallium-26.3.1-arch3.5.so + 0x8e01ac)
+                                                               #6  0x00007ff00eaab8ff n/a (libc.so.6 + 0xac8ff)
+                                                               #7  0x00007ff00eb4e02c n/a (libc.so.6 + 0x14f02c)
+                                                               
+                                                               Stack trace of thread 19911:
+                                                               #0  0x00007ff00eab49e2 n/a (libc.so.6 + 0xb59e2)
+                                                               #1  0x00007ff00eaa804a n/a (libc.so.6 + 0xa904a)
+                                                               #2  0x00007ff00eaaac30 pthread_cond_wait (libc.so.6 + 0xabc30)
+                                                               #3  0x00007feff7ea826e n/a (libgallium-26.3.1-arch3.5.so + 0x8e026e)
+                                                               #4  0x00007feff7e22d5d n/a (libgallium-26.3.1-arch3.5.so + 0x85ad5d)
+                                                               #5  0x00007feff7ea81ac n/a (libgallium-26.3.1-arch3.5.so + 0x8e01ac)
+                                                               #6  0x00007ff00eaab8ff n/a (libc.so.6 + 0xac8ff)
+                                                               #7  0x00007ff00eb4e02c n/a (libc.so.6 + 0x14f02c)
+                                                               
+                                                               Stack trace of thread 19926:
+                                                               #0  0x00007ff00eab49e2 n/a (libc.so.6 + 0xb59e2)
+                                                               #1  0x00007ff00eb4e2b8 epoll_wait (libc.so.6 + 0x14f2b8)
+                                                               #2  0x000055ce2a5cadf2 n/a (antigravity + 0x3527df2)
+                                                               #3  0x000055ce2bee153f n/a (antigravity + 0x4e3e53f)
+                                                               #4  0x000055ce2bee0c71 n/a (antigravity + 0x4e3dc71)
+                                                               #5  0x000055ce2bee0b38 n/a (antigravity + 0x4e3db38)
+                                                               #6  0x000055ce2c8864e8 n/a (antigravity + 0x57e34e8)
+                                                               #7  0x000055ce2bee285d n/a (antigravity + 0x4e3f85d)
+                                                               #8  0x000055ce2c3566e0 n/a (antigravity + 0x52b36e0)
+                                                               #9  0x00007ff00eaab8ff n/a (libc.so.6 + 0xac8ff)
+                                                               #10 0x00007ff00eb4e02c n/a (libc.so.6 + 0x14f02c)
+                                                               
+                                                               Stack trace of thread 19901:
+                                                               #0  0x00007ff00eab49e2 n/a (libc.so.6 + 0xb59e2)
+                                                               #1  0x00007ff00eaa804a n/a (libc.so.6 + 0xa904a)
+                                                               #2  0x00007ff00eaaac30 pthread_cond_wait (libc.so.6 + 0xabc30)
+                                                               #3  0x00007feff7ea826e n/a (libgallium-26.3.1-arch3.5.so + 0x8e026e)
+                                                               #4  0x00007feff7e22d5d n/a (libgallium-26.3.1-arch3.5.so + 0x85ad5d)
+                                                               #5  0x00007feff7ea81ac n/a (libgallium-26.3.1-arch3.5.so + 0x8e01ac)
+                                                               #6  0x00007ff00eaab8ff n/a (libc.so.6 + 0xac8ff)
+                                                               #7  0x00007ff00eb4e02c n/a (libc.so.6 + 0x14f02c)
+                                                               
+                                                               Stack trace of thread 19933:
+                                                               #0  0x00007ff00eab49e2 n/a (libc.so.6 + 0xb59e2)
+                                                               #1  0x00007ff00eaa804a n/a (libc.so.6 + 0xa904a)
+                                                               #2  0x00007ff00eaaac30 pthread_cond_wait (libc.so.6 + 0xabc30)
+                                                               #3  0x00007feff7ea826e n/a (libgallium-26.3.1-arch3.5.so + 0x8e026e)
+                                                               #4  0x00007feff7e22d5d n/a (libgallium-26.3.1-arch3.5.so + 0x85ad5d)
+                                                               #5  0x00007feff7ea81ac n/a (libgallium-26.3.1-arch3.5.so + 0x8e01ac)
+                                                               #6  0x00007ff00eaab8ff n/a (libc.so.6 + 0xac8ff)
+                                                               #7  0x00007ff00eb4e02c n/a (libc.so.6 + 0x14f02c)
+                                                               ELF object binary architecture: AMD x86-64
+2026-12-30T01:35:43+10:00 cachy-lambo systemd[1]: systemd-coredump@8-42-19934_27458-0.service: Deactivated successfully.
+2026-12-30T01:35:43+10:00 cachy-lambo antigravity[19808]: [19808:1230/013543.970458:ERROR:gpu/ipc/client/command_buffer_proxy_impl.cc:285] ContextResult::kTransientFailure: Failed to send GpuControl.CreateCommandBuffer.
+2026-12-30T01:35:43+10:00 cachy-lambo antigravity[19564]: [19564:1230/013543.973057:ERROR:content/browser/gpu/gpu_process_host.cc:1035] GPU process exited unexpectedly: exit_code=132
+2026-12-30T01:35:44+10:00 cachy-lambo foreground_booster[3063]: Checking active tasks
+2026-12-30T01:35:44+10:00 cachy-lambo foreground_booster[3063]: No active task found
+2026-12-30T01:35:44+10:00 cachy-lambo foreground_booster[3063]: Checking active tasks
+2026-12-30T01:35:44+10:00 cachy-lambo foreground_booster[3063]: No active task found
+2026-12-30T01:35:44+10:00 cachy-lambo foreground_booster[3063]: Checking active tasks
+2026-12-30T01:35:44+10:00 cachy-lambo foreground_booster[3063]: Switching from "firefox" to "antigravity"
+2026-12-30T01:35:44+10:00 cachy-lambo foreground_booster[3063]: New window focused: appid = "antigravity" , pid = 19564
+2026-12-30T01:35:44+10:00 cachy-lambo foreground_booster[3063]: resetting "app-firefox@53f3ed0e7f7e426ca9b9ada2d616e4f6.service" weight to default
+2026-12-30T01:35:44+10:00 cachy-lambo foreground_booster[3063]: setting "app-antigravity-19564.scope" weight to 100 times normal weight
+2026-12-30T01:35:44+10:00 cachy-lambo foreground_booster[3063]: Checking active tasks
+2026-12-30T01:35:44+10:00 cachy-lambo foreground_booster[3063]: SAME PID "antigravity"
+2026-12-30T01:35:44+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:35:44.803Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=25.067µs
+2026-12-30T01:35:47+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:35:47.804Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=26.992µs
+2026-12-30T01:35:50+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:35:50.803Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=16.803µs
+2026-12-30T01:35:51+10:00 cachy-lambo antigravity[19564]: 01:35:51.065 › [AutoUpdater] Starting auto update checks
+2026-12-30T01:35:51+10:00 cachy-lambo antigravity[19564]: 01:35:51.066 › APPIMAGE env is not defined, current application is not an AppImage
+2026-12-30T01:35:53+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:35:53.803Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=25.562µs
+2026-12-30T01:35:56+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:35:56.803Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=27.688µs
+2026-12-30T01:35:59+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:35:59.803Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=228.712µs
+2026-12-30T01:36:02+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:36:02.804Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=26.082µs
+2026-12-30T01:36:05+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:36:05.803Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=29.032µs
+2026-12-30T01:36:08+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:36:08.803Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=21.319µs
+2026-12-30T01:36:11+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:36:11.804Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=1.205868ms
+2026-12-30T01:36:14+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:36:14.803Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=39.157µs
+2026-12-30T01:36:17+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:36:17.803Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=29.009µs
+2026-12-30T01:36:20+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:36:20.803Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=29.366µs
+2026-12-30T01:36:23+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:36:23.804Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=22.931µs
+2026-12-30T01:36:26+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:36:26.803Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=24.308µs
+2026-12-30T01:36:29+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:36:29.804Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=24.088µs
+2026-12-30T01:36:32+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:36:32.803Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=22.018µs
+2026-12-30T01:36:34+10:00 cachy-lambo antigravity[19564]: 01:36:34.225 › Shutting down language server…
+2026-12-30T01:36:34+10:00 cachy-lambo foreground_booster[3063]: Removing "app-antigravity-19564.scope" from cache
+2026-12-30T01:36:34+10:00 cachy-lambo foreground_booster[3063]: Checking active tasks
+2026-12-30T01:36:34+10:00 cachy-lambo foreground_booster[3063]: No active task found
+2026-12-30T01:36:34+10:00 cachy-lambo foreground_booster[3063]: Checking active tasks
+2026-12-30T01:36:34+10:00 cachy-lambo foreground_booster[3063]: No active task found
+2026-12-30T01:36:34+10:00 cachy-lambo foreground_booster[3063]: Checking active tasks
+2026-12-30T01:36:34+10:00 cachy-lambo foreground_booster[3063]: No active task found
+2026-12-30T01:36:34+10:00 cachy-lambo foreground_booster[3063]: Checking active tasks
+2026-12-30T01:36:34+10:00 cachy-lambo foreground_booster[3063]: Switching from "antigravity" to "firefox"
+2026-12-30T01:36:34+10:00 cachy-lambo foreground_booster[3063]: Previous  systemd  app focused: "app-firefox@53f3ed0e7f7e426ca9b9ada2d616e4f6.service" , appid = "firefox" , pid = 3408
+2026-12-30T01:36:34+10:00 cachy-lambo foreground_booster[3063]: setting "app-firefox@53f3ed0e7f7e426ca9b9ada2d616e4f6.service" weight to 100 times normal weight
+2026-12-30T01:36:34+10:00 cachy-lambo foreground_booster[3063]: Checking active tasks
+2026-12-30T01:36:34+10:00 cachy-lambo foreground_booster[3063]: SAME PID "firefox"
+2026-12-30T01:36:35+10:00 cachy-lambo systemd[1626]: app-antigravity-19564.scope: Consumed 14.281s CPU time over 55.233s wall clock time, 782.3M memory peak, 4.7M memory swap peak.
+2026-12-30T01:36:35+10:00 cachy-lambo systemd[1626]: app-antigravity@71b9b33274ac4af48b60fe365d728c17.service: Consumed 25.509s CPU time over 56.817s wall clock time, 570.9M memory peak, 75.9M memory swap peak.
+2026-12-30T01:36:35+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:36:35.803Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=18.904µs
+2026-12-30T01:36:38+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:36:38.804Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=835.933µs
+2026-12-30T01:36:39+10:00 cachy-lambo run_colab_mcp_daemon.sh[3230]: INFO:     127.0.0.1:46248 - "POST /mcp HTTP/1.1" 200 OK
+2026-12-30T01:36:39+10:00 cachy-lambo run_colab_mcp_daemon.sh[3230]: INFO:     127.0.0.1:46248 - "POST /mcp HTTP/1.1" 202 Accepted
+2026-12-30T01:36:39+10:00 cachy-lambo run_colab_mcp_daemon.sh[3230]: INFO:     127.0.0.1:46248 - "GET /mcp HTTP/1.1" 200 OK
+2026-12-30T01:36:39+10:00 cachy-lambo run_colab_mcp_daemon.sh[3230]: INFO:     127.0.0.1:46262 - "POST /mcp HTTP/1.1" 200 OK
+2026-12-30T01:36:41+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:36:41.803Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=26.511µs
+2026-12-30T01:36:44+10:00 cachy-lambo run_colab_mcp_daemon.sh[3230]: INFO:     127.0.0.1:46264 - "DELETE /mcp HTTP/1.1" 200 OK
+2026-12-30T01:36:44+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:36:44.803Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=19.273µs
+2026-12-30T01:36:47+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:36:47.803Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=18.787µs
+2026-12-30T01:36:50+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:36:50.803Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=22.355µs
+2026-12-30T01:36:53+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:36:53.804Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=22.458µs
+2026-12-30T01:36:56+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:36:56.804Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=22.026µs
+2026-12-30T01:36:59+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:36:59.803Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=17.88µs
+2026-12-30T01:37:02+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:37:02.803Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=22.671µs
+2026-12-30T01:37:04+10:00 cachy-lambo foreground_booster[3063]: Checking active tasks
+2026-12-30T01:37:04+10:00 cachy-lambo foreground_booster[3063]: No active task found
+2026-12-30T01:37:04+10:00 cachy-lambo foreground_booster[3063]: Checking active tasks
+2026-12-30T01:37:04+10:00 cachy-lambo foreground_booster[3063]: No active task found
+2026-12-30T01:37:04+10:00 cachy-lambo foreground_booster[3063]: Checking active tasks
+2026-12-30T01:37:04+10:00 cachy-lambo foreground_booster[3063]: Switching from "firefox" to "com.mitchellh.ghostty"
+2026-12-30T01:37:04+10:00 cachy-lambo foreground_booster[3063]: Previous  systemd  app focused: "app-com.mitchellh.ghostty.service" , appid = "com.mitchellh.ghostty" , pid = 3432
+2026-12-30T01:37:04+10:00 cachy-lambo foreground_booster[3063]: resetting "app-firefox@53f3ed0e7f7e426ca9b9ada2d616e4f6.service" weight to default
+2026-12-30T01:37:04+10:00 cachy-lambo foreground_booster[3063]: setting "app-com.mitchellh.ghostty.service" weight to 100 times normal weight
+2026-12-30T01:37:04+10:00 cachy-lambo foreground_booster[3063]: Checking active tasks
+2026-12-30T01:37:04+10:00 cachy-lambo foreground_booster[3063]: SAME PID "com.mitchellh.ghostty"
+2026-12-30T01:37:05+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:37:05.803Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=23.276µs
+2026-12-30T01:37:08+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:37:08.803Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=23.726µs
+2026-12-30T01:37:11+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:37:11.804Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=19.367µs
+2026-12-30T01:37:14+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:37:14.803Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=19.125µs
+2026-12-30T01:37:17+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:37:17.803Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=21.903µs
+2026-12-30T01:37:20+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:37:20.803Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=39.152µs
+2026-12-30T01:37:23+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:37:23.773Z DEBUG upload_stats{context="timer"}: actor_statistics::handler: Starting to upload stats
+2026-12-30T01:37:23+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:37:23.775Z  WARN upload_stats{context="timer"}: actor_statistics::handler: Skipped uploading aggregate stats because registration was none!
+2026-12-30T01:37:23+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:37:23.775Z  INFO upload_stats{context="timer"}: actor_statistics::handler: close time.busy=2.31ms time.idle=4.17ms
+2026-12-30T01:37:23+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:37:23.803Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=22.056µs
+2026-12-30T01:37:24+10:00 cachy-lambo nix-daemon[905]: accepted connection from pid 23132, user c (trusted)
+2026-12-30T01:37:26+10:00 cachy-lambo nix-daemon[905]: reaped child process 23149, status = succeeded
+2026-12-30T01:37:26+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:37:26.805Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=715.185µs
+2026-12-30T01:37:29+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:37:29.803Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=23.528µs
+2026-12-30T01:37:32+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:37:32.803Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=18.39µs
+2026-12-30T01:37:35+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:37:35.803Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=19.337µs
+2026-12-30T01:37:38+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:37:38.787Z DEBUG collect_device_state: actor_device_state::collector: close time.busy=10.3µs time.idle=8.56µs
+2026-12-30T01:37:38+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:37:38.803Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=23.956µs
+2026-12-30T01:37:41+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:37:41.803Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=20.13µs
+2026-12-30T01:37:41+10:00 cachy-lambo kernel: [UFW BLOCK] IN=enp0s31f6 OUT= MAC=4c:cc:6a:b9:92:56:64:da:ed:56:a0:4d:08:00 SRC=174.138.88.176 DST=192.168.4.53 LEN=83 TOS=0x00 PREC=0x00 TTL=43 ID=63195 DF PROTO=TCP SPT=443 DPT=58130 WINDOW=501 RES=0x00 ACK PSH URGP=0 
+2026-12-30T01:37:44+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:37:44.803Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=37.14µs
+2026-12-30T01:37:45+10:00 cachy-lambo rtkit-daemon[3582]: Successfully made thread 23516 of process 16166 owned by '1000' RT at priority 10.
+2026-12-30T01:37:47+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:37:47.803Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=58.323µs
+2026-12-30T01:37:50+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:37:50.804Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=31.76µs
+2026-12-30T01:37:51+10:00 cachy-lambo foreground_booster[3063]: Checking active tasks
+2026-12-30T01:37:51+10:00 cachy-lambo foreground_booster[3063]: No active task found
+2026-12-30T01:37:51+10:00 cachy-lambo foreground_booster[3063]: Checking active tasks
+2026-12-30T01:37:51+10:00 cachy-lambo foreground_booster[3063]: No active task found
+2026-12-30T01:37:51+10:00 cachy-lambo foreground_booster[3063]: Checking active tasks
+2026-12-30T01:37:51+10:00 cachy-lambo foreground_booster[3063]: Switching from "com.mitchellh.ghostty" to "t3code"
+2026-12-30T01:37:51+10:00 cachy-lambo foreground_booster[3063]: Previous  systemd  app focused: "app-com.t3tools.T3Code-9254.scope" , appid = "t3code" , pid = 9254
+2026-12-30T01:37:51+10:00 cachy-lambo foreground_booster[3063]: resetting "app-com.mitchellh.ghostty.service" weight to default
+2026-12-30T01:37:51+10:00 cachy-lambo foreground_booster[3063]: setting "app-com.t3tools.T3Code-9254.scope" weight to 100 times normal weight
+2026-12-30T01:37:51+10:00 cachy-lambo foreground_booster[3063]: Checking active tasks
+2026-12-30T01:37:51+10:00 cachy-lambo foreground_booster[3063]: SAME PID "t3code"
+2026-12-30T01:37:53+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:37:53.804Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=870.594µs
+2026-12-30T01:37:53+10:00 cachy-lambo nix-daemon[905]: accepted connection from pid 23882, user c (trusted)
+2026-12-30T01:37:55+10:00 cachy-lambo nix-daemon[905]: reaped child process 23893, status = succeeded
+2026-12-30T01:37:55+10:00 cachy-lambo nix-daemon[905]: accepted connection from pid 23954, user c (trusted)
+2026-12-30T01:37:56+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:37:56.803Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=27.368µs
+2026-12-30T01:37:58+10:00 cachy-lambo nix-daemon[905]: reaped child process 23966, status = succeeded
+2026-12-30T01:37:58+10:00 cachy-lambo nix-daemon[905]: accepted connection from pid 24037, user c (trusted)
+2026-12-30T01:37:59+10:00 cachy-lambo nix-daemon[905]: reaped child process 24047, status = succeeded
+2026-12-30T01:37:59+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:37:59.803Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=22.516µs
+2026-12-30T01:38:02+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:38:02.804Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=84.223µs
+2026-12-30T01:38:05+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:38:05.803Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=42.939µs
+2026-12-30T01:38:08+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:38:08.803Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=22.618µs
+2026-12-30T01:38:11+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:38:11.804Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=77.755µs
+2026-12-30T01:38:14+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:38:14.803Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=26.401µs
+2026-12-30T01:38:17+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:38:17.804Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=320.939µs
+2026-12-30T01:38:20+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:38:20.804Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=43.485µs
+2026-12-30T01:38:23+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:38:23.804Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=67.955µs
+2026-12-30T01:38:26+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:38:26.803Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=20.156µs
+2026-12-30T01:38:29+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:38:29.803Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=33.688µs
+2026-12-30T01:38:32+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:38:32.803Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=99.004µs
+2026-12-30T01:38:35+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:38:35.803Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=36.117µs
+2026-12-30T01:38:38+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:38:38.803Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=25.578µs
+2026-12-30T01:38:40+10:00 cachy-lambo nix-daemon[905]: accepted connection from pid 25077, user c (trusted)
+2026-12-30T01:38:41+10:00 cachy-lambo nix-daemon[905]: accepted connection from pid 25164, user c (trusted)
+2026-12-30T01:38:41+10:00 cachy-lambo nix-daemon[905]: reaped child process 25173, status = succeeded
+2026-12-30T01:38:41+10:00 cachy-lambo nix-daemon[905]: accepted connection from pid 25204, user c (trusted)
+2026-12-30T01:38:41+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:38:41.804Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=34.354µs
+2026-12-30T01:38:41+10:00 cachy-lambo nix-daemon[905]: reaped child process 25223, status = succeeded
+2026-12-30T01:38:41+10:00 cachy-lambo nix-daemon[905]: accepted connection from pid 25256, user c (trusted)
+2026-12-30T01:38:41+10:00 cachy-lambo nix-daemon[905]: reaped child process 25270, status = succeeded
+2026-12-30T01:38:41+10:00 cachy-lambo nix-daemon[905]: accepted connection from pid 25282, user c (trusted)
+2026-12-30T01:38:42+10:00 cachy-lambo nix-daemon[905]: reaped child process 25291, status = succeeded
+2026-12-30T01:38:42+10:00 cachy-lambo nix-daemon[905]: accepted connection from pid 25301, user c (trusted)
+2026-12-30T01:38:42+10:00 cachy-lambo nix-daemon[905]: reaped child process 25310, status = succeeded
+2026-12-30T01:38:42+10:00 cachy-lambo nix-daemon[905]: accepted connection from pid 25320, user c (trusted)
+2026-12-30T01:38:42+10:00 cachy-lambo nix-daemon[905]: reaped child process 25329, status = succeeded
+2026-12-30T01:38:42+10:00 cachy-lambo nix-daemon[905]: accepted connection from pid 25339, user c (trusted)
+2026-12-30T01:38:42+10:00 cachy-lambo nix-daemon[905]: reaped child process 25348, status = succeeded
+2026-12-30T01:38:42+10:00 cachy-lambo nix-daemon[905]: accepted connection from pid 25358, user c (trusted)
+2026-12-30T01:38:42+10:00 cachy-lambo nix-daemon[905]: reaped child process 25367, status = succeeded
+2026-12-30T01:38:42+10:00 cachy-lambo nix-daemon[905]: accepted connection from pid 25377, user c (trusted)
+2026-12-30T01:38:42+10:00 cachy-lambo nix-daemon[905]: reaped child process 25386, status = succeeded
+2026-12-30T01:38:42+10:00 cachy-lambo nix-daemon[905]: accepted connection from pid 25397, user c (trusted)
+2026-12-30T01:38:42+10:00 cachy-lambo nix-daemon[905]: reaped child process 25411, status = succeeded
+2026-12-30T01:38:42+10:00 cachy-lambo nix-daemon[905]: accepted connection from pid 25421, user c (trusted)
+2026-12-30T01:38:42+10:00 cachy-lambo nix-daemon[905]: reaped child process 25430, status = succeeded
+2026-12-30T01:38:42+10:00 cachy-lambo nix-daemon[905]: accepted connection from pid 25440, user c (trusted)
+2026-12-30T01:38:42+10:00 cachy-lambo nix-daemon[905]: reaped child process 25449, status = succeeded
+2026-12-30T01:38:42+10:00 cachy-lambo nix-daemon[905]: accepted connection from pid 25459, user c (trusted)
+2026-12-30T01:38:42+10:00 cachy-lambo nix-daemon[905]: reaped child process 25470, status = succeeded
+2026-12-30T01:38:42+10:00 cachy-lambo nix-daemon[905]: reaped child process 25088, status = succeeded
+2026-12-30T01:38:42+10:00 cachy-lambo nix-daemon[905]: accepted connection from pid 25481, user c (trusted)
+2026-12-30T01:38:42+10:00 cachy-lambo nix-daemon[905]: reaped child process 25490, status = succeeded
+2026-12-30T01:38:42+10:00 cachy-lambo nix-daemon[905]: accepted connection from pid 25500, user c (trusted)
+2026-12-30T01:38:42+10:00 cachy-lambo nix-daemon[905]: reaped child process 25510, status = succeeded
+2026-12-30T01:38:42+10:00 cachy-lambo nix-daemon[905]: accepted connection from pid 25521, user c (trusted)
+2026-12-30T01:38:42+10:00 cachy-lambo nix-daemon[905]: reaped child process 25530, status = succeeded
+2026-12-30T01:38:42+10:00 cachy-lambo nix-daemon[905]: accepted connection from pid 25540, user c (trusted)
+2026-12-30T01:38:42+10:00 cachy-lambo nix-daemon[905]: reaped child process 25549, status = succeeded
+2026-12-30T01:38:42+10:00 cachy-lambo nix-daemon[905]: accepted connection from pid 25564, user c (trusted)
+2026-12-30T01:38:42+10:00 cachy-lambo nix-daemon[905]: reaped child process 25573, status = succeeded
+2026-12-30T01:38:42+10:00 cachy-lambo nix-daemon[905]: accepted connection from pid 25583, user c (trusted)
+2026-12-30T01:38:43+10:00 cachy-lambo nix-daemon[905]: reaped child process 25592, status = succeeded
+2026-12-30T01:38:43+10:00 cachy-lambo nix-daemon[905]: accepted connection from pid 25606, user c (trusted)
+2026-12-30T01:38:43+10:00 cachy-lambo nix-daemon[905]: reaped child process 25615, status = succeeded
+2026-12-30T01:38:43+10:00 cachy-lambo nix-daemon[905]: accepted connection from pid 25625, user c (trusted)
+2026-12-30T01:38:43+10:00 cachy-lambo nix-daemon[905]: reaped child process 25634, status = succeeded
+2026-12-30T01:38:43+10:00 cachy-lambo nix-daemon[905]: accepted connection from pid 25644, user c (trusted)
+2026-12-30T01:38:43+10:00 cachy-lambo nix-daemon[905]: reaped child process 25654, status = succeeded
+2026-12-30T01:38:43+10:00 cachy-lambo nix-daemon[905]: accepted connection from pid 25664, user c (trusted)
+2026-12-30T01:38:43+10:00 cachy-lambo nix-daemon[905]: reaped child process 25673, status = succeeded
+2026-12-30T01:38:43+10:00 cachy-lambo nix-daemon[905]: accepted connection from pid 25692, user c (trusted)
+2026-12-30T01:38:43+10:00 cachy-lambo nix-daemon[905]: reaped child process 25703, status = succeeded
+2026-12-30T01:38:43+10:00 cachy-lambo nix-daemon[905]: accepted connection from pid 25713, user c (trusted)
+2026-12-30T01:38:43+10:00 cachy-lambo nix-daemon[905]: reaped child process 25722, status = succeeded
+2026-12-30T01:38:43+10:00 cachy-lambo nix-daemon[905]: accepted connection from pid 25738, user c (trusted)
+2026-12-30T01:38:43+10:00 cachy-lambo nix-daemon[905]: reaped child process 25748, status = succeeded
+2026-12-30T01:38:44+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:38:44.804Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=41.119µs
+2026-12-30T01:38:47+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:38:47.803Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=41.349µs
+2026-12-30T01:38:50+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:38:50.803Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=30.915µs
+2026-12-30T01:38:53+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:38:53.803Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=48.468µs
+2026-12-30T01:38:56+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:38:56.803Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=39.886µs
+2026-12-30T01:38:59+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:38:59.803Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=48.854µs
+2026-12-30T01:39:02+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:39:02.803Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=17.527µs
+2026-12-30T01:39:05+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:39:05.803Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=51.046µs
+2026-12-30T01:39:08+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:39:08.803Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=36.923µs
+2026-12-30T01:39:11+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:39:11.803Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=44.158µs
+2026-12-30T01:39:14+10:00 cachy-lambo systemd[1626]: Started [systemd-run] /home/c/.opencode/bin/opencode serve --hostname=127.0.0.1 --port=38721.
+2026-12-30T01:39:14+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:39:14.803Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=18.458µs
+2026-12-30T01:39:15+10:00 cachy-lambo run_colab_mcp_daemon.sh[3230]: INFO:     127.0.0.1:44078 - "POST /mcp HTTP/1.1" 400 Bad Request
+2026-12-30T01:39:15+10:00 cachy-lambo run_colab_mcp_daemon.sh[3230]: INFO:     127.0.0.1:44078 - "POST /mcp HTTP/1.1" 200 OK
+2026-12-30T01:39:15+10:00 cachy-lambo run_itir_mcp_daemon.sh[3924]: [12/30/26 01:39:15] INFO     Created new          streamable_http_manager.py:240
+2026-12-30T01:39:15+10:00 cachy-lambo run_itir_mcp_daemon.sh[3924]:                              transport with
+2026-12-30T01:39:15+10:00 cachy-lambo run_itir_mcp_daemon.sh[3924]:                              session ID:
+2026-12-30T01:39:15+10:00 cachy-lambo run_itir_mcp_daemon.sh[3924]:                              08dc9bb70a7040289e0c
+2026-12-30T01:39:15+10:00 cachy-lambo run_itir_mcp_daemon.sh[3924]:                              e2502c61e130
+2026-12-30T01:39:15+10:00 cachy-lambo run_colab_mcp_daemon.sh[3230]: INFO:     127.0.0.1:44078 - "POST /mcp HTTP/1.1" 202 Accepted
+2026-12-30T01:39:15+10:00 cachy-lambo run_colab_mcp_daemon.sh[3230]: INFO:     127.0.0.1:44078 - "GET /mcp HTTP/1.1" 200 OK
+2026-12-30T01:39:15+10:00 cachy-lambo run_colab_mcp_daemon.sh[3230]: INFO:     127.0.0.1:44092 - "DELETE /mcp HTTP/1.1" 200 OK
+2026-12-30T01:39:15+10:00 cachy-lambo run_itir_mcp_daemon.sh[3924]: INFO:     127.0.0.1:55346 - "POST /mcp HTTP/1.1" 400 Bad Request
+2026-12-30T01:39:15+10:00 cachy-lambo run_colab_mcp_daemon.sh[3230]: INFO:     127.0.0.1:44092 - "POST /mcp HTTP/1.1" 200 OK
+2026-12-30T01:39:15+10:00 cachy-lambo run_itir_mcp_daemon.sh[3924]:                     INFO     Created new          streamable_http_manager.py:240
+2026-12-30T01:39:15+10:00 cachy-lambo run_itir_mcp_daemon.sh[3924]:                              transport with
+2026-12-30T01:39:15+10:00 cachy-lambo run_itir_mcp_daemon.sh[3924]:                              session ID:
+2026-12-30T01:39:15+10:00 cachy-lambo run_itir_mcp_daemon.sh[3924]:                              518c21fade344654ba67
+2026-12-30T01:39:15+10:00 cachy-lambo run_itir_mcp_daemon.sh[3924]:                              508cfb6bc10b
+2026-12-30T01:39:15+10:00 cachy-lambo run_colab_mcp_daemon.sh[3230]: INFO:     127.0.0.1:44092 - "POST /mcp HTTP/1.1" 202 Accepted
+2026-12-30T01:39:15+10:00 cachy-lambo run_colab_mcp_daemon.sh[3230]: INFO:     127.0.0.1:44092 - "GET /mcp HTTP/1.1" 200 OK
+2026-12-30T01:39:15+10:00 cachy-lambo run_colab_mcp_daemon.sh[3230]: INFO:     127.0.0.1:44078 - "POST /mcp HTTP/1.1" 200 OK
+2026-12-30T01:39:15+10:00 cachy-lambo run_itir_mcp_daemon.sh[3924]: INFO:     127.0.0.1:55346 - "POST /mcp HTTP/1.1" 200 OK
+2026-12-30T01:39:15+10:00 cachy-lambo run_colab_mcp_daemon.sh[3230]: INFO:     127.0.0.1:44078 - "POST /mcp HTTP/1.1" 200 OK
+2026-12-30T01:39:15+10:00 cachy-lambo run_itir_mcp_daemon.sh[3924]: INFO:     127.0.0.1:55346 - "POST /mcp HTTP/1.1" 202 Accepted
+2026-12-30T01:39:15+10:00 cachy-lambo run_itir_mcp_daemon.sh[3924]: INFO:     127.0.0.1:55346 - "GET /mcp HTTP/1.1" 200 OK
+2026-12-30T01:39:15+10:00 cachy-lambo run_itir_mcp_daemon.sh[3924]:                     INFO     Terminating session:         streamable_http.py:779
+2026-12-30T01:39:15+10:00 cachy-lambo run_itir_mcp_daemon.sh[3924]:                              518c21fade344654ba67508cfb6b
+2026-12-30T01:39:15+10:00 cachy-lambo run_itir_mcp_daemon.sh[3924]:                              c10b
+2026-12-30T01:39:15+10:00 cachy-lambo run_itir_mcp_daemon.sh[3924]: INFO:     127.0.0.1:55354 - "DELETE /mcp HTTP/1.1" 200 OK
+2026-12-30T01:39:15+10:00 cachy-lambo run_itir_mcp_daemon.sh[3924]:                     INFO     Created new          streamable_http_manager.py:240
+2026-12-30T01:39:15+10:00 cachy-lambo run_itir_mcp_daemon.sh[3924]:                              transport with
+2026-12-30T01:39:15+10:00 cachy-lambo run_itir_mcp_daemon.sh[3924]:                              session ID:
+2026-12-30T01:39:15+10:00 cachy-lambo run_itir_mcp_daemon.sh[3924]:                              e2ca9d6abb74408fb78e
+2026-12-30T01:39:15+10:00 cachy-lambo run_itir_mcp_daemon.sh[3924]:                              13acb70c0718
+2026-12-30T01:39:15+10:00 cachy-lambo run_itir_mcp_daemon.sh[3924]: INFO:     127.0.0.1:55354 - "POST /mcp HTTP/1.1" 200 OK
+2026-12-30T01:39:15+10:00 cachy-lambo run_itir_mcp_daemon.sh[3924]: INFO:     127.0.0.1:55354 - "POST /mcp HTTP/1.1" 202 Accepted
+2026-12-30T01:39:15+10:00 cachy-lambo run_itir_mcp_daemon.sh[3924]: INFO:     127.0.0.1:55354 - "GET /mcp HTTP/1.1" 200 OK
+2026-12-30T01:39:15+10:00 cachy-lambo run_itir_mcp_daemon.sh[3924]: INFO:     127.0.0.1:55346 - "POST /mcp HTTP/1.1" 200 OK
+2026-12-30T01:39:15+10:00 cachy-lambo run_itir_mcp_daemon.sh[3924]:                     INFO     Processing request of type            server.py:720
+2026-12-30T01:39:15+10:00 cachy-lambo run_itir_mcp_daemon.sh[3924]:                              ListToolsRequest
+2026-12-30T01:39:15+10:00 cachy-lambo run_itir_mcp_daemon.sh[3924]: INFO:     127.0.0.1:55346 - "POST /mcp HTTP/1.1" 200 OK
+2026-12-30T01:39:15+10:00 cachy-lambo run_itir_mcp_daemon.sh[3924]:                     INFO     Processing request of type            server.py:720
+2026-12-30T01:39:15+10:00 cachy-lambo run_itir_mcp_daemon.sh[3924]:                              ListPromptsRequest
+2026-12-30T01:39:17+10:00 cachy-lambo systemd[1626]: Started [systemd-run] /home/c/.t3/tools/antigravity-acp/linux-x64/versions/b14aeb6be86ba4111ed327e18c6b7b624bb17d34dbf9d72b9e3abb77af7caf11/antigravity acp --gemini-dir /home/c/.t3/userdata/providers/antigravity/ac0a3dfd6dddb20962cecff6ee5fe65e19d3923be20e52c5ab52ff877f7e4c32 --app-data-dir antigravity-acp.
+2026-12-30T01:39:17+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:39:17.803Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=18.16µs
+2026-12-30T01:39:20+10:00 cachy-lambo systemd[1626]: t3code-acp-27e4168e.scope: Consumed 2.101s CPU time over 3.098s wall clock time, 336.6M memory peak.
+2026-12-30T01:39:20+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:39:20.804Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=23.932µs
+2026-12-30T01:39:22+10:00 cachy-lambo run_colab_mcp_daemon.sh[3230]: INFO:     127.0.0.1:44094 - "POST /mcp HTTP/1.1" 200 OK
+2026-12-30T01:39:22+10:00 cachy-lambo run_itir_mcp_daemon.sh[3924]: [12/30/26 01:39:22] INFO     Created new          streamable_http_manager.py:240
+2026-12-30T01:39:22+10:00 cachy-lambo run_itir_mcp_daemon.sh[3924]:                              transport with
+2026-12-30T01:39:22+10:00 cachy-lambo run_itir_mcp_daemon.sh[3924]:                              session ID:
+2026-12-30T01:39:22+10:00 cachy-lambo run_itir_mcp_daemon.sh[3924]:                              6d2e1202018b46c3934e
+2026-12-30T01:39:22+10:00 cachy-lambo run_itir_mcp_daemon.sh[3924]:                              1de22f2e6a18
+2026-12-30T01:39:22+10:00 cachy-lambo run_itir_mcp_daemon.sh[3924]: INFO:     127.0.0.1:55370 - "POST /mcp HTTP/1.1" 200 OK
+2026-12-30T01:39:22+10:00 cachy-lambo run_colab_mcp_daemon.sh[3230]: INFO:     127.0.0.1:44094 - "POST /mcp HTTP/1.1" 202 Accepted
+2026-12-30T01:39:22+10:00 cachy-lambo run_itir_mcp_daemon.sh[3924]: INFO:     127.0.0.1:55370 - "POST /mcp HTTP/1.1" 202 Accepted
+2026-12-30T01:39:22+10:00 cachy-lambo run_colab_mcp_daemon.sh[3230]: INFO:     127.0.0.1:44094 - "GET /mcp HTTP/1.1" 200 OK
+2026-12-30T01:39:22+10:00 cachy-lambo run_colab_mcp_daemon.sh[3230]: INFO:     127.0.0.1:44102 - "POST /mcp HTTP/1.1" 200 OK
+2026-12-30T01:39:22+10:00 cachy-lambo run_itir_mcp_daemon.sh[3924]: INFO:     127.0.0.1:55370 - "GET /mcp HTTP/1.1" 200 OK
+2026-12-30T01:39:22+10:00 cachy-lambo run_itir_mcp_daemon.sh[3924]: INFO:     127.0.0.1:55372 - "POST /mcp HTTP/1.1" 200 OK
+2026-12-30T01:39:22+10:00 cachy-lambo run_itir_mcp_daemon.sh[3924]:                     INFO     Processing request of type            server.py:720
+2026-12-30T01:39:22+10:00 cachy-lambo run_itir_mcp_daemon.sh[3924]:                              ListToolsRequest
+2026-12-30T01:39:22+10:00 cachy-lambo run_colab_mcp_daemon.sh[3230]: INFO:     127.0.0.1:44102 - "POST /mcp HTTP/1.1" 200 OK
+2026-12-30T01:39:22+10:00 cachy-lambo run_itir_mcp_daemon.sh[3924]: INFO:     127.0.0.1:55372 - "POST /mcp HTTP/1.1" 200 OK
+2026-12-30T01:39:22+10:00 cachy-lambo run_itir_mcp_daemon.sh[3924]:                     INFO     Processing request of type            server.py:720
+2026-12-30T01:39:22+10:00 cachy-lambo run_itir_mcp_daemon.sh[3924]:                              ListPromptsRequest
+2026-12-30T01:39:23+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:39:23.760Z DEBUG upload_stats{context="timer"}: actor_statistics::handler: Starting to upload stats
+2026-12-30T01:39:23+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:39:23.760Z  WARN upload_stats{context="timer"}: actor_statistics::handler: Skipped uploading aggregate stats because registration was none!
+2026-12-30T01:39:23+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:39:23.760Z  INFO upload_stats{context="timer"}: actor_statistics::handler: close time.busy=211µs time.idle=53.4µs
+2026-12-30T01:39:23+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:39:23.803Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=22.685µs
+2026-12-30T01:39:26+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:39:26.803Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=20.386µs
+2026-12-30T01:39:29+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:39:29.803Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=18.723µs
+2026-12-30T01:39:32+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:39:32.804Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=21.557µs
+2026-12-30T01:39:35+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:39:35.803Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=18.798µs
+2026-12-30T01:39:38+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:39:38.789Z DEBUG collect_device_state: actor_device_state::collector: close time.busy=3.66µs time.idle=9.95µs
+2026-12-30T01:39:38+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:39:38.803Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=39.314µs
+2026-12-30T01:39:40+10:00 cachy-lambo systemd[1626]: Started Alacritty - Terminal.
+2026-12-30T01:39:40+10:00 cachy-lambo foreground_booster[3063]: Checking active tasks
+2026-12-30T01:39:40+10:00 cachy-lambo foreground_booster[3063]: SAME PID "t3code"
+2026-12-30T01:39:40+10:00 cachy-lambo foreground_booster[3063]: Checking active tasks
+2026-12-30T01:39:40+10:00 cachy-lambo foreground_booster[3063]: SAME PID "t3code"
+2026-12-30T01:39:41+10:00 cachy-lambo foreground_booster[3063]: Checking active tasks
+2026-12-30T01:39:41+10:00 cachy-lambo foreground_booster[3063]: No active task found
+2026-12-30T01:39:41+10:00 cachy-lambo foreground_booster[3063]: Checking active tasks
+2026-12-30T01:39:41+10:00 cachy-lambo foreground_booster[3063]: No active task found
+2026-12-30T01:39:41+10:00 cachy-lambo foreground_booster[3063]: Checking active tasks
+2026-12-30T01:39:41+10:00 cachy-lambo foreground_booster[3063]: Switching from "t3code" to "Alacritty"
+2026-12-30T01:39:41+10:00 cachy-lambo foreground_booster[3063]: New window focused: appid = "Alacritty" , pid = 28644
+2026-12-30T01:39:41+10:00 cachy-lambo foreground_booster[3063]: resetting "app-com.t3tools.T3Code-9254.scope" weight to default
+2026-12-30T01:39:41+10:00 cachy-lambo foreground_booster[3063]: setting "app-Alacritty@9106aafe5e0741969181e508a800be85.service" weight to 100 times normal weight
+2026-12-30T01:39:41+10:00 cachy-lambo foreground_booster[3063]: Checking active tasks
+2026-12-30T01:39:41+10:00 cachy-lambo foreground_booster[3063]: SAME PID "Alacritty"
+2026-12-30T01:39:41+10:00 cachy-lambo nix-daemon[905]: accepted connection from pid 28693, user c (trusted)
+2026-12-30T01:39:41+10:00 cachy-lambo nix-daemon[905]: reaped child process 28709, status = succeeded
+2026-12-30T01:39:41+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:39:41.803Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=57.828µs
+2026-12-30T01:39:42+10:00 cachy-lambo kernel: [UFW BLOCK] IN=enp0s31f6 OUT= MAC=4c:cc:6a:b9:92:56:64:da:ed:56:a0:4d:08:00 SRC=174.138.88.176 DST=192.168.4.53 LEN=83 TOS=0x00 PREC=0x00 TTL=43 ID=63196 DF PROTO=TCP SPT=443 DPT=58130 WINDOW=501 RES=0x00 ACK PSH URGP=0 
+2026-12-30T01:39:44+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:39:44.803Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=25.992µs
+2026-12-30T01:39:47+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:39:47.803Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=24.006µs
+2026-12-30T01:39:50+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:39:50.805Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=759.228µs
+2026-12-30T01:39:53+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:39:53.803Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=47.389µs
+2026-12-30T01:39:56+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:39:56.804Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=21.959µs
+2026-12-30T01:39:59+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:39:59.803Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=22.606µs
+2026-12-30T01:40:02+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:40:02.803Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=28.122µs
+2026-12-30T01:40:05+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:40:05.803Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=23.295µs
+2026-12-30T01:40:08+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:40:08.803Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=19.378µs
+2026-12-30T01:40:11+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:40:11.803Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=22.378µs
+2026-12-30T01:40:13+10:00 cachy-lambo systemd[1]: Starting Cleanup of Temporary Directories...
+2026-12-30T01:40:13+10:00 cachy-lambo systemd[1]: systemd-tmpfiles-clean.service: Deactivated successfully.
+2026-12-30T01:40:13+10:00 cachy-lambo systemd[1]: Finished Cleanup of Temporary Directories.
+2026-12-30T01:40:14+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:40:14.803Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=26.038µs
+2026-12-30T01:40:17+10:00 cachy-lambo nix-daemon[905]: accepted connection from pid 28969, user c (trusted)
+2026-12-30T01:40:17+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:40:17.803Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=46.004µs
+2026-12-30T01:40:20+10:00 cachy-lambo nix-daemon[905]: reaped child process 29503, status = succeeded
+2026-12-30T01:40:20+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:40:20.803Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=30.781µs
+2026-12-30T01:40:23+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:40:23.804Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=24.717µs
+2026-12-30T01:40:26+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:40:26.803Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=26.166µs
+2026-12-30T01:40:29+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:40:29.805Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=219.98µs
+2026-12-30T01:40:32+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:40:32.803Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=61.71µs
+2026-12-30T01:40:33+10:00 cachy-lambo foreground_booster[3063]: Checking active tasks
+2026-12-30T01:40:33+10:00 cachy-lambo foreground_booster[3063]: No active task found
+2026-12-30T01:40:33+10:00 cachy-lambo foreground_booster[3063]: Checking active tasks
+2026-12-30T01:40:33+10:00 cachy-lambo foreground_booster[3063]: No active task found
+2026-12-30T01:40:33+10:00 cachy-lambo foreground_booster[3063]: Checking active tasks
+2026-12-30T01:40:33+10:00 cachy-lambo foreground_booster[3063]: Switching from "Alacritty" to "t3code"
+2026-12-30T01:40:33+10:00 cachy-lambo foreground_booster[3063]: Previous  systemd  app focused: "app-com.t3tools.T3Code-9254.scope" , appid = "t3code" , pid = 9254
+2026-12-30T01:40:33+10:00 cachy-lambo foreground_booster[3063]: resetting "app-Alacritty@9106aafe5e0741969181e508a800be85.service" weight to default
+2026-12-30T01:40:33+10:00 cachy-lambo foreground_booster[3063]: setting "app-com.t3tools.T3Code-9254.scope" weight to 100 times normal weight
+2026-12-30T01:40:33+10:00 cachy-lambo foreground_booster[3063]: Checking active tasks
+2026-12-30T01:40:33+10:00 cachy-lambo foreground_booster[3063]: SAME PID "t3code"
+2026-12-30T01:40:34+10:00 cachy-lambo run_colab_mcp_daemon.sh[3230]: INFO:     127.0.0.1:45222 - "POST /mcp HTTP/1.1" 200 OK
+2026-12-30T01:40:34+10:00 cachy-lambo run_colab_mcp_daemon.sh[3230]: INFO:     127.0.0.1:45222 - "POST /mcp HTTP/1.1" 202 Accepted
+2026-12-30T01:40:34+10:00 cachy-lambo run_colab_mcp_daemon.sh[3230]: INFO:     127.0.0.1:45222 - "GET /mcp HTTP/1.1" 200 OK
+2026-12-30T01:40:34+10:00 cachy-lambo run_colab_mcp_daemon.sh[3230]: INFO:     127.0.0.1:45226 - "POST /mcp HTTP/1.1" 200 OK
+2026-12-30T01:40:35+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:40:35.803Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=42.534µs
+2026-12-30T01:40:38+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:40:38.773Z DEBUG actor_api::persistence_manager: Extracted 0 persisted requests. namespace=Unauthenticated
+2026-12-30T01:40:38+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:40:38.774Z DEBUG actor_api::persistence_manager: Extracted 0 persisted requests. namespace=Registration(Consumer("ddb76675-c357-42e2-9c94-c1a2ff256ef7"))
+2026-12-30T01:40:38+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:40:38.804Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=57.971µs
+2026-12-30T01:40:38+10:00 cachy-lambo run_colab_mcp_daemon.sh[3230]: INFO:     127.0.0.1:45226 - "DELETE /mcp HTTP/1.1" 200 OK
+2026-12-30T01:40:41+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:40:41.803Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=32.115µs
+2026-12-30T01:40:44+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:40:44.804Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=21.587µs
+2026-12-30T01:40:47+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:40:47.804Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=25.148µs
+2026-12-30T01:40:50+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:40:50.803Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=24.432µs
+2026-12-30T01:40:53+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:40:53.803Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=26.076µs
+2026-12-30T01:40:56+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:40:56.803Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=35.905µs
+2026-12-30T01:40:59+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:40:59.804Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=29.573µs
+2026-12-30T01:41:02+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:41:02.803Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=22.725µs
+2026-12-30T01:41:03+10:00 cachy-lambo foreground_booster[3063]: Checking active tasks
+2026-12-30T01:41:03+10:00 cachy-lambo foreground_booster[3063]: No active task found
+2026-12-30T01:41:03+10:00 cachy-lambo foreground_booster[3063]: Checking active tasks
+2026-12-30T01:41:03+10:00 cachy-lambo foreground_booster[3063]: No active task found
+2026-12-30T01:41:03+10:00 cachy-lambo foreground_booster[3063]: Checking active tasks
+2026-12-30T01:41:03+10:00 cachy-lambo foreground_booster[3063]: Switching from "t3code" to "Alacritty"
+2026-12-30T01:41:03+10:00 cachy-lambo foreground_booster[3063]: Previous  systemd  app focused: "app-Alacritty@9106aafe5e0741969181e508a800be85.service" , appid = "Alacritty" , pid = 28644
+2026-12-30T01:41:03+10:00 cachy-lambo foreground_booster[3063]: resetting "app-com.t3tools.T3Code-9254.scope" weight to default
+2026-12-30T01:41:03+10:00 cachy-lambo foreground_booster[3063]: setting "app-Alacritty@9106aafe5e0741969181e508a800be85.service" weight to 100 times normal weight
+2026-12-30T01:41:03+10:00 cachy-lambo foreground_booster[3063]: Checking active tasks
+2026-12-30T01:41:03+10:00 cachy-lambo foreground_booster[3063]: SAME PID "Alacritty"
+2026-12-30T01:41:05+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:41:05.804Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=29.099µs
+2026-12-30T01:41:06+10:00 cachy-lambo foreground_booster[3063]: Checking active tasks
+2026-12-30T01:41:06+10:00 cachy-lambo foreground_booster[3063]: No active task found
+2026-12-30T01:41:06+10:00 cachy-lambo foreground_booster[3063]: Checking active tasks
+2026-12-30T01:41:06+10:00 cachy-lambo foreground_booster[3063]: No active task found
+2026-12-30T01:41:06+10:00 cachy-lambo foreground_booster[3063]: Checking active tasks
+2026-12-30T01:41:06+10:00 cachy-lambo foreground_booster[3063]: Switching from "Alacritty" to "Alacritty"
+2026-12-30T01:41:06+10:00 cachy-lambo foreground_booster[3063]: Previous  systemd  app focused: "app-Alacritty@600e279c8d4f48428629cf2c5df06f64.service" , appid = "Alacritty" , pid = 3431
+2026-12-30T01:41:06+10:00 cachy-lambo foreground_booster[3063]: resetting "app-Alacritty@9106aafe5e0741969181e508a800be85.service" weight to default
+2026-12-30T01:41:06+10:00 cachy-lambo foreground_booster[3063]: setting "app-Alacritty@600e279c8d4f48428629cf2c5df06f64.service" weight to 100 times normal weight
+2026-12-30T01:41:06+10:00 cachy-lambo foreground_booster[3063]: Checking active tasks
+2026-12-30T01:41:06+10:00 cachy-lambo foreground_booster[3063]: SAME PID "Alacritty"
+2026-12-30T01:41:08+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:41:08.803Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=31.717µs
+2026-12-30T01:41:11+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:41:11.804Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=26.21µs
+2026-12-30T01:41:13+10:00 cachy-lambo foreground_booster[3063]: Checking active tasks
+2026-12-30T01:41:13+10:00 cachy-lambo foreground_booster[3063]: No active task found
+2026-12-30T01:41:13+10:00 cachy-lambo foreground_booster[3063]: Checking active tasks
+2026-12-30T01:41:13+10:00 cachy-lambo foreground_booster[3063]: No active task found
+2026-12-30T01:41:13+10:00 cachy-lambo foreground_booster[3063]: Checking active tasks
+2026-12-30T01:41:13+10:00 cachy-lambo foreground_booster[3063]: Switching from "Alacritty" to "Alacritty"
+2026-12-30T01:41:13+10:00 cachy-lambo foreground_booster[3063]: Previous  systemd  app focused: "app-Alacritty@9106aafe5e0741969181e508a800be85.service" , appid = "Alacritty" , pid = 28644
+2026-12-30T01:41:13+10:00 cachy-lambo foreground_booster[3063]: resetting "app-Alacritty@600e279c8d4f48428629cf2c5df06f64.service" weight to default
+2026-12-30T01:41:13+10:00 cachy-lambo foreground_booster[3063]: setting "app-Alacritty@9106aafe5e0741969181e508a800be85.service" weight to 100 times normal weight
+2026-12-30T01:41:13+10:00 cachy-lambo foreground_booster[3063]: Checking active tasks
+2026-12-30T01:41:13+10:00 cachy-lambo foreground_booster[3063]: SAME PID "Alacritty"
+2026-12-30T01:41:14+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:41:14.804Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=48.637µs
+2026-12-30T01:41:17+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:41:17.804Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=495.925µs
+2026-12-30T01:41:19+10:00 cachy-lambo foreground_booster[3063]: Checking active tasks
+2026-12-30T01:41:19+10:00 cachy-lambo foreground_booster[3063]: No active task found
+2026-12-30T01:41:19+10:00 cachy-lambo foreground_booster[3063]: Checking active tasks
+2026-12-30T01:41:19+10:00 cachy-lambo foreground_booster[3063]: No active task found
+2026-12-30T01:41:19+10:00 cachy-lambo foreground_booster[3063]: Checking active tasks
+2026-12-30T01:41:19+10:00 cachy-lambo foreground_booster[3063]: Switching from "Alacritty" to "firefox"
+2026-12-30T01:41:19+10:00 cachy-lambo foreground_booster[3063]: Previous  systemd  app focused: "app-firefox@53f3ed0e7f7e426ca9b9ada2d616e4f6.service" , appid = "firefox" , pid = 3408
+2026-12-30T01:41:19+10:00 cachy-lambo foreground_booster[3063]: resetting "app-Alacritty@9106aafe5e0741969181e508a800be85.service" weight to default
+2026-12-30T01:41:19+10:00 cachy-lambo foreground_booster[3063]: setting "app-firefox@53f3ed0e7f7e426ca9b9ada2d616e4f6.service" weight to 100 times normal weight
+2026-12-30T01:41:19+10:00 cachy-lambo foreground_booster[3063]: Checking active tasks
+2026-12-30T01:41:19+10:00 cachy-lambo foreground_booster[3063]: SAME PID "firefox"
+2026-12-30T01:41:20+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:41:20.803Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=32.579µs
+2026-12-30T01:41:23+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:41:23.776Z DEBUG upload_stats{context="timer"}: actor_statistics::handler: Starting to upload stats
+2026-12-30T01:41:23+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:41:23.776Z  WARN upload_stats{context="timer"}: actor_statistics::handler: Skipped uploading aggregate stats because registration was none!
+2026-12-30T01:41:23+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:41:23.776Z  INFO upload_stats{context="timer"}: actor_statistics::handler: close time.busy=243µs time.idle=4.83ms
+2026-12-30T01:41:23+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:41:23.803Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=32.96µs
+2026-12-30T01:41:25+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x200 failed: response is 65535
+2026-12-30T01:41:25+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x282 failed: response is 65535
+2026-12-30T01:41:25+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x170 failed: response is 65535
+2026-12-30T01:41:25+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x171 failed: response is 65535
+2026-12-30T01:41:25+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x201 failed: response is 65535
+2026-12-30T01:41:25+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x200 failed: response is 65535
+2026-12-30T01:41:25+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x201 failed: response is 65535
+2026-12-30T01:41:25+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x200 failed: response is 65535
+2026-12-30T01:41:25+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x201 failed: response is 65535
+2026-12-30T01:41:25+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x282 failed: response is 65535
+2026-12-30T01:41:25+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x170 failed: response is 65535
+2026-12-30T01:41:26+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x171 failed: response is 65535
+2026-12-30T01:41:26+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x200 failed: response is 65535
+2026-12-30T01:41:26+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x282 failed: response is 65535
+2026-12-30T01:41:26+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x170 failed: response is 65535
+2026-12-30T01:41:26+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x171 failed: response is 65535
+2026-12-30T01:41:26+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x201 failed: response is 65535
+2026-12-30T01:41:26+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x200 failed: response is 65535
+2026-12-30T01:41:26+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x201 failed: response is 65535
+2026-12-30T01:41:26+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x200 failed: response is 65535
+2026-12-30T01:41:26+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x201 failed: response is 65535
+2026-12-30T01:41:26+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x282 failed: response is 65535
+2026-12-30T01:41:26+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x170 failed: response is 65535
+2026-12-30T01:41:26+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:41:26.803Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=23.244µs
+2026-12-30T01:41:27+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: Dumping IP State
+2026-12-30T01:41:27+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: Dumping IP State Completed
+2026-12-30T01:41:27+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: [drm] AMDGPU device coredump file has been created
+2026-12-30T01:41:27+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: [drm] Check your /sys/class/drm/card1/device/devcoredump/data
+2026-12-30T01:41:27+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: ring gfx timeout, signaled seq=525098, emitted seq=525100
+2026-12-30T01:41:27+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0:  Process plasmashell pid 2019 thread plasmashel:cs0 pid 3281
+2026-12-30T01:41:27+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: Starting gfx_v8_0 IP block soft reset
+2026-12-30T01:41:27+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x171 failed: response is 65535
+2026-12-30T01:41:27+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x200 failed: response is 65535
+2026-12-30T01:41:27+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x201 failed: response is 65535
+2026-12-30T01:41:27+10:00 cachy-lambo coolercontrold[1030]: Custom Sensor sensor1 entering failsafe (100°C): source missing: amdgpu | GPU Temp Edge (temp1)
+2026-12-30T01:41:27+10:00 cachy-lambo coolercontrold[1030]: Temperature Sensor: bf64bce150daaa898a5a3a89642a172577fd522c3caedfa31a58d3f377d169f7 - temp1 is missing for Profile: My Profile, using emergency default temp: 100C
+2026-12-30T01:41:28+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x261 failed: response is 65535
+2026-12-30T01:41:28+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x261 failed: response is 65535
+2026-12-30T01:41:28+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x261 failed: response is 65535
+2026-12-30T01:41:28+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x261 failed: response is 65535
+2026-12-30T01:41:28+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x261 failed: response is 65535
+2026-12-30T01:41:28+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: [drm:amdgpu_ring_test_helper [amdgpu]] *ERROR* ring kiq_0.2.1.0 test failed (-110)
+2026-12-30T01:41:28+10:00 cachy-lambo kernel: [drm:gfx_v8_0_hw_fini [amdgpu]] *ERROR* KCQ disable failed
+2026-12-30T01:41:28+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: [drm] Timeout wait for RLC serdes 0,0
+2026-12-30T01:41:28+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: GRBM_SOFT_RESET=0xFFFFFFFF
+2026-12-30T01:41:28+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: SRBM_SOFT_RESET=0xFFFFFFFF
+2026-12-30T01:41:28+10:00 cachy-lambo coolercontrold[1030]: Temperature Sensor: bf64bce150daaa898a5a3a89642a172577fd522c3caedfa31a58d3f377d169f7 - temp1 is missing for Profile: My Profile, using emergency default temp: 100C
+2026-12-30T01:41:28+10:00 cachy-lambo coolercontrold[1030]: Error applying Graph/Mix Profile calculated duty of 60% to amdgpu | GPU FAN (fan1) - Device or resource busy (os error 16). Further failures for this channel are suppressed until it recovers.
+2026-12-30T01:41:28+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: [drm] Timeout wait for RLC serdes 0,0
+2026-12-30T01:41:28+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: [drm:amdgpu_ring_test_helper [amdgpu]] *ERROR* ring gfx test failed (-110)
+2026-12-30T01:41:28+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: Failed gfx_v8_0 IP block soft reset: -110
+2026-12-30T01:41:28+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: GPU reset begin!. Source:  1
+2026-12-30T01:41:28+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: device lost from bus!
+2026-12-30T01:41:28+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: GPU reset end with ret = -19
+2026-12-30T01:41:28+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: GPU Recovery Failed: -19
+2026-12-30T01:41:28+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: Dumping IP State
+2026-12-30T01:41:28+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: Dumping IP State Completed
+2026-12-30T01:41:28+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: [drm] AMDGPU device coredump file has been created
+2026-12-30T01:41:28+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: [drm] Check your /sys/class/drm/card1/device/devcoredump/data
+2026-12-30T01:41:28+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: ring comp_1.2.0 timeout, signaled seq=5974, emitted seq=5975
+2026-12-30T01:41:28+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0:  Process llama-server pid 20461 thread llama-server pid 20461
+2026-12-30T01:41:28+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: Starting gfx_v8_0 IP block soft reset
+2026-12-30T01:41:29+10:00 cachy-lambo coolercontrold[1030]: Temperature Sensor: bf64bce150daaa898a5a3a89642a172577fd522c3caedfa31a58d3f377d169f7 - temp1 is missing for Profile: My Profile, using emergency default temp: 100C
+2026-12-30T01:41:29+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x261 failed: response is 65535
+2026-12-30T01:41:29+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x261 failed: response is 65535
+2026-12-30T01:41:29+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x261 failed: response is 65535
+2026-12-30T01:41:29+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x261 failed: response is 65535
+2026-12-30T01:41:29+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x261 failed: response is 65535
+2026-12-30T01:41:29+10:00 cachy-lambo warp-svc[909]: 2026-12-29T15:41:29.803Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=22.715µs
+2026-12-30T01:41:29+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: [drm:amdgpu_ring_test_helper [amdgpu]] *ERROR* ring kiq_0.2.1.0 test failed (-110)
+2026-12-30T01:41:29+10:00 cachy-lambo kernel: [drm:gfx_v8_0_hw_fini [amdgpu]] *ERROR* KCQ disable failed
+2026-12-30T01:41:29+10:00 cachy-lambo kwin_wayland[1949]: Pageflip timed out! This is a bug in the amdgpu kernel driver
+2026-12-30T01:41:29+10:00 cachy-lambo kwin_wayland[1949]: Please report this at https://gitlab.freedesktop.org/drm/amd/-/issues
+2026-12-30T01:41:29+10:00 cachy-lambo kwin_wayland[1949]: With the output of 'sudo dmesg' and 'journalctl --user-unit plasma-kwin_wayland --boot 0'
+2026-12-30T01:41:30+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: [drm] Timeout wait for RLC serdes 0,0
+2026-12-30T01:41:30+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: GRBM_SOFT_RESET=0xFFFFFFFF
+2026-12-30T01:41:30+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: SRBM_SOFT_RESET=0xFFFFFFFF
+2026-12-30T01:41:30+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: [drm] Timeout wait for RLC serdes 0,0
+2026-12-30T01:41:30+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: [drm:amdgpu_ring_test_helper [amdgpu]] *ERROR* ring gfx test failed (-110)
+2026-12-30T01:41:30+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: Failed gfx_v8_0 IP block soft reset: -110
+2026-12-30T01:41:30+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: GPU reset begin!. Source:  1
+2026-12-30T01:41:30+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: device lost from bus!
+2026-12-30T01:41:30+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: GPU reset end with ret = -19
+2026-12-30T01:41:30+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: GPU Recovery Failed: -19
+2026-12-30T01:41:30+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: Dumping IP State
+2026-12-30T01:41:30+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: Dumping IP State Completed
+2026-12-30T01:41:30+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: [drm] AMDGPU device coredump file has been created
+2026-12-30T01:41:30+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: [drm] Check your /sys/class/drm/card1/device/devcoredump/data
+2026-12-30T01:41:30+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: ring sdma1 timeout, signaled seq=4416, emitted seq=4417
+2026-12-30T01:41:30+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: GPU reset begin!. Source:  1
+2026-12-30T01:41:30+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: device lost from bus!
+2026-12-30T01:41:30+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: GPU reset end with ret = -19
+2026-12-30T01:41:30+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: GPU Recovery Failed: -19
+2026-12-30T01:41:30+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: Dumping IP State
+2026-12-30T01:41:30+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: Dumping IP State Completed
+2026-12-30T01:41:30+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: ring sdma0 timeout, signaled seq=17620, emitted seq=17622
+2026-12-30T01:41:30+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: GPU reset begin!. Source:  1
+2026-12-30T01:41:30+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: device lost from bus!
+2026-12-30T01:41:30+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: GPU reset end with ret = -19
+2026-12-30T01:41:30+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: GPU Recovery Failed: -19
+2026-12-30T01:41:30+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x282 failed: response is 65535
+2026-12-30T01:41:30+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x170 failed: response is 65535
+2026-12-30T01:41:30+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: Dumping IP State
+2026-12-30T01:41:30+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: Dumping IP State Completed
+2026-12-30T01:41:30+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: [drm] AMDGPU device coredump file has been created
+2026-12-30T01:41:30+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: [drm] Check your /sys/class/drm/card1/device/devcoredump/data
+2026-12-30T01:41:30+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: ring gfx timeout, signaled seq=525098, emitted seq=525100
+2026-12-30T01:41:30+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0:  Process plasmashell pid 2019 thread plasmashel:cs0 pid 3281
+2026-12-30T01:41:30+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: Starting gfx_v8_0 IP block soft reset
+2026-12-30T01:41:30+10:00 cachy-lambo kwin_wayland[1949]: Pageflip timed out! This is a bug in the amdgpu kernel driver
+2026-12-30T01:41:30+10:00 cachy-lambo kwin_wayland[1949]: Please report this at https://gitlab.freedesktop.org/drm/amd/-/issues
+2026-12-30T01:41:30+10:00 cachy-lambo kwin_wayland[1949]: With the output of 'sudo dmesg' and 'journalctl --user-unit plasma-kwin_wayland --boot 0'
+2026-12-30T01:41:30+10:00 cachy-lambo coolercontrold[1030]: Temperature Sensor: bf64bce150daaa898a5a3a89642a172577fd522c3caedfa31a58d3f377d169f7 - temp1 is missing for Profile: My Profile, using emergency default temp: 100C
+2026-12-30T01:41:31+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x171 failed: response is 65535
+2026-12-30T01:41:31+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x200 failed: response is 65535
+2026-12-30T01:41:31+10:00 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x201 failed: response is 65535
+2026-12-30T01:41:31+10:00 cachy-lambo systemd[1]: Started Getty on tty2.
+2026-12-30T01:41:31+10:00 cachy-lambo systemd[1626]: Reached target Sound Card.
+2026-12-30T01:41:31+10:00 cachy-lambo org_kde_powerdevil[3058]: [  3288][949.540329] (dw_udev_watch                 ) udev event detected
+2026-12-30T01:41:31+10:00 cachy-lambo org_kde_powerdevil[3058]: [  3288][949.541643] Udev_Event_Detail
+2026-12-30T01:41:31+10:00 cachy-lambo org_kde_powerdevil[3058]: [  3288][949.541643]    prop_subsystem:  i2c-dev
+2026-12-30T01:41:31+10:00 cachy-lambo org_kde_powerdevil[3058]: [  3288][949.541643]    prop_action:     change
+2026-12-30T01:41:31+10:00 cachy-lambo org_kde_powerdevil[3058]: [  3288][949.541643]    prop_connector:  (null)
+2026-12-30T01:41:31+10:00 cachy-lambo org_kde_powerdevil[3058]: [  3288][949.541643]    prop_devname:    /dev/i2c-2
+2026-12-30T01:41:31+10:00 cachy-lambo org_kde_powerdevil[3058]: [  3288][949.541643]    prop_devmode:    (null)
+2026-12-30T01:41:31+10:00 cachy-lambo org_kde_powerdevil[3058]: [  3288][949.541643]    prop_hotplug:    (null)
+2026-12-30T01:41:31+10:00 cachy-lambo org_kde_powerdevil[3058]: [  3288][949.541643]    prop_major:      89
+2026-12-30T01:41:31+10:00 cachy-lambo org_kde_powerdevil[3058]: [  3288][949.541643]    prop_minor:      2
+2026-12-30T01:41:31+10:00 cachy-lambo org_kde_powerdevil[3058]: [  3288][949.541643]    sysname:         i2c-2
+2026-12-30T01:41:31+10:00 cachy-lambo org_kde_powerdevil[3058]: [  3288][949.541643]    syspath:         /sys/devices/pci0000:00/0000:00:01.0/0000:01:00.0/i2c-2/i2c-dev/i2c-2
+2026-12-30T01:41:31+10:00 cachy-lambo org_kde_powerdevil[3058]: [  3288][949.541643]    attr_name:       AMDGPU DM i2c hw bus 1
+2026-12-30T01:41:31+10:00 cachy-lambo org_kde_powerdevil[3058]: [  3288][949.543992] (dw_pause_retaking_if_suspended) Allowing time for events to coalesce: Sleeping for 100 milliseconds
+2026-12-30T01:41:31+10:00 cachy-lambo systemd[1]: Starting Capture AMDGPU devcoredump...
+2026-12-30T01:41:31+10:00 cachy-lambo foreground_booster[3063]: There are no outputs - creating placeholder screen
+2026-12-30T01:41:31+10:00 cachy-lambo xdg-desktop-portal-kde[3517]: There are no outputs - creating placeholder screen
+2026-12-30T01:41:31+10:00 cachy-lambo ksecretd[3640]: There are no outputs - creating placeholder screen
+2026-12-30T01:41:31+10:00 cachy-lambo Telegram[3437]: There are no outputs - creating placeholder screen
+2026-12-30T01:41:31+10:00 cachy-lambo polkit-kde-authentication-agent-1[3057]: There are no outputs - creating placeholder screen
+2026-12-30T01:41:31+10:00 cachy-lambo kwalletd6[9482]: There are no outputs - creating placeholder screen
+2026-12-30T01:41:31+10:00 cachy-lambo kded6[1959]: There are no outputs - creating placeholder screen
+2026-12-30T01:41:31+10:00 cachy-lambo kernel: fbcon: Taking over console
+2026-12-30T01:41:31+10:00 cachy-lambo kactivitymanagerd[3044]: There are no outputs - creating placeholder screen
+2026-12-30T01:41:31+10:00 cachy-lambo kdeconnectd[3369]: There are no outputs - creating placeholder screen
+2026-12-30T01:41:31+10:00 cachy-lambo baloorunner[9245]: There are no outputs - creating placeholder screen
+2026-12-30T01:41:31+10:00 cachy-lambo systemd[1]: systemd-vconsole-setup.service: Deactivated successfully.
+2026-12-30T01:41:31+10:00 cachy-lambo systemd[1]: Stopped Virtual Console Setup.
+2026-12-30T01:41:31+10:00 cachy-lambo systemd[1]: Stopping Virtual Console Setup...
+2026-12-30T01:41:31+10:00 cachy-lambo systemd[1]: Starting Virtual Console Setup...
+2026-12-30T01:41:31+10:00 cachy-lambo kate[3435]: There are no outputs - creating placeholder screen
