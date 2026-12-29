@@ -61,7 +61,7 @@ def load_runtime_state(path: Path) -> dict:
         raise ValueError(f"invalid live HIP/ROCr telemetry state: {path}") from exc
     if not isinstance(state, dict):
         raise ValueError("live telemetry state must be a JSON object")
-    for name in ("pending_dispatches", "pending_copies"):
+    for name in ("pending_dispatches", "pending_copies", "active_queues"):
         value = state.get(name)
         if isinstance(value, bool) or not isinstance(value, int) or value < 0:
             raise ValueError(f"live telemetry state requires nonnegative {name}")
@@ -96,6 +96,7 @@ def collect(device: str | None, state_path: Path, display_reservation: int,
         "gtt_free_bytes": gtt_total - gtt_used,
         "pending_dispatches": state["pending_dispatches"],
         "pending_copies": state["pending_copies"],
+        "active_queues": state["active_queues"],
         "device_quarantined": state["device_quarantined"],
         "runtime_state_path": str(state_path),
         "observed_ns": time.time_ns(),
