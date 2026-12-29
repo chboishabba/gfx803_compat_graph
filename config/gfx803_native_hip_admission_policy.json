@@ -1,0 +1,7 @@
+{
+  "min_display_reservation_bytes": 536870912,
+  "min_vram_free_bytes": 1073741824,
+  "min_gtt_free_bytes": 536870912,
+  "max_pending_dispatches": 2,
+  "max_pending_copies": 1
+}
