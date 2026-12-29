@@ -1,0 +1,40 @@
+{
+  "schema": 1,
+  "receipt_kind": "gfx803-safe-closure-validation",
+  "recorded_on": "2026-12-30",
+  "baseline_receipt": "docs/receipts/gfx803_recovery_containment_regression_baseline_20261230.json",
+  "source_commit": "54e02603a91adff9c9548c0d566f0dcbb3062427",
+  "validation_mode": "cpu-only-model-replay",
+  "gpu_executed": false,
+  "live_reset_attempted": false,
+  "sole_display_gpu_touched": false,
+  "checks": [
+    {
+      "id": "2026-12-30T01-41-25",
+      "workload": "llama-server",
+      "input": "historical recurrence receipt with compute-ring/KIQ/KCQ/device-loss markers",
+      "simulated_post_reset_state": "device_quarantined=true",
+      "admission": "refused",
+      "reason": "device-quarantined"
+    },
+    {
+      "id": "2026-12-30T01-48-15",
+      "workload": "display/SDMA-only",
+      "input": "historical recurrence receipt with gfx/SDMA/KIQ/KCQ/device-loss markers",
+      "simulated_post_reset_state": "device_quarantined=true",
+      "admission": "refused",
+      "reason": "device-quarantined"
+    },
+    {
+      "id": "telemetry-missing-state",
+      "input": "observer without live HIP/ROCr runtime-state file",
+      "observer": "fails-closed",
+      "reason": "live HIP/ROCr telemetry state is missing"
+    }
+  ],
+  "claim_boundary": [
+    "This validates the fail-closed model and observer contract against retained receipts.",
+    "It does not replay either crash on hardware or prove the kernel patch is deployed.",
+    "The next closure gate is actual integrated-kernel and runtime-state validation on safe hardware."
+  ]
+}
