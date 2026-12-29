@@ -44,4 +44,7 @@ if [ -d "$OLLAMA_LIB" ] || [ -d "$ROCM_LIBS" ] || [ -d "$AMDGPU_LIBS" ]; then
   export LD_LIBRARY_PATH="$OLLAMA_LIB:$ROCM_LIBS:$AMDGPU_LIBS:${LD_LIBRARY_PATH:-}"
 fi
 
+# Mandatory native HIP/ROCr admission; failure prevents Ollama from opening GPU queues.
+"$SCRIPT_DIR/gfx803_native_hip_launch_gate.sh" --workload ollama-reference
+
 exec "$OLLAMA_BIN" "$@"
