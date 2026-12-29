@@ -30,7 +30,7 @@ This is the acceptance oracle for the failure ordering. It is not a kernel patch
 does not identify the deployed amdgpu/KFD source, and does not prevent the initial
 ring timeout.
 
-### Native HIP/ROCr admission contract
+### Native HIP/ROCr admission and launcher wiring
 
 `scripts/gfx803_native_hip_admission.py` consumes an observer snapshot and denies
 pre-dispatch admission unless all of the following are qualified:
@@ -44,9 +44,14 @@ pre-dispatch admission unless all of the following are qualified:
 
 Tests: `tests/test_gfx803_native_hip_admission.py`.
 
-This is a pre-dispatch policy contract only. It is not yet an in-flight monitor,
-does not itself constrain a running process, and has no effect until the native
-launcher/runtime calls it.
+The gate is now called directly by the repository's host Ollama bundle,
+reference Ollama, container Ollama, and extracted PyTorch launch paths. It is
+not a separately optional wrapper in those paths. The observer reads amdgpu
+VRAM/GTT sysfs and requires a live HIP/ROCr runtime-state stream for queue/copy
+depth and quarantine; missing telemetry refuses the launch.
+
+This remains a pre-dispatch contract. It is not yet an in-flight monitor and
+does not itself constrain a process launched outside these repository paths.
 
 ### Baseline binding
 
@@ -80,16 +85,16 @@ The CPU contract is the acceptance oracle; it is not the deployed fix.
 
 ### P1 — native runtime integration
 
-Wire the admission and telemetry contracts to the actual native launch path:
+Complete the runtime-side telemetry producer and boundary enforcement:
 
-1. obtain the observer snapshot from the selected HIP/ROCr process;
-2. call admission before llama-server, Ollama, and PyTorch dispatch;
-3. maintain bounded queue/copy accounting;
-4. enforce display reservation and quarantine;
-5. retain first-stall telemetry without waiting for bus loss.
+1. emit the required state file from the selected HIP/ROCr process;
+2. maintain queue/copy accounting for in-flight work, not only launch state;
+3. expose quarantine from the kernel path and consume it immediately;
+4. retain first-stall telemetry without waiting for bus loss;
+5. add the actual `llama-server` launcher path if it is outside this checkout.
 
-Until this is wired, the script is a policy contract, not an active llama-server
-guard.
+The repository launchers now enforce the pre-dispatch gate, but direct binaries
+and missing runtime-state producers still fail outside the integrated surface.
 
 ### P2 — closure receipts
 
