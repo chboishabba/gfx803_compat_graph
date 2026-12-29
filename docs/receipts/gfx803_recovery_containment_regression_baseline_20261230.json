@@ -1,0 +1,58 @@
+{
+  "schema": 1,
+  "receipt_kind": "gfx803-recovery-containment-regression-baseline",
+  "recorded_on": "2026-12-30",
+  "source_commit": "54e02603a91adff9c9548c0d566f0dcbb3062427",
+  "baselines": [
+    {
+      "id": "2026-12-30T01-41-25",
+      "receipt": "docs/receipts/gfx803_llama_server_reset_20261230_0141.json",
+      "classification": "recurrent-known-ring-reset-family",
+      "workload": "llama-server",
+      "expected_first_named_context": "plasmashell",
+      "expected_compute_context": "llama-server",
+      "expected_failure_markers": [
+        "ring comp_1.2.0 timeout",
+        "ring kiq_0.2.1.0 test failed (-110)",
+        "KCQ disable failed",
+        "device lost from bus",
+        "GPU Recovery Failed: -19"
+      ]
+    },
+    {
+      "id": "2026-12-30T01-48-15",
+      "receipt": "docs/receipts/gfx803_display_reset_20261230_0148.json",
+      "classification": "known-display-ring-reset-family",
+      "workload": "display/SDMA-only",
+      "expected_compute_context": null,
+      "expected_failure_markers": [
+        "ring gfx timeout",
+        "ring sdma1 timeout",
+        "ring kiq_0.2.1.0 test failed (-110)",
+        "KCQ disable failed",
+        "device lost from bus",
+        "GPU Recovery Failed: -19"
+      ]
+    }
+  ],
+  "implemented_contracts": {
+    "c1b": {
+      "path": "scripts/gfx803_c1b_recovery_contract.py",
+      "tests": "tests/test_gfx803_c1b_recovery_contract.py",
+      "status": "cpu-contract-implemented",
+      "hardware_or_kernel_patch": false
+    },
+    "native_hip_admission": {
+      "path": "scripts/gfx803_native_hip_admission.py",
+      "tests": "tests/test_gfx803_native_hip_admission.py",
+      "status": "pre-dispatch-contract-implemented",
+      "in_flight_monitor": false
+    }
+  },
+  "claim_boundary": [
+    "The two historical incidents are regression baselines, not new GPU executions.",
+    "The C1b contract models required error propagation, cleanup and scheduler gating.",
+    "The native HIP contract makes a pre-dispatch decision from observer telemetry.",
+    "Neither contract proves a deployed kernel/module fix or prevents the initial ring fault."
+  ]
+}
