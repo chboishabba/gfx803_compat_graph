@@ -1,0 +1,103 @@
+diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_device.c b/drivers/gpu/drm/amd/amdgpu/amdgpu_device.c
+index dded8a4..0a370f0 100644
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu_device.c
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_device.c
+@@ -240,6 +240,20 @@ static ssize_t amdgpu_device_get_pcie_replay_count(struct device *dev,
+ static DEVICE_ATTR(pcie_replay_count, 0444,
+ 		amdgpu_device_get_pcie_replay_count, NULL);
+ 
++static ssize_t amdgpu_device_get_gfx803_quarantined(struct device *dev,
++		struct device_attribute *attr, char *buf)
++{
++	struct drm_device *ddev = dev_get_drvdata(dev);
++	struct amdgpu_device *adev = drm_to_adev(ddev);
++	bool quarantined = adev->reset_domain &&
++		atomic_read(&adev->reset_domain->reset_res);
++
++	return sysfs_emit(buf, "%u\n", quarantined ? 1 : 0);
++}
++
++static DEVICE_ATTR(gfx803_quarantined, 0444,
++		amdgpu_device_get_gfx803_quarantined, NULL);
++
+ static int amdgpu_device_attr_sysfs_init(struct amdgpu_device *adev)
+ {
+ 	int ret = 0;
+@@ -248,6 +262,9 @@ static int amdgpu_device_attr_sysfs_init(struct amdgpu_device *adev)
+ 		ret = sysfs_create_file(&adev->dev->kobj,
+ 					&dev_attr_pcie_replay_count.attr);
+ 
++	if (adev->family == AMDGPU_FAMILY_VI)
++		ret = device_create_file(adev->dev, &dev_attr_gfx803_quarantined);
++
+ 	return ret;
+ }
+ 
+@@ -256,6 +273,8 @@ static void amdgpu_device_attr_sysfs_fini(struct amdgpu_device *adev)
+ 	if (amdgpu_nbio_is_replay_cnt_supported(adev))
+ 		sysfs_remove_file(&adev->dev->kobj,
+ 				  &dev_attr_pcie_replay_count.attr);
++	if (adev->family == AMDGPU_FAMILY_VI)
++		device_remove_file(adev->dev, &dev_attr_gfx803_quarantined);
+ }
+ 
+ static ssize_t amdgpu_sysfs_reg_state_get(struct file *f, struct kobject *kobj,
+@@ -5739,16 +5758,23 @@ static int amdgpu_device_sched_resume(struct list_head *device_list,
+ 	return r;
+ }
+ 
+-static void amdgpu_device_gpu_resume(struct amdgpu_device *adev,
++static int amdgpu_device_gpu_resume(struct amdgpu_device *adev,
+ 			      struct list_head *device_list,
+ 			      bool   need_emergency_restart)
+ {
+ 	struct amdgpu_device *tmp_adev = NULL;
++	int r = 0, ret;
+ 
+ 	list_for_each_entry(tmp_adev, device_list, reset_list) {
+ 		/* unlock kfd: SRIOV would do it separately */
+-		if (!need_emergency_restart && !amdgpu_sriov_vf(tmp_adev))
+-			amdgpu_amdkfd_post_reset(tmp_adev);
++		if (!need_emergency_restart && !amdgpu_sriov_vf(tmp_adev)) {
++			ret = amdgpu_amdkfd_post_reset(tmp_adev);
++			if (ret) {
++				dev_err(tmp_adev->dev, "KFD post-reset failed: %d\n", ret);
++				if (!r)
++					r = ret;
++			}
++		}
+ 
+ 		/* kfd_post_reset will do nothing if kfd device is not initialized,
+ 		 * need to bring up kfd here if it's not be initialized before
+@@ -5764,6 +5790,7 @@ static void amdgpu_device_gpu_resume(struct amdgpu_device *adev,
+ 		amdgpu_ras_set_error_query_ready(tmp_adev, true);
+ 
+ 	}
++	return r;
+ }
+ 
+ 
+@@ -5857,7 +5884,7 @@ int amdgpu_device_gpu_recover(struct amdgpu_device *adev,
+ 	amdgpu_device_halt_activities(adev, job, reset_context, &device_list,
+ 				      hive, need_emergency_restart);
+ 	if (need_emergency_restart)
+-		goto skip_sched_resume;
++		goto skip_hw_reset;
+ 	/*
+ 	 * Must check guilty signal here since after this point all old
+ 	 * HW fences are force signaled.
+@@ -5874,11 +5901,11 @@ int amdgpu_device_gpu_recover(struct amdgpu_device *adev,
+ 	if (r)
+ 		goto reset_unlock;
+ skip_hw_reset:
+-	r = amdgpu_device_sched_resume(&device_list, reset_context, job_signaled);
++	r = amdgpu_device_gpu_resume(adev, &device_list, need_emergency_restart);
+ 	if (r)
+ 		goto reset_unlock;
+-skip_sched_resume:
+-	amdgpu_device_gpu_resume(adev, &device_list, need_emergency_restart);
++	if (!need_emergency_restart)
++		r = amdgpu_device_sched_resume(&device_list, reset_context, job_signaled);
+ reset_unlock:
+ 	amdgpu_device_recovery_put_reset_lock(adev, &device_list);
+ 	amdgpu_ras_post_reset(adev, &device_list);
