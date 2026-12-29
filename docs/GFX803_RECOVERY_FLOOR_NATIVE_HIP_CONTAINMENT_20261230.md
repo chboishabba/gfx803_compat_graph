@@ -50,6 +50,14 @@ not a separately optional wrapper in those paths. The observer reads amdgpu
 VRAM/GTT sysfs and requires a live HIP/ROCr runtime-state stream for queue/copy
 depth and quarantine; missing telemetry refuses the launch.
 
+The live state producer is now present in
+`runtime/gfx803_hip_rocr_telemetry.c`. The launch paths build and preload it.
+It interposes `hipLaunchKernel`, `hipMemcpyAsync`, HIP stream/device
+synchronization, and HSA queue create/destroy; publishes atomic state; checks
+VRAM/GTT headroom before submissions; and refuses subsequent submissions after
+quarantine or an envelope violation. Its counters are conservative API-boundary
+accounting, not direct firmware-fence observation.
+
 This remains a pre-dispatch contract. It is not yet an in-flight monitor and
 does not itself constrain a process launched outside these repository paths.
 
@@ -85,16 +93,16 @@ The CPU contract is the acceptance oracle; it is not the deployed fix.
 
 ### P1 — native runtime integration
 
-Complete the runtime-side telemetry producer and boundary enforcement:
+Complete the remaining deployment-boundary work:
 
-1. emit the required state file from the selected HIP/ROCr process;
-2. maintain queue/copy accounting for in-flight work, not only launch state;
-3. expose quarantine from the kernel path and consume it immediately;
-4. retain first-stall telemetry without waiting for bus loss;
-5. add the actual `llama-server` launcher path if it is outside this checkout.
+1. expose the C1b quarantine state from the patched kernel path;
+2. retain first-stall telemetry without waiting for bus loss;
+3. add the actual `llama-server` launcher path if it is outside this checkout;
+4. validate the interposer against the selected HIP/ROCr ABI on the target host.
 
-The repository launchers now enforce the pre-dispatch gate, but direct binaries
-and missing runtime-state producers still fail outside the integrated surface.
+The repository launchers now enforce the pre-dispatch gate and preload the
+boundary producer. Direct binaries launched outside these paths remain outside
+the integrated surface.
 
 ### P2 — closure receipts
 
