@@ -81,6 +81,11 @@ done
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 FALLBACK_CACHE_ROOT="$REPO_ROOT/.cache/gfx803-ollama"
+
+# Mandatory host-side native HIP/ROCr admission before exposing /dev/kfd to the
+# container. The container path must not bypass the same admission contract.
+"$REPO_ROOT/scripts/gfx803_native_hip_launch_gate.sh" --workload ollama-container
+
 if [ -e "$CACHE_ROOT" ] && [ ! -w "$CACHE_ROOT" ]; then
   CACHE_ROOT="$FALLBACK_CACHE_ROOT"
 elif [ -e "$CACHE_ROOT" ] || mkdir -p "$CACHE_ROOT" 2>/dev/null; then
