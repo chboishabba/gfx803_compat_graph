@@ -22,6 +22,7 @@ POLICY = {
     "min_gtt_free_bytes": 512 * 1024 * 1024,
     "max_pending_dispatches": 8,
     "max_pending_copies": 4,
+    "max_active_queues": 8,
 }
 
 
@@ -38,6 +39,7 @@ def snapshot() -> dict:
         "gtt_free_bytes": 4 * 1024 * 1024 * 1024,
         "pending_dispatches": 1,
         "pending_copies": 0,
+        "active_queues": 1,
         "device_quarantined": False,
     }
 
@@ -68,6 +70,13 @@ class NativeHipAdmissionTests(unittest.TestCase):
         result = MOD.evaluate(current, POLICY)
         self.assertFalse(result["admitted"])
         self.assertEqual(result["reason"], "copy-depth-beyond-policy")
+
+    def test_active_queue_count_is_enforced(self) -> None:
+        current = snapshot()
+        current["active_queues"] = 9
+        result = MOD.evaluate(current, POLICY)
+        self.assertFalse(result["admitted"])
+        self.assertEqual(result["reason"], "queue-count-beyond-policy")
 
     def test_quarantined_device_is_denied(self) -> None:
         current = snapshot()
