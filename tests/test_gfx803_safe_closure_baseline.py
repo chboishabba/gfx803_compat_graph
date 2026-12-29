@@ -32,6 +32,7 @@ def snapshot(quarantined: bool) -> dict:
         "gtt_free_bytes": 4294967296,
         "pending_dispatches": 0,
         "pending_copies": 0,
+        "active_queues": 0,
         "device_quarantined": quarantined,
     }
 
