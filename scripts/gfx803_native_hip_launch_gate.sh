@@ -41,9 +41,17 @@ else
   mkdir -p "$(dirname "$RECEIPT")"
 fi
 
+STATE_INIT=(python3 "$SCRIPT_DIR/gfx803_native_hip_state_init.py" --output "${GFX803_TELEMETRY_STATE:-$TMP_ROOT/telemetry.json}")
+if [[ -n "${GFX803_QUARANTINE_PATH:-}" ]]; then
+  STATE_INIT+=(--quarantine-path "$GFX803_QUARANTINE_PATH")
+fi
+"${STATE_INIT[@]}" >/dev/null
+
 OBSERVE=(python3 "$SCRIPT_DIR/gfx803_native_hip_observe.py" --output "$SNAPSHOT")
 if [[ -n "${DEVICE:-}" ]]; then OBSERVE+=(--device "$DEVICE"); fi
 "${OBSERVE[@]}" >/dev/null
+
+"$SCRIPT_DIR/build_gfx803_hip_rocr_telemetry.sh" >/dev/null
 
 python3 "$SCRIPT_DIR/gfx803_native_hip_admission.py" \
   --snapshot "$SNAPSHOT" --policy "$POLICY" --out "$RECEIPT"
