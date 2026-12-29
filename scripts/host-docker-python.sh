@@ -69,6 +69,11 @@ if [ -z "${AMDGPU_ASIC_ID_TABLE_PATHS:-}" ]; then
     export AMDGPU_ASIC_ID_TABLE_PATHS="/usr/share/libdrm/amdgpu.ids"
   fi
 fi
+
+# Mandatory native HIP/ROCr admission for GPU PyTorch launches. Set GFX803_CPU_ONLY=1
+# for an explicitly CPU-only invocation.
+"$SCRIPT_DIR/gfx803_native_hip_launch_gate.sh" --workload pytorch
+
 export MIOPEN_DEBUG_CONV_WINOGRAD="${MIOPEN_DEBUG_CONV_WINOGRAD:-0}"
 export MIOPEN_DEBUG_CONV_FFT="${MIOPEN_DEBUG_CONV_FFT:-0}"
 export MIOPEN_DEBUG_CONV_DIRECT="${MIOPEN_DEBUG_CONV_DIRECT:-1}"
