@@ -7,6 +7,7 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(dirname "$SCRIPT_DIR")"
+source "$SCRIPT_DIR/gfx803_native_hip_prepare.sh"
 OUTDIR="${OLLAMA_OUTDIR:-$REPO_ROOT/artifacts/ollama_reference}"
 
 OLLAMA_BIN="$OUTDIR/ollama-bin/ollama"
@@ -45,6 +46,6 @@ if [ -d "$OLLAMA_LIB" ] || [ -d "$ROCM_LIBS" ] || [ -d "$AMDGPU_LIBS" ]; then
 fi
 
 # Mandatory native HIP/ROCr admission; failure prevents Ollama from opening GPU queues.
-"$SCRIPT_DIR/gfx803_native_hip_launch_gate.sh" --workload ollama-reference
+gfx803_native_hip_prepare ollama-reference
 
 exec "$OLLAMA_BIN" "$@"
