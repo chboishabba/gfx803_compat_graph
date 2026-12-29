@@ -1,0 +1,56 @@
+Subject: [RFC CANDIDATE, NOT FOR DEPLOYMENT] drm/amdgpu: preserve root reservation owner across failed VM initialization
+
+Apply after gfx803-drm-live-pt-containment-candidate.patch. Use original constructor reference as local owner, acquire independent tree reference only on reservation success, unlock via the local owner after tree removal. This repairs reference and lock ownership, not physical retirement.
+
+diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_vm.c b/drivers/gpu/drm/amd/amdgpu/amdgpu_vm.c
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu_vm.c
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_vm.c
+@@ -2676,15 +2676,17 @@
+ 	if (r)
+ 		goto error_free_delayed;
+ 
+-	root_bo = amdgpu_bo_ref(&root->bo);
+-	r = amdgpu_bo_reserve(root_bo, true);
++	/* The constructor's original reference is the local owner. Only
++	 * create the tree's second reference once reservation succeeds. */
++	root_bo = &root->bo;
++	r = amdgpu_bo_reserve(root_bo, true);
+ 	if (r) {
+ 		amdgpu_bo_unref(&root_bo);
+ 		goto error_free_delayed;
+ 	}
+ 
+-	amdgpu_vm_bo_base_init(&vm->root, vm, root_bo);
+-	r = dma_resv_reserve_fences(root_bo->tbo.base.resv, 1);
++	amdgpu_vm_bo_base_init(&vm->root, vm, amdgpu_bo_ref(root_bo));
++	r = dma_resv_reserve_fences(root_bo->tbo.base.resv, 1);
+ 	if (r)
+ 		goto error_free_root;
+ 
+@@ -2696,15 +2698,17 @@
+ 	if (r)
+ 		dev_dbg(adev->dev, "Failed to create task info for VM\n");
+ 
+-	amdgpu_bo_unreserve(vm->root.bo);
+-	amdgpu_bo_unref(&root_bo);
+-
+-	return 0;
+-
+-error_free_root:
+-	amdgpu_vm_pt_free_root(adev, vm);
+-	amdgpu_bo_unreserve(vm->root.bo);
+-	amdgpu_bo_unref(&root_bo);
++	amdgpu_bo_unreserve(root_bo);
++	amdgpu_bo_unref(&root_bo);
++
++	return 0;
++
++error_free_root:
++	amdgpu_vm_pt_free_root(adev, vm);
++	/* pt_free_root clears vm->root.bo. The local reference is the
++	 * reservation owner until this explicit unlock and put. */
++	amdgpu_bo_unreserve(root_bo);
++	amdgpu_bo_unref(&root_bo);
+ 
+ error_free_delayed:
+ 	dma_fence_put(vm->last_update);

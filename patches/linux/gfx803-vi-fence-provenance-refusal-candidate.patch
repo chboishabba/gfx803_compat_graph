@@ -1,0 +1,101 @@
+Subject: [RFC CANDIDATE, NOT FOR DEPLOYMENT] VI: refuse software retirement after force completion or queue replay
+
+Reuse the existing native ring provenance observation boundaries as a
+device-lifetime negative disposition. Before force completion or queue
+reemit can alter the fence word or queue history, latch uncertainty.
+The exact VI notifier drain refuses any observed latch, including
+queue-local replay outside the device reset counter. Never clear it
+in ordinary reset. Not a writer-exclusion lock or positive physical
+completion witness. No new hardware operations.
+
+diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu.h b/drivers/gpu/drm/amd/amdgpu/amdgpu.h
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu.h
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu.h
+@@ -691,7 +691,9 @@
+ 	atomic64_t			num_bytes_moved;
+ 	atomic64_t			num_evictions;
+ 	atomic64_t			num_vram_cpu_page_faults;
+-	atomic_t			gpu_reset_counter;
++	atomic_t			gpu_reset_counter;
++	/* Negative provenance only: software-altered ring history. */
++	bool				vi_fence_provenance_uncertain;
+ 	atomic_t			vram_lost_counter;
+ 
+ 	/* data for buffer migration throttling */
+diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_fence.c b/drivers/gpu/drm/amd/amdgpu/amdgpu_fence.c
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu_fence.c
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_fence.c
+@@ -671,15 +671,17 @@
+  * @timedout_fence: fence of the timedout job
+  *
+  */
+-void amdgpu_fence_driver_force_completion(struct amdgpu_ring *ring,
+-					  struct dma_fence *timedout_fence)
+-{
+-	struct amdgpu_fence_driver *drv = &ring->fence_drv;
+-	unsigned long flags;
+-
+-	spin_lock_irqsave(&drv->lock, flags);
+-	for (unsigned int i = 0; i <= drv->num_fences_mask; ++i) {
+-		struct dma_fence *fence;
++void amdgpu_fence_driver_force_completion(struct amdgpu_ring *ring,
++					  struct dma_fence *timedout_fence)
++{
++	struct amdgpu_fence_driver *drv = &ring->fence_drv;
++	unsigned long flags;
++
++	if (ring->adev->family == AMDGPU_FAMILY_VI)
++		smp_store_release(&ring->adev->vi_fence_provenance_uncertain, true);
++	spin_lock_irqsave(&drv->lock, flags);
++	for (unsigned int i = 0; i <= drv->num_fences_mask; ++i) {
++		struct dma_fence *fence;
+ 
+ 		fence = rcu_dereference_protected(drv->fences[i],
+ 						  lockdep_is_held(&drv->lock));
+@@ -732,7 +734,9 @@
+ 	bool is_guilty_fence;
+ 	bool is_guilty_context;
+ 
+-	trace_amdgpu_retirement_ring_observe(ring, "queue_reemit",
++	if (ring->adev->family == AMDGPU_FAMILY_VI)
++		smp_store_release(&ring->adev->vi_fence_provenance_uncertain, true);
++	trace_amdgpu_retirement_ring_observe(ring, "queue_reemit",
+ 					     NULL, NULL, ring->fence_drv.sync_seq, 0);
+ 	last_seq = amdgpu_fence_read(ring);
+ 	seq = ring->fence_drv.sync_seq;
+diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.c b/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.c
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.c
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.c
+@@ -2682,17 +2682,21 @@
+ {
+ 	int ret = 0;
+ 
+-	if (!adev->reset_domain || !down_read_trylock(&adev->reset_domain->sem))
+-		return -EAGAIN;
+-	if (amdgpu_reset_pending(adev->reset_domain)) {
+-		ret = -EAGAIN;
+-		goto out;
+-	}
+-	epoch->reset = atomic_read(&adev->gpu_reset_counter);
+-	epoch->lost = atomic_read(&adev->vram_lost_counter);
+-	epoch->vm = vm ? amdgpu_vm_generation(adev, vm) : 0;
+-out:
+-	up_read(&adev->reset_domain->sem);
++	if (smp_load_acquire(&adev->vi_fence_provenance_uncertain))
++		return -EUCLEAN;
++	if (!adev->reset_domain || !down_read_trylock(&adev->reset_domain->sem))
++		return -EAGAIN;
++	if (amdgpu_reset_pending(adev->reset_domain)) {
++		ret = -EAGAIN;
++		goto out;
++	}
++	epoch->reset = atomic_read(&adev->gpu_reset_counter);
++	epoch->lost = atomic_read(&adev->vram_lost_counter);
++	epoch->vm = vm ? amdgpu_vm_generation(adev, vm) : 0;
++	if (smp_load_acquire(&adev->vi_fence_provenance_uncertain))
++		ret = -EUCLEAN;
++out:
++	up_read(&adev->reset_domain->sem);
+ 	return ret;
+ }
+ 

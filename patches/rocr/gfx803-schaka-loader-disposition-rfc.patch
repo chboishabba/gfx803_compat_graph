@@ -1,0 +1,67 @@
+Subject: [RFC] Loader: retain backing on uncertain copy and release unpublished error allocations
+
+After gfx803-schaka-allocation-extent-rfc.patch. A failed GPU copy cannot
+certify physical retirement. Preserve runtime allocation map ownership until
+an independent teardown owner acts. Process exit and runtime destruction
+still need the kernel lifetime contract. Never retry a partially frozen segment.
+
+diff --git a/projects/rocr-runtime/runtime/hsa-runtime/core/runtime/amd_loader_context.cpp b/projects/rocr-runtime/runtime/hsa-runtime/core/runtime/amd_loader_context.cpp
+--- a/projects/rocr-runtime/runtime/hsa-runtime/core/runtime/amd_loader_context.cpp
++++ b/projects/rocr-runtime/runtime/hsa-runtime/core/runtime/amd_loader_context.cpp
+@@ -277,4 +277,5 @@
+   size_t size_;
+-  bool is_code_;
+-};
++  bool is_code_;
++  bool retirement_uncertain_ = false;
++};
+ 
+@@ -334,5 +335,8 @@
+ 
+-void RegionMemory::Free()
+-{
+-  assert(this->Allocated());
++void RegionMemory::Free()
++{
++  assert(this->Allocated());
++  // Both allocations remain tracked by Runtime. Do not make the addresses
++  // available to another code object after an unqualified copy failure.
++  if (retirement_uncertain_) return;
+   HSA::hsa_memory_free(ptr_);
+@@ -346,4 +350,5 @@
+ 
+-bool RegionMemory::Freeze() {
+-  assert(this->Allocated() && nullptr != host_ptr_);
++bool RegionMemory::Freeze() {
++  assert(this->Allocated() && nullptr != host_ptr_);
++  if (retirement_uncertain_) return false;
+ 
+@@ -359,3 +364,6 @@
+   if (shouldDmaCopy) {
+-      if (HSA_STATUS_SUCCESS != agent->DmaCopy(ptr_, host_ptr_, size_)) return false;
++      if (HSA_STATUS_SUCCESS != agent->DmaCopy(ptr_, host_ptr_, size_)) {
++        retirement_uncertain_ = true;
++        return false;
++      }
+   } else {
+diff --git a/projects/rocr-runtime/runtime/hsa-runtime/loader/executable.cpp b/projects/rocr-runtime/runtime/hsa-runtime/loader/executable.cpp
+--- a/projects/rocr-runtime/runtime/hsa-runtime/loader/executable.cpp
++++ b/projects/rocr-runtime/runtime/hsa-runtime/loader/executable.cpp
+@@ -1378,4 +1378,7 @@
+   for (size_t i = 0; i < c->DataSegmentCount(); ++i) {
+-    status = LoadSegmentV2(c->DataSegment(i), load_segment.get());
+-    if (status != HSA_STATUS_SUCCESS) return status;
++    status = LoadSegmentV2(c->DataSegment(i), load_segment.get());
++    if (status != HSA_STATUS_SUCCESS) {
++      load_segment->Destroy();  // unpublished allocation
++      return status;
++    }
+   }
+@@ -1407,3 +1410,6 @@
+     new_seg = std::make_shared<Segment>(this, agent, segment, ptr, s->memSize(), s->vaddr(), s->offset());
+-    if (!new_seg->Copy(s->vaddr(), s->data(), s->imageSize())) return HSA_STATUS_ERROR_INVALID_CODE_OBJECT;
++    if (!new_seg->Copy(s->vaddr(), s->data(), s->imageSize())) {
++      new_seg->Destroy();  // no Freeze or GPU dispatch has occurred
++      return HSA_STATUS_ERROR_INVALID_CODE_OBJECT;
++    }
+     objects.push_back(new_seg);

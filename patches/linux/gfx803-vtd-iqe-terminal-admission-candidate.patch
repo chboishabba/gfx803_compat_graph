@@ -1,0 +1,75 @@
+Subject: [EXCLUDED RFC, NOT FOR DEPLOYMENT] VT-d: connect sticky IQE backing failure to original checked detach and replacement admission
+
+Requires IQE backing-owner and checked pre-detach candidates. Refuse positive
+terminal receipts on sticky unresolved QI state and refuse replacement queue
+allocation for the same physical MMIO owner while original backing survives.
+These guards do not establish concurrent exclusion, remapper/domain lifetime,
+legal mandatory caller failure handling, or new-generation restoration.
+No active caller or deployment. No recovery from quarantine is asserted.
+
+diff --git a/drivers/iommu/intel/dmar.c b/drivers/iommu/intel/dmar.c
+--- a/drivers/iommu/intel/dmar.c
++++ b/drivers/iommu/intel/dmar.c
+@@ -1838,13 +1838,36 @@
+  * interrupt-remapping. Also used by DMA-remapping, which replaces
+  * register based IOTLB invalidation.
+  */
+-int dmar_enable_qi(struct intel_iommu *iommu)
+-{
+-	struct q_inval *qi;
+-	void *desc;
+-
+-	if (!ecap_qis(iommu->ecap))
+-		return -ENOENT;
++/* A new software remapper object is not proof that a retired MMIO owner
++ * has stopped accessing its original queue. Refuse allocator replacement
++ * for a matching physical register set while the backing is quarantined.
++ */
++static bool qi_backing_quarantined(u64 reg_phys)
++{
++	struct q_inval *qi;
++	unsigned long flags;
++	bool found = false;
++
++	spin_lock_irqsave(&qi_unresolved_storage_lock, flags);
++	list_for_each_entry(qi, &qi_unresolved_storage, retired_link) {
++		if (qi->retired_reg_phys == reg_phys) {
++			found = true;
++			break;
++		}
++	}
++	spin_unlock_irqrestore(&qi_unresolved_storage_lock, flags);
++	return found;
++}
++
++int dmar_enable_qi(struct intel_iommu *iommu)
++{
++	struct q_inval *qi;
++	void *desc;
++
++	if (!ecap_qis(iommu->ecap))
++		return -ENOENT;
++	if (qi_backing_quarantined(iommu->reg_phys))
++		return -EBUSY;
+ 
+ 	/*
+ 	 * queued invalidation is already setup and enabled.
+diff --git a/drivers/iommu/intel/iommu.c b/drivers/iommu/intel/iommu.c
+--- a/drivers/iommu/intel/iommu.c
++++ b/drivers/iommu/intel/iommu.c
+@@ -2784,9 +2784,12 @@
+ {
+ 	u32 gsts;
+ 
+-	if (!qi || iommu->qi != qi)
+-		return -EIO;
+-	gsts = readl(iommu->reg + DMAR_GSTS_REG);
++	if (!qi || iommu->qi != qi)
++		return -EIO;
++	/* A new successful submit must not launder an older unresolved batch. */
++	if (READ_ONCE(qi->unresolved_iqe))
++		return -EBUSY;
++	gsts = readl(iommu->reg + DMAR_GSTS_REG);
+ 	if (gsts == U32_MAX ||
+ 	    (gsts & (DMA_GSTS_TES | DMA_GSTS_QIES)) !=
+ 	    (DMA_GSTS_TES | DMA_GSTS_QIES))

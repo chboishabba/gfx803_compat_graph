@@ -1,0 +1,10 @@
+case,shape,k,dtype,status,median_ms,min_ms,values_ok,indices_ok,torch,hip,arch,error
+0,2x4,2,float32,known-fault-withheld,,,,,,,,not executed; historical GPU fault on unpatched or older pre-review wheel
+1,2048x64,8,float32,known-fault-withheld,,,,,,,,not executed; historical GPU fault on unpatched or older pre-review wheel
+2,2048x128,8,float16,ok,0.1357,0.1342,True,True,2.14.0+gitd70fd61,7.16.26385,gfx803,
+3,1x151936,50,float32,ok,0.4301,0.4064,True,True,2.14.0+gitd70fd61,7.16.26385,gfx803,
+4,32x151936,50,float32,known-fault-withheld,,,,,,,,not executed; historical GPU fault on unpatched or older pre-review wheel
+5,32x151936,50,float16,ok,3.1797,3.1348,True,True,2.14.0+gitd70fd61,7.16.26385,gfx803,
+6,1000000,10,float32,ok,1.9044,1.8445,True,True,2.14.0+gitd70fd61,7.16.26385,gfx803,
+7,1000000,1000,float32,ok,1.8258,1.7986,True,True,2.14.0+gitd70fd61,7.16.26385,gfx803,
+8,16000000,100,float32,ok,12.7994,12.1189,True,True,2.14.0+gitd70fd61,7.16.26385,gfx803,

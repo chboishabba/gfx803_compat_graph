@@ -31,9 +31,9 @@ FIELDS = ("case", "shape", "k", "dtype", "status", "median_ms",
 # faulting ones by default. A fresh Python process is NOT GPU fault isolation;
 # after an unexpected failure we must stop without any health-check dispatch.
 ORDER = (3, 4, 5, 6, 7, 8, 1, 2, 0)
-# Confirmed historic faults (0/1 unpatched, 4 pre-review). Never run by default.
-# Process isolation is not GPU isolation: case 4 wedged the display RX 580.
-HAZARDOUS_CASES = frozenset((0, 1, 4))
+# Confirmed historic faults (0/1 unpatched, 4 pre-review, 5 unpatched 2026-12-14).
+# Process isolation is not GPU isolation. Never run these by default.
+HAZARDOUS_CASES = frozenset((0, 1, 4, 5))
 SAFE_HOST_FIELDS = ("non_display_gpu", "out_of_band_management",
                     "durable_external_logging", "independent_power_recovery")
 
@@ -64,7 +64,7 @@ def validate_safe_host_receipt(path: Path) -> dict:
     return receipt
 
 
-def _one(index: int, warmup: int, iterations: int) -> dict[str, object]:
+def _one(index: int, warmup: int, iterations: int, *, ordered_fp32: bool = False) -> dict[str, object]:
     import torch
 
     shape, k, dtype = CASES[index]
@@ -79,11 +79,19 @@ def _one(index: int, warmup: int, iterations: int) -> dict[str, object]:
     values, indices = torch.topk(gpu, k, dim=-1)
     torch.cuda.synchronize()
     values, indices = values.cpu(), indices.cpu()
-    expected = torch.topk(cpu, k, dim=-1).values
-    values_ok = bool(torch.equal(torch.sort(values, dim=-1).values,
-                                 torch.sort(expected, dim=-1).values))
+    if ordered_fp32:
+        # Schaka's exact review predicate: widening FP16 is exact, and
+        # compare the ordered returned values (do not sort away a defect).
+        expected = torch.topk(cpu.float(), k, dim=-1).values
+        values_ok = bool(torch.equal(values.float(), expected))
+    else:
+        expected = torch.topk(cpu, k, dim=-1).values
+        values_ok = bool(torch.equal(torch.sort(values, dim=-1).values,
+                                     torch.sort(expected, dim=-1).values))
     gathered_ok = bool(torch.equal(torch.gather(cpu, -1, indices), values))
     distinct_ok = bool(indices.sort(dim=-1).values.diff(dim=-1).ne(0).all())
+    if ordered_fp32 and not (values_ok and gathered_ok and distinct_ok):
+        raise ValueError("reviewed follow-up correctness refused before timing")
     for _ in range(warmup):
         torch.topk(gpu, k, dim=-1)
     torch.cuda.synchronize()
@@ -137,7 +145,7 @@ def main() -> int:
     parser.add_argument("--recover-after-fault", action="store_true",
                         help="DEPRECATED/REFUSED: a GPU health check cannot prove recovery")
     parser.add_argument("--enable-known-fault-cases", action="store_true",
-                        help="opt in to cases 0/1/4 ONLY on independently recoverable hardware")
+                        help="opt in to cases 0/1/4/5 ONLY on independently recoverable hardware")
     parser.add_argument("--safe-host-receipt", type=Path,
                         help="operator-attested host eligibility JSON; no independent verification")
     args = parser.parse_args()

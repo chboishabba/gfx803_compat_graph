@@ -1,0 +1,10 @@
+case,shape,k,dtype,status,reviewed_median_ms,values_ok,indices_ok,november_unpatched_median_ms,reviewed_vs_november_percent,december_earlier_candidate_median_ms,reviewed_vs_earlier_candidate_percent
+0,2x4,2,float32,withheld,,,,,,,
+1,2048x64,8,float32,withheld,,,,,,,
+2,2048x128,8,float16,ok,0.1440,True,True,0.1456,-1.0989,0.1357,6.1164
+3,1x151936,50,float32,ok,0.4224,True,True,0.4290,-1.5385,0.4301,-1.7903
+4,32x151936,50,float32,withheld,,,,,,,
+5,32x151936,50,float16,withheld,,,,3.7567,,3.1797,
+6,1000000,10,float32,ok,1.8696,True,True,2.0603,-9.2559,1.9044,-1.8273
+7,1000000,1000,float32,ok,1.8373,True,True,2.1426,-14.2490,1.8258,0.6299
+8,16000000,100,float32,ok,12.8216,True,True,15.0219,-14.6473,12.7994,0.1734

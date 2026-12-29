@@ -1,0 +1,111 @@
+Subject: [RFC] KFD: preserve GFX8 AQL ring backing across queue updates
+
+After integrated retirement, on Linux v7.3. Keep the original ring owner
+for same-geometry suspend/resume/priority and disable/re-enable. Refuse
+live replacement until an old/new backing retirement transaction exists.
+No initial size restriction or physical retirement claim.
+
+diff --git a/drivers/gpu/drm/amd/amdkfd/kfd_priv.h b/drivers/gpu/drm/amd/amdkfd/kfd_priv.h
+--- a/drivers/gpu/drm/amd/amdkfd/kfd_priv.h
++++ b/drivers/gpu/drm/amd/amdkfd/kfd_priv.h
+@@ -647,5 +647,7 @@
+ 	struct list_head list;
+ 	/* Logical HWS detach only; not physical retirement. */
+-	bool retirement_detached;
++	bool retirement_detached;
++	u64 retained_ring_address;
++	u64 retained_ring_size;
+ 	void *mqd;
+ 	struct kfd_mem_obj *mqd_mem_obj;
+diff --git a/drivers/gpu/drm/amd/amdkfd/kfd_process_queue_manager.c b/drivers/gpu/drm/amd/amdkfd/kfd_process_queue_manager.c
+--- a/drivers/gpu/drm/amd/amdkfd/kfd_process_queue_manager.c
++++ b/drivers/gpu/drm/amd/amdkfd/kfd_process_queue_manager.c
+@@ -271,6 +271,8 @@
+ 		return retval;
+ 
+-	(*q)->device = dev;
+-	(*q)->process = pqm->process;
++	(*q)->device = dev;
++	(*q)->process = pqm->process;
++	(*q)->retained_ring_address = q_properties->queue_address;
++	(*q)->retained_ring_size = q_properties->queue_size;
+ 
+ 	if (dev->kfd->shared_resources.enable_mes) {
+@@ -630,7 +632,18 @@
+ 	}
+ 
+-	/*
+-	 * Update with NULL ring address is used to disable the queue
+-	 */
++	/* The original GFX8 AQL BO/VA remains owned until retirement. */
++	if (pqn->q->properties.retirement &&
++	    pqn->q->properties.format == KFD_QUEUE_FORMAT_AQL) {
++		if (READ_ONCE(pqn->q->device->kfd->gtt_retirement_uncertain))
++			return -EIO;
++		if ((p->queue_address && p->queue_address != pqn->q->retained_ring_address) ||
++		    (p->queue_size && p->queue_size != pqn->q->retained_ring_size))
++			return -EOPNOTSUPP;
++		goto update_properties;
++	}
++
++	/*
++	 * Update with NULL ring address is used to disable the queue
++	 */
+ 	if (p->queue_address && p->queue_size) {
+ 		struct kfd_process_device *pdd;
+@@ -663,5 +676,6 @@
+ 	}
+ 
+-	pqn->q->properties.queue_address = p->queue_address;
++update_properties:
++	pqn->q->properties.queue_address = p->queue_address;
+ 	pqn->q->properties.queue_size = p->queue_size;
+ 	pqn->q->properties.queue_percent = p->queue_percent;
+diff --git a/drivers/gpu/drm/amd/amdkfd/kfd_device_queue_manager.c b/drivers/gpu/drm/amd/amdkfd/kfd_device_queue_manager.c
+--- a/drivers/gpu/drm/amd/amdkfd/kfd_device_queue_manager.c
++++ b/drivers/gpu/drm/amd/amdkfd/kfd_device_queue_manager.c
+@@ -1114,6 +1114,12 @@
+ 			q->properties.type)];
+ 
+-	/* Save previous activity state for counters */
+-	prev_active = q->properties.is_active;
++	if (q->properties.retirement &&
++	    READ_ONCE(dqm->dev->kfd->gtt_retirement_uncertain)) {
++		retval = -EIO;
++		goto out_unlock;
++	}
++
++	/* Save previous activity state for counters */
++	prev_active = q->properties.is_active;
+ 
+ 	/* Make sure the queue is unmapped before updating the MQD */
+@@ -1141,6 +1147,8 @@
+ 
+ 		if (!dqm->sched_running) {
+-			WARN_ONCE(1, "Update non-HWS queue while stopped\n");
+-			goto out_unlock;
++			WARN_ONCE(1, "Update non-HWS queue while stopped\n");
++			if (q->properties.retirement)
++				retval = -EIO;
++			goto out_unlock;
+ 		}
+ 
+@@ -1200,10 +1208,12 @@
+ 	}
+ 
+-out_unlock:
+-	dqm_unlock(dqm);
+-	return retval;
+-}
+-
+-/* suspend_single_queue does not lock the dqm like the
++out_unlock:
++	if (retval && q->properties.retirement)
++		kfd_gtt_sa_retirement_uncertain(dqm->dev, retval);
++	dqm_unlock(dqm);
++	return retval;
++}
++
++/* suspend_single_queue does not lock the dqm like the
+  * evict_process_queues_cpsch or evict_process_queues_nocpsch. You should
+  * lock the dqm before calling, and unlock after calling.

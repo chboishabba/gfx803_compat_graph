@@ -1,0 +1,44 @@
+Subject: [EXCLUDED RFC] AMDGPU VI: propagate cached display restore result
+
+Preserve the existing cached-state consumption and later DM resume operations.
+Expose a cached modeset failure to the existing IP resume caller on bare-metal
+VI, without claiming hardware readiness or retaining a consumed DRM state.
+This does not alter the reset-specific branch or establish a complete rollback.
+
+diff --git a/drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm.c b/drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm.c
+--- a/drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm.c
++++ b/drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm.c
+@@ -1517,4 +1517,4 @@
+-static void dm_destroy_cached_state(struct amdgpu_device *adev)
++static int dm_destroy_cached_state(struct amdgpu_device *adev)
+ {
+ 	struct amdgpu_display_manager *dm = &adev->dm;
+ 	struct drm_device *ddev = adev_to_drm(adev);
+@@ -1527,4 +1527,4 @@
+-	int i;
++	int i, ret;
+ 
+ 	if (!dm->cached_state)
+-		return;
++		return 0;
+@@ -1563,4 +1563,5 @@
+-	drm_atomic_helper_resume(ddev, dm->cached_state);
++	ret = drm_atomic_helper_resume(ddev, dm->cached_state);
+ 
+ 	dm->cached_state = NULL;
++	return ret;
+ }
+@@ -2035,5 +2036,5 @@
+ 	drm_connector_list_iter_end(&iter);
+ 
+-	dm_destroy_cached_state(adev);
++	r = dm_destroy_cached_state(adev);
+ 
+ 	/* Do mst topology probing after resuming cached state*/
+@@ -2073,4 +2074,6 @@
+ 	drm_kms_helper_hotplug_event(ddev);
+ 
++	if (adev->family == AMDGPU_FAMILY_VI && !amdgpu_sriov_vf(adev))
++		return r;
+ 	return 0;
+ }

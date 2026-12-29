@@ -1,0 +1,65 @@
+{
+  "schema": 1,
+  "receipt_kind": "post-incident-preservation",
+  "recorded_on": "2026-12-30",
+  "incident": {
+    "host": "cachy-lambo",
+    "kernel_release": "7.3.7-2-cachyos-bore",
+    "device": "AMD Polaris / gfx803 display GPU",
+    "first_recorded_gpu_fault": "2026-12-30T01:48:15+10:00",
+    "affected_display_process": {
+      "executable": "plasmashell",
+      "evidence_source": "previous-boot kernel journal"
+    }
+  },
+  "observed_timeline": [
+    "AMDGPU recorded a gfx ring timeout naming plasmashell.",
+    "KIQ ring testing failed with -110 and KCQ disable failed during gfx_v8_0 soft-reset handling.",
+    "The gfx reset failed with -110, then recovery reported device lost from bus and GPU Recovery Failed: -19.",
+    "A subsequent sdma1 timeout triggered another failed reset with the same device-loss and recovery-failed result.",
+    "AMDGPU devcoredumps were created, but no live devcoredump remained after reboot."
+  ],
+  "signature_comparison": {
+    "matches": [
+      "queue/ring forward-progress failure",
+      "display/gfx ring reset family",
+      "KIQ -110 / KCQ-gfx reset failure family",
+      "SDMA timeout during failed recovery",
+      "repeated post-fault reset attempts with device loss",
+      "SMU response 65535 failure during wedged-device recovery"
+    ],
+    "not_observed_in_this_capture": [
+      "compute-ring timeout",
+      "llama-server named by the kernel",
+      "init_user_pages failure",
+      "BACO reset",
+      "VRAM is lost due to GPU reset",
+      "pageflip timeout"
+    ],
+    "classification": "known-display-ring-reset-family; same failed-recovery signature, without a compute-ring event in this boot"
+  },
+  "counts": {
+    "gfx_ring_timeouts": 1,
+    "compute_ring_timeouts": 0,
+    "sdma_ring_timeouts": 1,
+    "kiq_failures": 1,
+    "kcq_disable_failures": 1,
+    "gpu_reset_begins": 2,
+    "device_lost_from_bus": 2,
+    "gpu_recovery_failed": 2,
+    "devcoredumps_created": 2,
+    "smu_response_65535": 19
+  },
+  "preserved_artifacts": {
+    "capture_directory": "out/crashlogs/2026-12-30T01-48-15",
+    "kernel_journal": "out/crashlogs/2026-12-30T01-48-15/kernel-journal-prev-boot.txt",
+    "full_journal": "out/crashlogs/2026-12-30T01-48-15/journal-prev-boot.txt",
+    "matched_signatures": "out/crashlogs/2026-12-30T01-48-15/matched-signatures.txt",
+    "devcoredump_status": "out/crashlogs/2026-12-30T01-48-15/devcoredump-status.txt"
+  },
+  "evidence_boundary": [
+    "This boot does not name llama-server or any compute-ring process; it is therefore not evidence that the compat workload initiated this particular fault.",
+    "No live devcoredump data remained after reboot, so this receipt preserves journal evidence only.",
+    "The recurrence establishes a broader gfx803 display/ring recovery failure across adjacent boots, but does not identify the initiating kernel or queue submission."
+  ]
+}

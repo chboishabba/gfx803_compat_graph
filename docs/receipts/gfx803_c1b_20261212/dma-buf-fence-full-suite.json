@@ -1,0 +1,94 @@
+{
+    "name": "KUnit Test Group",
+    "sub_groups": [
+        {
+            "name": "dma-buf-fence",
+            "sub_groups": [],
+            "test_cases": [
+                {
+                    "name": "test_sanitycheck",
+                    "status": "PASS"
+                },
+                {
+                    "name": "test_signaling",
+                    "status": "PASS"
+                },
+                {
+                    "name": "test_add_callback",
+                    "status": "PASS"
+                },
+                {
+                    "name": "test_late_add_callback",
+                    "status": "PASS"
+                },
+                {
+                    "name": "test_rm_callback",
+                    "status": "PASS"
+                },
+                {
+                    "name": "test_late_rm_callback",
+                    "status": "PASS"
+                },
+                {
+                    "name": "test_status",
+                    "status": "PASS"
+                },
+                {
+                    "name": "test_error",
+                    "status": "PASS"
+                },
+                {
+                    "name": "test_array_poll_status",
+                    "status": "PASS"
+                },
+                {
+                    "name": "test_wait",
+                    "status": "PASS"
+                },
+                {
+                    "name": "test_wait_timeout",
+                    "status": "PASS"
+                },
+                {
+                    "name": "test_stub",
+                    "status": "PASS"
+                },
+                {
+                    "name": "test_race_signal_callback",
+                    "status": "PASS"
+                }
+            ],
+            "misc": {
+                "tests": 13,
+                "passed": 13,
+                "failed": 0,
+                "crashed": 0,
+                "skipped": 0,
+                "errors": 0
+            },
+            "arch": "x86_64",
+            "defconfig": "kunit_defconfig",
+            "build_environment": "/var/tmp/gfx803_dmabuf_kunit_smp",
+            "lab_name": null,
+            "kernel": null,
+            "job": null,
+            "git_branch": "kselftest"
+        }
+    ],
+    "test_cases": [],
+    "misc": {
+        "tests": 13,
+        "passed": 13,
+        "failed": 0,
+        "crashed": 0,
+        "skipped": 0,
+        "errors": 0
+    },
+    "arch": "x86_64",
+    "defconfig": "kunit_defconfig",
+    "build_environment": "/var/tmp/gfx803_dmabuf_kunit_smp",
+    "lab_name": null,
+    "kernel": null,
+    "job": null,
+    "git_branch": "kselftest"
+}

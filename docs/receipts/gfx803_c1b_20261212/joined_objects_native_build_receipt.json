@@ -1,0 +1,990 @@
+{
+  "artifacts": {
+    "linux-build/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd.o": "510f41476dd9ab0fff861840514b48ed969bdd57f4717b3a8189edf0d5cb8dc3",
+    "linux-build/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gfx_v8.o": "8bca89b99c3bf78c3f419ee3cbede1b6da163224c49ecfaf5742de12efa91662",
+    "linux-build/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.o": "82216bbd26824d3fc40b18f0cef52d4a28aa1543a74f1e5e05446d5a479df2e2",
+    "linux-build/drivers/gpu/drm/amd/amdgpu/amdgpu_device.o": "6f28b90ab7550fba532362290df3c7cacfb60d812c8cd0e7721af4c8e71985ae",
+    "linux-build/drivers/gpu/drm/amd/amdgpu/amdgpu_drv.o": "acf19fa95c10207014a8b4a86059e0291fc9c3f43e1757933dbffc780c8ffa53",
+    "linux-build/drivers/gpu/drm/amd/amdgpu/amdgpu_gmc.o": "74690f9cfc245f739385c3c981c3b7cb6f517f6504fc1d820a89f0ee59e4c9f0",
+    "linux-build/drivers/gpu/drm/amd/amdgpu/amdgpu_hmm.o": "dff238c54edf4bfd03cc68bd6d0b761e9feead264b64141b59273f7e545547b2",
+    "linux-build/drivers/gpu/drm/amd/amdgpu/amdgpu_object.o": "41822a57e6be572456295899f1936f05bfee9f515129337730ff22adbb1dac0d",
+    "linux-build/drivers/gpu/drm/amd/amdgpu/amdgpu_sync.o": "0a5a4fe4a28b4ca9b2385647bc057dba28ccb90667398be4b937ca97fc328506",
+    "linux-build/drivers/gpu/drm/amd/amdgpu/amdgpu_ttm.o": "34046a6766d036bd293897f79eb97cdc624915b25007186b52d726169db85892",
+    "linux-build/drivers/gpu/drm/amd/amdgpu/amdgpu_vm.o": "3667a7ff3f4ceb3eab8a55aac92e50d17cd360fe4f9b013ced07f8e21d6180f7",
+    "linux-build/drivers/gpu/drm/amd/amdgpu/amdgpu_vm_tlb_fence.o": "9f0e4aed91d49c024d0c655b3b57c414bcffd070e848e73dcb441d0b2ceb1af0",
+    "linux-build/drivers/gpu/drm/amd/amdgpu/gfx_v8_0.o": "3787cbb45aabe4b94134c5e86d2a2a064eb40daf73c8f374362b0144703ce1d7",
+    "linux-build/drivers/gpu/drm/amd/amdkfd/kfd_chardev.o": "3399e8f3635ddbdc0a75308c90acc01fdbae86b91cf51488289716301239f9a2",
+    "linux-build/drivers/gpu/drm/amd/amdkfd/kfd_device.o": "e0b670c727e977712cddbd407f4c5358ff7a7206a7cee495592468f2bcb62a5a",
+    "linux-build/drivers/gpu/drm/amd/amdkfd/kfd_device_queue_manager.o": "f09aeb65124f4af50f44bfa070499e765355a592d5f2b0f0dc34ef7215fb23de",
+    "linux-build/drivers/gpu/drm/amd/amdkfd/kfd_doorbell.o": "9d1e7feb9ec432f6ee839d3dd0a9efab019eeebba400e228bd9d315b2fc98732",
+    "linux-build/drivers/gpu/drm/amd/amdkfd/kfd_kernel_queue.o": "16ead2ba6518e42caf8d0ce75fb86690a15f4156d2a03d28be08d57f1104be95",
+    "linux-build/drivers/gpu/drm/amd/amdkfd/kfd_packet_manager.o": "676752186dc2ce8066907b6cf931e33b9bc4de54b8c1dcbb1728c196fa583605",
+    "linux-build/drivers/gpu/drm/amd/amdkfd/kfd_process.o": "4366e59fd8f013da732f57351746d0be86432c00822ad6ad953275fcbd902eaa",
+    "linux-build/drivers/gpu/drm/amd/amdkfd/kfd_process_queue_manager.o": "ca1b1edb34a723dc3cd864f35158266519f7352e332980f61f838cbca0d16e7d",
+    "linux-build/drivers/gpu/drm/amd/amdkfd/kfd_queue.o": "ea242c6c270764e74c0373f74553122d8c3f24dca3b09e52778e9ffa4fa5bd7a",
+    "linux-build/drivers/gpu/drm/amd/amdkfd/kfd_svm.o": "2a6379c98db743325927b91472137b35c5258102eadcf42ebcaecf8f3c2eaaee",
+    "linux-build/drivers/gpu/drm/amd/pm/powerplay/hwmgr/polaris_baco.o": "8484fcf87e5ce9948cde9f0d422a6f8d4f2a2310be253e4474579f68c31ac8b6",
+    "linux-build/drivers/iommu/intel/iommu.o": "f504d3b9b1a51fc9b19dc89ca5ad6f399c84c2a41c9962c624100d731a97c86c",
+    "linux-build/drivers/iommu/iommu.o": "05551e8fb8704d997b835ca9288f0e966c6bf1beb30e49d7efb92e8aa348dad1"
+  },
+  "build_pass": true,
+  "deployed_source_equivalence": false,
+  "deployment_authorized": false,
+  "effective_config_sha256": "5c28914dd5d3e9bdfdbf69c7daa028d2b5684d3647548fa98234813cbc73179e",
+  "gpu_executed": false,
+  "kernel_config_sha256": "099f3a2683baf9886b964f19c21826bad7fdf39115bbbe5ac941801380e46bf2",
+  "kernel_linked": false,
+  "kunit_executed": false,
+  "linux_full_tree_verified": {
+    "directories": 6295,
+    "files": 96049,
+    "schema": 1,
+    "sha256": "88b8a2ed52e7404d886e55e494623f97b97b7a5a3b959b142d571d795c280bf4",
+    "symlinks": 102
+  },
+  "linux_objects_pass": true,
+  "linux_stage": {
+    "build_pass": false,
+    "deployed_source_equivalence": false,
+    "deployment_authorized": false,
+    "exact_context_replay": true,
+    "full_input_tree": {
+      "directories": 6295,
+      "files": 96049,
+      "schema": 1,
+      "sha256": "3a1a76612269e698b9ae8a4a5b7d178c4c4bd4b0d5a26c2c212b5542aea98965",
+      "symlinks": 102
+    },
+    "full_output_tree": {
+      "directories": 6295,
+      "files": 96049,
+      "schema": 1,
+      "sha256": "88b8a2ed52e7404d886e55e494623f97b97b7a5a3b959b142d571d795c280bf4",
+      "symlinks": 102
+    },
+    "full_tree": true,
+    "gpu_executed": false,
+    "input_sha256": {
+      "drivers/gpu/drm/amd/amdgpu/amdgpu.h": "5c13ec897eca7383a43cafe08214340ddf622508bef86ca3d8b8fde19d3671de",
+      "drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd.c": "62c646eb2138bba9a92db9a6437e02b6757c02e22eafd14d07dfab11888a037c",
+      "drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd.h": "bc1a29159c9de0589dc89aa6eb60bf7f71d3c8d1aa7e4d7859a9facaed1df0fd",
+      "drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gfx_v8.c": "77cbbb8bf7ab66c33874e728b0386ecf8f7154b2d5a2449502eb1b630c801a21",
+      "drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.c": "46f24fbf2bceec9865a1b1110f5b4e2ef04380dd01089a6c657dbe469574a224",
+      "drivers/gpu/drm/amd/amdgpu/amdgpu_device.c": "d1281b916adfe2e92788125462dba3355089b7a7d35a4ec0307f1f789f6dc0b4",
+      "drivers/gpu/drm/amd/amdgpu/amdgpu_drv.c": "793b4e94a0a51eb7181dda15db4fe4b620bcbc9b2c6e6831409a8ce2ae32e49b",
+      "drivers/gpu/drm/amd/amdgpu/amdgpu_gmc.c": "6f3ae78a065a03d388c5319768844cbdc15be0a5d269ddf969427bd1ab05669f",
+      "drivers/gpu/drm/amd/amdgpu/amdgpu_hmm.c": "0c26520ef1d8e800c8ffb94f47bd861171f0431f711e54f9b7b0ae161f87c8d7",
+      "drivers/gpu/drm/amd/amdgpu/amdgpu_hmm.h": "d56d526ede3da7120cee478f8fa890e07e4ad4960b651421ebc001856d28580b",
+      "drivers/gpu/drm/amd/amdgpu/amdgpu_object.c": "115e95ca3e2306983b41cceca9ceabbbdaa334f95c1f2075702a0fdf06a6d43b",
+      "drivers/gpu/drm/amd/amdgpu/amdgpu_sync.c": "5e6ad0681e47fd938b38907d80e46e81c1f115326aee4388093085708a9d7593",
+      "drivers/gpu/drm/amd/amdgpu/amdgpu_sync.h": "0854e802504a6637d252b063ca11b139f10676320f3fb5efc70481374931098f",
+      "drivers/gpu/drm/amd/amdgpu/amdgpu_ttm.c": "f8642e63006524c0b07abef9a7dcedfe360b05d92199deb9565da0dd7c9f0f04",
+      "drivers/gpu/drm/amd/amdgpu/amdgpu_ttm.h": "55f7a49bf2cb13a567995747c8a9ffdf6d8b43c8bf3c57547d286edabd87f6b4",
+      "drivers/gpu/drm/amd/amdgpu/amdgpu_vm.c": "2e14db33f670cb47d10c021bd422e3c3952354262380934ed07738cc478c84ce",
+      "drivers/gpu/drm/amd/amdgpu/amdgpu_vm.h": "8cdb47443ed20307fb5bfcc9345371d6e89343cd39c411bda20ac7377b46eb6d",
+      "drivers/gpu/drm/amd/amdgpu/amdgpu_vm_tlb_fence.c": "0bfa19f2ce2ed193366a838859b07cd1b836ccf1a5c82aaf30412aa356dda2ad",
+      "drivers/gpu/drm/amd/amdgpu/gfx_v8_0.c": "861a8fdd98745ae8b9bf4d500322b82306d4e10e98bf1d356bc8ba7e8870a37e",
+      "drivers/gpu/drm/amd/amdkfd/kfd_chardev.c": "0f4a0580a300f07d373d119ca3c46da230eef6de9805199f8d3d4e7d33aa05eb",
+      "drivers/gpu/drm/amd/amdkfd/kfd_device.c": "2b9e138c45e0e8cec78d906767a4e336a679192f2e743b389fc03a4159446f59",
+      "drivers/gpu/drm/amd/amdkfd/kfd_device_queue_manager.c": "1f4f1a0f875461f1b2dc08b0396b1e087c816f862c6acb8ffc22573615aae996",
+      "drivers/gpu/drm/amd/amdkfd/kfd_device_queue_manager.h": "c26d1fb89be9d8335a38a3f73321d9855ae151cadaea178e08e2cf2b7d3dc189",
+      "drivers/gpu/drm/amd/amdkfd/kfd_doorbell.c": "73cc2b7ccd716edc0325006c1eaa29f3219bf142842ecf8c1476cf1472e736bd",
+      "drivers/gpu/drm/amd/amdkfd/kfd_kernel_queue.c": "62d0289ef72e4795d9a4c30d68f7ad2da38943b2f6db02313c80d33ecc13f344",
+      "drivers/gpu/drm/amd/amdkfd/kfd_packet_manager.c": "b811121395cd1b8674269fb37f335a6d8573dede6f05e6b838bc4df74b172d3d",
+      "drivers/gpu/drm/amd/amdkfd/kfd_priv.h": "b3f8f5e2a3a9e68f894ab918606f26b6c4a08250428456eab6b135914d3ef54a",
+      "drivers/gpu/drm/amd/amdkfd/kfd_process.c": "2fcbdcb9ef047294d36a553b2e027589683a6bf5d2e5e40df9e2c1e063d9a343",
+      "drivers/gpu/drm/amd/amdkfd/kfd_process_queue_manager.c": "e3354f1e539eed2d3b2d9aaee597b54e071fd7b4e6b67561f0ef55caedcf62a6",
+      "drivers/gpu/drm/amd/amdkfd/kfd_queue.c": "8acf80a02d9684739ad772b8819be9c273840c7027686886045820cd472a01db",
+      "drivers/gpu/drm/amd/amdkfd/kfd_svm.c": "67da162111e5cdb1f85ef961f33a875565998dbac569de9317636c329001a5e9",
+      "drivers/gpu/drm/amd/pm/powerplay/hwmgr/polaris_baco.c": "95be31f2839185c7f9ef050334a80871294c781ae5620e77a6f5d3dcb13b32f6",
+      "drivers/iommu/intel/iommu.c": "f8a86815f05e772b6be84dcbf9d3b798ef243cc4cb15fc9e607a3bd7a978c98a",
+      "drivers/iommu/iommu.c": "9803f65168c7207d1647bf0c61647d1544b7f00ce5e77a97f7b41f15bdd6c9f2",
+      "include/linux/iommu.h": "ce6d31c2ff1a32ce5678d934519659a7c8d1233186c444c2804eefb73a342ad9"
+    },
+    "input_source": "/var/tmp/linux_v73_donor/cachyos-7.3.0-2",
+    "manifest_sha256": "c2fa7f6fb5cbc5d9f8835c4317a833f98e3be5b06f7a6f6e0c1641b95483f9d3",
+    "output_sha256": {
+      "drivers/gpu/drm/amd/amdgpu/amdgpu.h": "5b935bb9695adb8f90ed830f0a378c2a74dd0fd9c0d8ce89cd07a074fd724113",
+      "drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd.c": "e36ad1ebd5067c4df56fd83dfdb9185ce8457117e32f0e591930da9dc6533b66",
+      "drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd.h": "97b6e3e7bc1b94eefa0184e9f89c5b19bcfe2c14a9ce3d6eba3d6740bbcc8562",
+      "drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gfx_v8.c": "3f4fc778d45a5301ca9a7e8ada3cc22d914f4d68bf40a3ade47d949fceae0879",
+      "drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.c": "95c2bd195c244834ca3a043b5315f02733de6017b9de2cd518aac3c39a541140",
+      "drivers/gpu/drm/amd/amdgpu/amdgpu_device.c": "690941b995cb37e829ea59b36368ffbecccd4f4096ed503ceefe18f5825f96c0",
+      "drivers/gpu/drm/amd/amdgpu/amdgpu_drv.c": "7795eac2635670b4cc5a30398efff09619976d9fda4a83bd8aaaf6200c5a648f",
+      "drivers/gpu/drm/amd/amdgpu/amdgpu_gmc.c": "515d7103cd266b1755c5268bedaa9ff17774c8386fc159f6e9b20dc4d775c4f4",
+      "drivers/gpu/drm/amd/amdgpu/amdgpu_hmm.c": "177547d6b7ec26fd178106f3228972a76c77597a817622be9ed69a08bcddd468",
+      "drivers/gpu/drm/amd/amdgpu/amdgpu_hmm.h": "a6d47bbe48a7ffbca50a00a0370032503bac50914201174c7d4a9901e7f2c9e6",
+      "drivers/gpu/drm/amd/amdgpu/amdgpu_object.c": "699dd7d8e65e538f7c202429c7d79d00adaca781789ffe09c07b04d8502910dd",
+      "drivers/gpu/drm/amd/amdgpu/amdgpu_sync.c": "7d000cd3dfbf0b13d5057a5e5c5aa374a5c475ed683990d36f6e3be8d37805e5",
+      "drivers/gpu/drm/amd/amdgpu/amdgpu_sync.h": "132658786bc1f1a1c5a2ba2ab189fcc165b2ea3d1f1441224d0d9048d1bbae96",
+      "drivers/gpu/drm/amd/amdgpu/amdgpu_ttm.c": "ec878cd4448899d0b816efb3d2f06a00a1c876e36e867f223d5cb6be696df31d",
+      "drivers/gpu/drm/amd/amdgpu/amdgpu_ttm.h": "9aae593f63a36d124c46052b02bc77c57dec602a508778078b033818b8753a4a",
+      "drivers/gpu/drm/amd/amdgpu/amdgpu_vm.c": "203eca3231f0b47489df228eb43c2f344ca2a1da57e71112a98834b14b39ecf0",
+      "drivers/gpu/drm/amd/amdgpu/amdgpu_vm.h": "fdacf770aedf68a54d94a16d5cc4461c0e9158ddff8d013e785fca316b072248",
+      "drivers/gpu/drm/amd/amdgpu/amdgpu_vm_tlb_fence.c": "3b354d5c5df7eb8db3395b666aa475673269de46f38998a65fca354e8cdd9cfd",
+      "drivers/gpu/drm/amd/amdgpu/gfx_v8_0.c": "d925ace839380477c2effae437e6b105f1019056575c312f8acefb337bbd5b4f",
+      "drivers/gpu/drm/amd/amdkfd/kfd_chardev.c": "4fc5c2dea98982479bc99dc9178aab9439029895889de9d6b4a11f0143ab8e89",
+      "drivers/gpu/drm/amd/amdkfd/kfd_device.c": "cfb9f24670c59f4ec373ec208aed0df465b7dbca85370e77449578322fb82ae1",
+      "drivers/gpu/drm/amd/amdkfd/kfd_device_queue_manager.c": "d0f8e044014ddedc2d039138adb3fc90cb24ff603f49ed94056aa728ca519b71",
+      "drivers/gpu/drm/amd/amdkfd/kfd_device_queue_manager.h": "1885f05fc6bc43a297d41ba4f6223e1162f91ba67e451518b4e5aaf7bd0a6dd6",
+      "drivers/gpu/drm/amd/amdkfd/kfd_doorbell.c": "0c21a8b678e359094f55b2ff84576bd4d874122e476006d051c9bd8750e5f509",
+      "drivers/gpu/drm/amd/amdkfd/kfd_kernel_queue.c": "f6b551123068b9939de9b0991f5a16aabd928aed82a2429f44f276d17e69d217",
+      "drivers/gpu/drm/amd/amdkfd/kfd_packet_manager.c": "d74854be051c7e2e6421a7aee41de3f512966a3b751b12ef914b27869a70b86c",
+      "drivers/gpu/drm/amd/amdkfd/kfd_priv.h": "afac01821b1afa4474d078f9c7dd2414eec6e55fb5aa75d21c76c64c7cb5a99c",
+      "drivers/gpu/drm/amd/amdkfd/kfd_process.c": "0390cbd3660fd2936ceb4b8fb17bfd41fa16e509640168bd2d6bd77e321d2d6f",
+      "drivers/gpu/drm/amd/amdkfd/kfd_process_queue_manager.c": "c23bb4e006818470f1936cb2835928a341803ab8b6ddbecaf23bdff5f342a607",
+      "drivers/gpu/drm/amd/amdkfd/kfd_queue.c": "f1eca45d13f1f86615f550ba7ea0ac33587ed247d824c4fd654553aef9d25949",
+      "drivers/gpu/drm/amd/amdkfd/kfd_svm.c": "7b8d774fb0a614bac3fe4bb8e90e493d58e1fecfd3894e3cb2e47de87e966a7d",
+      "drivers/gpu/drm/amd/pm/powerplay/hwmgr/polaris_baco.c": "c8a48149927ec1a1db5b99375d56896be4b3c9028c1a14dd09ecac78f33f6902",
+      "drivers/iommu/intel/iommu.c": "64a503d700226a9acd28754ebce7a818bf32b1b1455c3f0cf4fc4c53b2b295b2",
+      "drivers/iommu/iommu.c": "8b8ada6635bb89c569ca09171384e0813ac49bfe9705e9dedce3b7c8121a9ceb",
+      "include/linux/iommu.h": "7c9366684a249cc3792ab26041373da148a0fd3666ce12fa86aaf49769506742"
+    },
+    "patches": [
+      {
+        "exact_context_hunks": 1,
+        "exact_context_postimages": {
+          "drivers/gpu/drm/amd/amdkfd/kfd_kernel_queue.c": "f6b551123068b9939de9b0991f5a16aabd928aed82a2429f44f276d17e69d217"
+        },
+        "name": "gfx803-hiq-fed-rollback-rfc.patch",
+        "sha256": "857be2e3423d74f1f7bc765b0ef446657cfaa50ea41e8e6efe5679b995146ad8"
+      },
+      {
+        "exact_context_hunks": 2,
+        "exact_context_postimages": {
+          "drivers/gpu/drm/amd/amdkfd/kfd_packet_manager.c": "d74854be051c7e2e6421a7aee41de3f512966a3b751b12ef914b27869a70b86c"
+        },
+        "name": "gfx803-hiq-runlist-unpublished-rfc.patch",
+        "sha256": "93ed96bbf06a84a8bd4489fd7304a72623a09bfcf6a19f6323a9054e42ddb27e"
+      },
+      {
+        "exact_context_hunks": 56,
+        "exact_context_postimages": {
+          "drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd.c": "8e41f3ecb48739a50462111fdbb22bc52f2d5814b55d4379ed792d5b316afd92",
+          "drivers/gpu/drm/amd/amdkfd/kfd_chardev.c": "ee27c5dd89551ac74639ff7351c00a9aef3d56831c7768e4ba363bf483e7de2c",
+          "drivers/gpu/drm/amd/amdkfd/kfd_device.c": "b2cf61464672f82a0da19166cb2bb402cc1a7aca4c19891a66dd6ec21533819b",
+          "drivers/gpu/drm/amd/amdkfd/kfd_device_queue_manager.c": "569d419bb69b89fdf3e7664a810dd70a82323c796876fa54a461f91176777d57",
+          "drivers/gpu/drm/amd/amdkfd/kfd_doorbell.c": "0c21a8b678e359094f55b2ff84576bd4d874122e476006d051c9bd8750e5f509",
+          "drivers/gpu/drm/amd/amdkfd/kfd_priv.h": "2048ff5d5f8f8730b4ac7b06c470396044d0e25eb26a28250af2aab4bd781ba9",
+          "drivers/gpu/drm/amd/amdkfd/kfd_process.c": "165f39faabdec05b670509b738925d68550ee0eeffbe53a2233b8eda81892d6d",
+          "drivers/gpu/drm/amd/amdkfd/kfd_process_queue_manager.c": "1cd9849e0e9414a4b46802873008762a4685acaa5029c405d7f35be062c8cb6d",
+          "drivers/gpu/drm/amd/amdkfd/kfd_queue.c": "fa2285e64fcc277b03d1da7061d65123432deac1b075d0396d5fc34f082dd663"
+        },
+        "name": "gfx803-integrated-kfd-retirement-rfc.patch",
+        "sha256": "fa7f1af593819133ae641c714c37b20bc3e2cb34badecaea0a5402c520a7896b"
+      },
+      {
+        "exact_context_hunks": 4,
+        "exact_context_postimages": {
+          "drivers/gpu/drm/amd/amdkfd/kfd_queue.c": "f1eca45d13f1f86615f550ba7ea0ac33587ed247d824c4fd654553aef9d25949"
+        },
+        "name": "gfx803-legacy-aql-alias-admission-rfc.patch",
+        "sha256": "53544cf70c08a67cd246e641d97236a356845102109ef6bca09e35730258593e"
+      },
+      {
+        "exact_context_hunks": 3,
+        "exact_context_postimages": {
+          "drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gfx_v8.c": "3f4fc778d45a5301ca9a7e8ada3cc22d914f4d68bf40a3ade47d949fceae0879"
+        },
+        "name": "gfx803-hqd-dequeue-safety-rfc.patch",
+        "sha256": "65c5d7e06a9ac02bb95a7e2027d0ee7b4019e438283c52d07d00ab2f57691783"
+      },
+      {
+        "exact_context_hunks": 9,
+        "exact_context_postimages": {
+          "drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd.h": "9f8d7d9768f7ac66097c7511488f7996809d1af32810855a6527070b3323d529",
+          "drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.c": "cc7e5ca44130575575d7a430d5985ea4079ebce7f4a0b2715e3a8e2df5f1447a"
+        },
+        "name": "gfx803-userptr-restore-disposition-rfc.patch",
+        "sha256": "3318e7744046bf5aedcbd04c2655a45e65c226d7e02ef477abdb29a76befa156"
+      },
+      {
+        "exact_context_hunks": 4,
+        "exact_context_postimages": {
+          "drivers/gpu/drm/amd/amdkfd/kfd_priv.h": "6ea7c6c0ede6e641cba26a68caaf87ffe52e84b27e030cd293070bef40ad5ee5",
+          "drivers/gpu/drm/amd/amdkfd/kfd_svm.c": "e46ad7e7bc07c33cec2d1b7b2fc6a2f8e32246e6efbc4414aecdf32ca1f86ce5"
+        },
+        "name": "gfx803-t1-svm-concurrent-eviction-v73-rfc.patch",
+        "sha256": "52e8717b5c9a16cb4d72b5573d20259b1d31168a650b6909ca4c23639aa5a4a9"
+      },
+      {
+        "exact_context_hunks": 3,
+        "exact_context_postimages": {
+          "drivers/gpu/drm/amd/amdgpu/amdgpu_device.c": "90951df85dab690f3bb1cf0cf13f386cc7391ac07194dfef500464085c99af4c"
+        },
+        "name": "gfx803-kfd-reset-return-rfc.patch",
+        "sha256": "eedce01da901f0ec6927ec3bcc04ad8d4e9a0cc2cea02ede0e1cc60ccca298be"
+      },
+      {
+        "exact_context_hunks": 7,
+        "exact_context_postimages": {
+          "drivers/gpu/drm/amd/amdkfd/kfd_device_queue_manager.c": "0176efbdf913ad3b906a049527ef1fe8e3930f545244c17a398fa12bc06dcc49",
+          "drivers/gpu/drm/amd/amdkfd/kfd_priv.h": "9335c37761479798ac1377eb070d9936c72f6e693c713c6998880374f6b49730",
+          "drivers/gpu/drm/amd/amdkfd/kfd_process_queue_manager.c": "96bae1ac087fac7b2e204da4cd7a3a5bbe17d0fd4ac7a7abc43fcc5025e0fd43"
+        },
+        "name": "gfx803-queue-update-ring-owner-rfc.patch",
+        "sha256": "69c410e69ea79810f478ac2fbdebecf747045eeed7bd3a4d8bdc71208dd30b6c"
+      },
+      {
+        "exact_context_hunks": 15,
+        "exact_context_postimages": {
+          "drivers/gpu/drm/amd/amdkfd/kfd_chardev.c": "6f0dfe2299320989bb2edb353c06ef76a02e56f030f2c4d3c2a2c10f11f966c4",
+          "drivers/gpu/drm/amd/amdkfd/kfd_priv.h": "07707e95aa3c06258bf205202526c513bb1d5893ac98a66c79f7034ee894a935",
+          "drivers/gpu/drm/amd/amdkfd/kfd_process_queue_manager.c": "fafacc6ed8d9c78ee89ff477e6c08bbba402e70064dce1da6b279f154af8b687",
+          "drivers/gpu/drm/amd/amdkfd/kfd_svm.c": "7b8d774fb0a614bac3fe4bb8e90e493d58e1fecfd3894e3cb2e47de87e966a7d"
+        },
+        "name": "gfx803-memory-retirement-admission-rfc.patch",
+        "sha256": "c731d9f947b925cb24f01c89b21ec25ce24031ce1e4386830dde98c7acc3359e"
+      },
+      {
+        "exact_context_hunks": 12,
+        "exact_context_postimages": {
+          "drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.c": "9cd1f48788b87dcd612b6415903b2e64c0ad6cd95b048dead586bc7c508ecf85",
+          "drivers/gpu/drm/amd/amdkfd/kfd_device.c": "b84eb3b6c38d541923b410b3f48ad20ccdd8b1c752c0c67af7a7c8bdbc6a8ae7",
+          "drivers/gpu/drm/amd/amdkfd/kfd_device_queue_manager.c": "ebe44825f18a997badf388f33f7a9ca2f588a9423a51b9229474d36105c14587"
+        },
+        "name": "gfx803-parent-retirement-userptr-publication-rfc.patch",
+        "sha256": "2d8a4eba29784848f4304736fec96ac49a3074464954fc70f864cee1645c9ddc"
+      },
+      {
+        "exact_context_hunks": 4,
+        "exact_context_postimages": {
+          "drivers/gpu/drm/amd/amdgpu/gfx_v8_0.c": "d925ace839380477c2effae437e6b105f1019056575c312f8acefb337bbd5b4f"
+        },
+        "name": "gfx803-native-hardware-fini-disposition-rfc.patch",
+        "sha256": "93073e87c5cc6d9c00784f6169484bef787a4b73d74136709d66dbf556fc7849"
+      },
+      {
+        "exact_context_hunks": 14,
+        "exact_context_postimages": {
+          "drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd.h": "7cd299e2d626fe4834c020d60c19543d230afa8a2cb35ff8d1564894e8980ab3",
+          "drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.c": "9d7d7a29af79c906d770a645693a208cd852e134a858fb962437fee25b9d65a9"
+        },
+        "name": "gfx803-gpuvm-dma-release-disposition-rfc.patch",
+        "sha256": "9e090f0f48fafdd0ad7aa5e6515e0f4a8af41b00b0d566454d65f706dbb02700"
+      },
+      {
+        "exact_context_hunks": 7,
+        "exact_context_postimages": {
+          "drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.c": "b891618f006a46f9809db39a40305c8982222d58613fc7441e7070c44abda782",
+          "drivers/gpu/drm/amd/amdgpu/amdgpu_sync.c": "7d000cd3dfbf0b13d5057a5e5c5aa374a5c475ed683990d36f6e3be8d37805e5",
+          "drivers/gpu/drm/amd/amdgpu/amdgpu_sync.h": "132658786bc1f1a1c5a2ba2ab189fcc165b2ea3d1f1441224d0d9048d1bbae96"
+        },
+        "name": "gfx803-gpuvm-checked-fence-release-rfc.patch",
+        "sha256": "962d7cd9617e429e8b855274eb906277e7acb7320a9b110b911dfd00f6801aba"
+      },
+      {
+        "exact_context_hunks": 10,
+        "exact_context_postimages": {
+          "drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.c": "7f8c0d50da80ee3b9625ff5696346523378d7baf8db866ce9a4ec12caa954e63",
+          "drivers/gpu/drm/amd/amdgpu/amdgpu_object.c": "699dd7d8e65e538f7c202429c7d79d00adaca781789ffe09c07b04d8502910dd"
+        },
+        "name": "gfx803-userptr-identity-and-release-join-rfc.patch",
+        "sha256": "261034d83e4ff40ca5f1c4ea22a415330672c8070fca8b052c2ad5facce28b1b"
+      },
+      {
+        "exact_context_hunks": 5,
+        "exact_context_postimages": {
+          "drivers/gpu/drm/amd/amdgpu/amdgpu_ttm.c": "3abb8c0a0f06c5bda11dcd4ce36555c48e327b32a27f9fb2a6984bd85fd2b2bb"
+        },
+        "name": "gfx803-ttm-userptr-dma-identity-rfc.patch",
+        "sha256": "925b5a7d8ddcaf28e201f9fd741e03c678d6eb8bcf4809ba3faf417c49268c95"
+      },
+      {
+        "exact_context_hunks": 12,
+        "exact_context_postimages": {
+          "drivers/gpu/drm/amd/amdgpu/amdgpu_gmc.c": "515d7103cd266b1755c5268bedaa9ff17774c8386fc159f6e9b20dc4d775c4f4",
+          "drivers/gpu/drm/amd/amdgpu/amdgpu_vm.c": "a88138bb58fe0744b7da05f20079d3479f056c2e07f3073eaafa5ba2a339dcb4",
+          "drivers/gpu/drm/amd/amdgpu/amdgpu_vm.h": "2a09a12ac5bfca3723078e07e1c39b5b66fafe7d9d0f4e1ee1f0ce393092000d",
+          "drivers/gpu/drm/amd/amdgpu/amdgpu_vm_tlb_fence.c": "3b354d5c5df7eb8db3395b666aa475673269de46f38998a65fca354e8cdd9cfd"
+        },
+        "name": "gfx803-tlb-fence-failure-consumer-rfc.patch",
+        "sha256": "337fde6791a53db4447e585bb1bf16676151eacc13a83e33cbec9146d66ad47a"
+      },
+      {
+        "exact_context_hunks": 12,
+        "exact_context_postimages": {
+          "drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.c": "5b0b99352842d5a3fd07b59dadde972775e705ab30ded373d0465c6e1164db1d",
+          "drivers/gpu/drm/amd/amdgpu/amdgpu_hmm.c": "7a083f7c5d27d6abd30fa5cfc04e80aba261dbd7f40d1482710578fba14fe931",
+          "drivers/gpu/drm/amd/amdgpu/amdgpu_hmm.h": "c74b43d7b9da8005869d571d6b7e63c56bf23abbb8a804cff6cd0111f304ada6",
+          "drivers/gpu/drm/amd/amdgpu/amdgpu_ttm.c": "5c635f7c13164938f062b7ddd3b40a046d5e3f71a3072fa8bd9ce449b6f6971e",
+          "drivers/gpu/drm/amd/amdgpu/amdgpu_ttm.h": "97a494ae054556cab1a9ff560a737517de2d31deb8841e07d4e42f225c820fc6"
+        },
+        "name": "gfx803-hmm-physical-pin-owner-candidate.patch",
+        "sha256": "c36f2d558ca1a400821abe1c642500ebb5c7a4ddb32d51cf32f34f9fa1c398bb"
+      },
+      {
+        "exact_context_hunks": 5,
+        "exact_context_postimages": {
+          "drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd.h": "a3b4132541faf525ced7b48adee671dd99a1e3c3feb94384e1a9de0af1d98918",
+          "drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.c": "6c5f937bc79c93707c174c65a2e0910dc344f2e392f34a1f3cad26ca3e3de33a",
+          "drivers/gpu/drm/amd/amdkfd/kfd_process.c": "890993a611556316e297a0866c013389718d556d626d218bd475ad22026716a4"
+        },
+        "name": "gfx803-process-release-consumer-candidate.patch",
+        "sha256": "de13a485759a1461ebef9a32927997c9e1de59df25b2366a5a7c8a1b5d94298a"
+      },
+      {
+        "exact_context_hunks": 10,
+        "exact_context_postimages": {
+          "drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd.h": "84c158d16f6ea1c0dc058812d51ffd4fa116552a2610f0fea97db5dfe0c6f7d2",
+          "drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.c": "76200b39a366e185d9e7d9c37a464856a540bf62e9e845425507084955423fae",
+          "drivers/gpu/drm/amd/amdgpu/amdgpu_ttm.c": "1641281e8a8ff5ce82fd6675c81cda194acc324c8b9fdb0e54720257805439ff",
+          "drivers/gpu/drm/amd/amdgpu/amdgpu_ttm.h": "9aae593f63a36d124c46052b02bc77c57dec602a508778078b033818b8753a4a"
+        },
+        "name": "gfx803-hws-physical-pin-release-candidate.patch",
+        "sha256": "45f22639f593821ae50badc5407c387bb5bf1ed82ada7ec1b04ddffd6ffa952d"
+      },
+      {
+        "exact_context_hunks": 10,
+        "exact_context_postimages": {
+          "drivers/gpu/drm/amd/amdkfd/kfd_chardev.c": "be3b471e9c89e9dcb8884cdfc9d822b918d5f83b599eaf33d99a83a557c97058",
+          "drivers/gpu/drm/amd/amdkfd/kfd_device_queue_manager.c": "81a70c71320a1d8a39bc4f32f5936e8b797c1568df2d3d690ec52f3d1d4467f7",
+          "drivers/gpu/drm/amd/amdkfd/kfd_device_queue_manager.h": "1885f05fc6bc43a297d41ba4f6223e1162f91ba67e451518b4e5aaf7bd0a6dd6",
+          "drivers/gpu/drm/amd/amdkfd/kfd_priv.h": "cf39ee5cb3020f26bfb829b7e7e74fd97c08216f28d5c9dc440f7e6cb55a476e",
+          "drivers/gpu/drm/amd/amdkfd/kfd_process_queue_manager.c": "c23bb4e006818470f1936cb2835928a341803ab8b6ddbecaf23bdff5f342a607"
+        },
+        "name": "gfx803-hws-physical-retirement-scope-candidate.patch",
+        "sha256": "a2a013171445678205dac14fe5f3b8d456ac62388944198b242cd885b04c0321"
+      },
+      {
+        "exact_context_hunks": 16,
+        "exact_context_postimages": {
+          "drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd.c": "f6c33e00847d057c38dbd9c0d5590213c29bab1ac5681463b6436c1fdeb7b71a",
+          "drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd.h": "bce97aa8e46fff319efa1e05a3c30f245e64b7717fd94372101867c0d18f1714",
+          "drivers/gpu/drm/amd/amdgpu/amdgpu_drv.c": "511a20b9fa282ef227ac554c2c228391e0901f4c669ebc311f1a9c7350dffcd5",
+          "drivers/iommu/intel/iommu.c": "64a503d700226a9acd28754ebce7a818bf32b1b1455c3f0cf4fc4c53b2b295b2",
+          "drivers/iommu/iommu.c": "8b8ada6635bb89c569ca09171384e0813ac49bfe9705e9dedce3b7c8121a9ceb",
+          "include/linux/iommu.h": "7c9366684a249cc3792ab26041373da148a0fd3666ce12fa86aaf49769506742"
+        },
+        "name": "gfx803-terminal-vtd-dma-isolation-candidate.patch",
+        "sha256": "26b8eea2ac1be75a85c72077b580a121f0ef57bdddc7f327242922117fbb01fb"
+      },
+      {
+        "exact_context_hunks": 19,
+        "exact_context_postimages": {
+          "drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd.h": "adb17fdf279f2e35f5ae880fcd96e35bf4454acb56a4fdc3a2053101117370c6",
+          "drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.c": "dff9bb93311054ba94178c3475b5e01424b0e0dff62d8bc217bcb733b806c9bb",
+          "drivers/gpu/drm/amd/amdgpu/amdgpu_vm.c": "203eca3231f0b47489df228eb43c2f344ca2a1da57e71112a98834b14b39ecf0",
+          "drivers/gpu/drm/amd/amdgpu/amdgpu_vm.h": "fdacf770aedf68a54d94a16d5cc4461c0e9158ddff8d013e785fca316b072248",
+          "drivers/gpu/drm/amd/amdkfd/kfd_device_queue_manager.c": "c18ff4c8b86976516ac3f5a314a7a961b1e82d0be9424c3718bf0369bce1d74a",
+          "drivers/gpu/drm/amd/amdkfd/kfd_priv.h": "afac01821b1afa4474d078f9c7dd2414eec6e55fb5aa75d21c76c64c7cb5a99c",
+          "drivers/gpu/drm/amd/amdkfd/kfd_process.c": "0390cbd3660fd2936ceb4b8fb17bfd41fa16e509640168bd2d6bd77e321d2d6f"
+        },
+        "name": "gfx803-terminal-hws-vm-close-candidate.patch",
+        "sha256": "1359e168a140398a101fb240d0f5ad16ad8701efb4f1eb63e91601a28b1a7681"
+      },
+      {
+        "exact_context_hunks": 2,
+        "exact_context_postimages": {
+          "drivers/gpu/drm/amd/amdgpu/amdgpu.h": "5b935bb9695adb8f90ed830f0a378c2a74dd0fd9c0d8ce89cd07a074fd724113",
+          "drivers/gpu/drm/amd/pm/powerplay/hwmgr/polaris_baco.c": "c8a48149927ec1a1db5b99375d56896be4b3c9028c1a14dd09ecac78f33f6902"
+        },
+        "name": "gfx803-polaris-baco-checked-transition-candidate.patch",
+        "sha256": "0e28412e5cf6be2ee6c51a0d90c3c8268009b99e0a7ccf8067020f7e3e207a8d"
+      },
+      {
+        "exact_context_hunks": 9,
+        "exact_context_postimages": {
+          "drivers/gpu/drm/amd/amdgpu/amdgpu_device.c": "3504ec79b7b714709a908ef037405c19e5fadcd282c6dbaaceafb5575dbbfabd"
+        },
+        "name": "gfx803-vi-reset-resume-disposition-candidate.patch",
+        "sha256": "48cad9a5405e87e938c9b04460ae7a383e3fa9dfe954f0877fbf6bf64a9be22a"
+      },
+      {
+        "exact_context_hunks": 5,
+        "exact_context_postimages": {
+          "drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.c": "d9ed454578d8a89635727f7069a559da793fe1a91a38fdda069035fe414fbf07",
+          "drivers/gpu/drm/amd/amdgpu/amdgpu_ttm.c": "89df1096c74b716f82d809c3e3d0c0e158cd2b3682ad8b67f734536f405f11a9",
+          "drivers/gpu/drm/amd/amdkfd/kfd_device_queue_manager.c": "aa087963dcf7fc5c2142ee1c7bf9db270532fad1a6e7b79913bb7c6d7368684b"
+        },
+        "name": "gfx803-hws-unqualified-release-refusal-candidate.patch",
+        "sha256": "25e06a56c0100d61cdff1fe7569d16d5cc30ff39c5584b276ef1f833d44bc56a"
+      },
+      {
+        "exact_context_hunks": 11,
+        "exact_context_postimages": {
+          "drivers/gpu/drm/amd/amdgpu/amdgpu_hmm.c": "177547d6b7ec26fd178106f3228972a76c77597a817622be9ed69a08bcddd468",
+          "drivers/gpu/drm/amd/amdgpu/amdgpu_hmm.h": "a6d47bbe48a7ffbca50a00a0370032503bac50914201174c7d4a9901e7f2c9e6",
+          "drivers/gpu/drm/amd/amdgpu/amdgpu_ttm.c": "ec878cd4448899d0b816efb3d2f06a00a1c876e36e867f223d5cb6be696df31d"
+        },
+        "name": "gfx803-hmm-mapped-sg-escrow-candidate.patch",
+        "sha256": "81fa0d78d5fe2637f3e6618373759613a19ae6f45bf20bdcdae7d64db3813c5f"
+      },
+      {
+        "exact_context_hunks": 26,
+        "exact_context_postimages": {
+          "drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.c": "95c2bd195c244834ca3a043b5315f02733de6017b9de2cd518aac3c39a541140",
+          "drivers/gpu/drm/amd/amdkfd/kfd_chardev.c": "4fc5c2dea98982479bc99dc9178aab9439029895889de9d6b4a11f0143ab8e89"
+        },
+        "name": "gfx803-kfd-parent-unplug-publication-candidate.patch",
+        "sha256": "e2ac036140969c174e8a4881c3a5e15dc01682fe1c35cad030466d399d68d9d7"
+      },
+      {
+        "exact_context_hunks": 10,
+        "exact_context_postimages": {
+          "drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd.c": "e36ad1ebd5067c4df56fd83dfdb9185ce8457117e32f0e591930da9dc6533b66",
+          "drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd.h": "97b6e3e7bc1b94eefa0184e9f89c5b19bcfe2c14a9ce3d6eba3d6740bbcc8562",
+          "drivers/gpu/drm/amd/amdgpu/amdgpu_device.c": "690941b995cb37e829ea59b36368ffbecccd4f4096ed503ceefe18f5825f96c0",
+          "drivers/gpu/drm/amd/amdgpu/amdgpu_drv.c": "7795eac2635670b4cc5a30398efff09619976d9fda4a83bd8aaaf6200c5a648f",
+          "drivers/gpu/drm/amd/amdkfd/kfd_device.c": "cfb9f24670c59f4ec373ec208aed0df465b7dbca85370e77449578322fb82ae1"
+        },
+        "name": "gfx803-native-parent-fini-status-joined-candidate.patch",
+        "sha256": "c19a5a98575b7bdf76a53035f82152e6624894105e3cb1cfb6bdd028590c5254"
+      },
+      {
+        "exact_context_hunks": 1,
+        "exact_context_postimages": {
+          "drivers/gpu/drm/amd/amdkfd/kfd_device_queue_manager.c": "d0f8e044014ddedc2d039138adb3fc90cb24ff603f49ed94056aa728ca519b71"
+        },
+        "name": "gfx803-hws-query-release-separation-candidate.patch",
+        "sha256": "816f86ba0c9d5f82044e85d47c364d056b29783e7470086050d48b186bbb81c5"
+      }
+    ],
+    "physical_retirement_certified": false,
+    "profile": "qualification-only",
+    "reference": "torvalds/linux:v7.3",
+    "schema": 1,
+    "source_context_pass": true,
+    "target": "linux"
+  },
+  "object_inventory_artifacts": {
+    "linux-build/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd.o": "510f41476dd9ab0fff861840514b48ed969bdd57f4717b3a8189edf0d5cb8dc3",
+    "linux-build/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gfx_v8.o": "8bca89b99c3bf78c3f419ee3cbede1b6da163224c49ecfaf5742de12efa91662",
+    "linux-build/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.o": "82216bbd26824d3fc40b18f0cef52d4a28aa1543a74f1e5e05446d5a479df2e2",
+    "linux-build/drivers/gpu/drm/amd/amdgpu/amdgpu_device.o": "6f28b90ab7550fba532362290df3c7cacfb60d812c8cd0e7721af4c8e71985ae",
+    "linux-build/drivers/gpu/drm/amd/amdgpu/amdgpu_drv.o": "acf19fa95c10207014a8b4a86059e0291fc9c3f43e1757933dbffc780c8ffa53",
+    "linux-build/drivers/gpu/drm/amd/amdgpu/amdgpu_gmc.o": "74690f9cfc245f739385c3c981c3b7cb6f517f6504fc1d820a89f0ee59e4c9f0",
+    "linux-build/drivers/gpu/drm/amd/amdgpu/amdgpu_hmm.o": "dff238c54edf4bfd03cc68bd6d0b761e9feead264b64141b59273f7e545547b2",
+    "linux-build/drivers/gpu/drm/amd/amdgpu/amdgpu_object.o": "41822a57e6be572456295899f1936f05bfee9f515129337730ff22adbb1dac0d",
+    "linux-build/drivers/gpu/drm/amd/amdgpu/amdgpu_sync.o": "0a5a4fe4a28b4ca9b2385647bc057dba28ccb90667398be4b937ca97fc328506",
+    "linux-build/drivers/gpu/drm/amd/amdgpu/amdgpu_ttm.o": "34046a6766d036bd293897f79eb97cdc624915b25007186b52d726169db85892",
+    "linux-build/drivers/gpu/drm/amd/amdgpu/amdgpu_vm.o": "3667a7ff3f4ceb3eab8a55aac92e50d17cd360fe4f9b013ced07f8e21d6180f7",
+    "linux-build/drivers/gpu/drm/amd/amdgpu/amdgpu_vm_tlb_fence.o": "9f0e4aed91d49c024d0c655b3b57c414bcffd070e848e73dcb441d0b2ceb1af0",
+    "linux-build/drivers/gpu/drm/amd/amdgpu/gfx_v8_0.o": "3787cbb45aabe4b94134c5e86d2a2a064eb40daf73c8f374362b0144703ce1d7",
+    "linux-build/drivers/gpu/drm/amd/amdkfd/kfd_chardev.o": "3399e8f3635ddbdc0a75308c90acc01fdbae86b91cf51488289716301239f9a2",
+    "linux-build/drivers/gpu/drm/amd/amdkfd/kfd_device.o": "e0b670c727e977712cddbd407f4c5358ff7a7206a7cee495592468f2bcb62a5a",
+    "linux-build/drivers/gpu/drm/amd/amdkfd/kfd_device_queue_manager.o": "f09aeb65124f4af50f44bfa070499e765355a592d5f2b0f0dc34ef7215fb23de",
+    "linux-build/drivers/gpu/drm/amd/amdkfd/kfd_doorbell.o": "9d1e7feb9ec432f6ee839d3dd0a9efab019eeebba400e228bd9d315b2fc98732",
+    "linux-build/drivers/gpu/drm/amd/amdkfd/kfd_kernel_queue.o": "16ead2ba6518e42caf8d0ce75fb86690a15f4156d2a03d28be08d57f1104be95",
+    "linux-build/drivers/gpu/drm/amd/amdkfd/kfd_packet_manager.o": "676752186dc2ce8066907b6cf931e33b9bc4de54b8c1dcbb1728c196fa583605",
+    "linux-build/drivers/gpu/drm/amd/amdkfd/kfd_process.o": "4366e59fd8f013da732f57351746d0be86432c00822ad6ad953275fcbd902eaa",
+    "linux-build/drivers/gpu/drm/amd/amdkfd/kfd_process_queue_manager.o": "ca1b1edb34a723dc3cd864f35158266519f7352e332980f61f838cbca0d16e7d",
+    "linux-build/drivers/gpu/drm/amd/amdkfd/kfd_queue.o": "ea242c6c270764e74c0373f74553122d8c3f24dca3b09e52778e9ffa4fa5bd7a",
+    "linux-build/drivers/gpu/drm/amd/amdkfd/kfd_svm.o": "2a6379c98db743325927b91472137b35c5258102eadcf42ebcaecf8f3c2eaaee",
+    "linux-build/drivers/gpu/drm/amd/pm/powerplay/hwmgr/polaris_baco.o": "8484fcf87e5ce9948cde9f0d422a6f8d4f2a2310be253e4474579f68c31ac8b6",
+    "linux-build/drivers/iommu/intel/iommu.o": "f504d3b9b1a51fc9b19dc89ca5ad6f399c84c2a41c9962c624100d731a97c86c",
+    "linux-build/drivers/iommu/iommu.o": "05551e8fb8704d997b835ca9288f0e966c6bf1beb30e49d7efb92e8aa348dad1"
+  },
+  "object_phase_artifacts": {
+    "linux-build/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd.o": "510f41476dd9ab0fff861840514b48ed969bdd57f4717b3a8189edf0d5cb8dc3",
+    "linux-build/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gfx_v8.o": "8bca89b99c3bf78c3f419ee3cbede1b6da163224c49ecfaf5742de12efa91662",
+    "linux-build/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.o": "82216bbd26824d3fc40b18f0cef52d4a28aa1543a74f1e5e05446d5a479df2e2",
+    "linux-build/drivers/gpu/drm/amd/amdgpu/amdgpu_device.o": "6f28b90ab7550fba532362290df3c7cacfb60d812c8cd0e7721af4c8e71985ae",
+    "linux-build/drivers/gpu/drm/amd/amdgpu/amdgpu_drv.o": "acf19fa95c10207014a8b4a86059e0291fc9c3f43e1757933dbffc780c8ffa53",
+    "linux-build/drivers/gpu/drm/amd/amdgpu/amdgpu_gmc.o": "74690f9cfc245f739385c3c981c3b7cb6f517f6504fc1d820a89f0ee59e4c9f0",
+    "linux-build/drivers/gpu/drm/amd/amdgpu/amdgpu_hmm.o": "dff238c54edf4bfd03cc68bd6d0b761e9feead264b64141b59273f7e545547b2",
+    "linux-build/drivers/gpu/drm/amd/amdgpu/amdgpu_object.o": "41822a57e6be572456295899f1936f05bfee9f515129337730ff22adbb1dac0d",
+    "linux-build/drivers/gpu/drm/amd/amdgpu/amdgpu_sync.o": "0a5a4fe4a28b4ca9b2385647bc057dba28ccb90667398be4b937ca97fc328506",
+    "linux-build/drivers/gpu/drm/amd/amdgpu/amdgpu_ttm.o": "34046a6766d036bd293897f79eb97cdc624915b25007186b52d726169db85892",
+    "linux-build/drivers/gpu/drm/amd/amdgpu/amdgpu_vm.o": "3667a7ff3f4ceb3eab8a55aac92e50d17cd360fe4f9b013ced07f8e21d6180f7",
+    "linux-build/drivers/gpu/drm/amd/amdgpu/amdgpu_vm_tlb_fence.o": "9f0e4aed91d49c024d0c655b3b57c414bcffd070e848e73dcb441d0b2ceb1af0",
+    "linux-build/drivers/gpu/drm/amd/amdgpu/gfx_v8_0.o": "3787cbb45aabe4b94134c5e86d2a2a064eb40daf73c8f374362b0144703ce1d7",
+    "linux-build/drivers/gpu/drm/amd/amdkfd/kfd_chardev.o": "3399e8f3635ddbdc0a75308c90acc01fdbae86b91cf51488289716301239f9a2",
+    "linux-build/drivers/gpu/drm/amd/amdkfd/kfd_device.o": "e0b670c727e977712cddbd407f4c5358ff7a7206a7cee495592468f2bcb62a5a",
+    "linux-build/drivers/gpu/drm/amd/amdkfd/kfd_device_queue_manager.o": "f09aeb65124f4af50f44bfa070499e765355a592d5f2b0f0dc34ef7215fb23de",
+    "linux-build/drivers/gpu/drm/amd/amdkfd/kfd_doorbell.o": "9d1e7feb9ec432f6ee839d3dd0a9efab019eeebba400e228bd9d315b2fc98732",
+    "linux-build/drivers/gpu/drm/amd/amdkfd/kfd_kernel_queue.o": "16ead2ba6518e42caf8d0ce75fb86690a15f4156d2a03d28be08d57f1104be95",
+    "linux-build/drivers/gpu/drm/amd/amdkfd/kfd_packet_manager.o": "676752186dc2ce8066907b6cf931e33b9bc4de54b8c1dcbb1728c196fa583605",
+    "linux-build/drivers/gpu/drm/amd/amdkfd/kfd_process.o": "4366e59fd8f013da732f57351746d0be86432c00822ad6ad953275fcbd902eaa",
+    "linux-build/drivers/gpu/drm/amd/amdkfd/kfd_process_queue_manager.o": "ca1b1edb34a723dc3cd864f35158266519f7352e332980f61f838cbca0d16e7d",
+    "linux-build/drivers/gpu/drm/amd/amdkfd/kfd_queue.o": "ea242c6c270764e74c0373f74553122d8c3f24dca3b09e52778e9ffa4fa5bd7a",
+    "linux-build/drivers/gpu/drm/amd/amdkfd/kfd_svm.o": "2a6379c98db743325927b91472137b35c5258102eadcf42ebcaecf8f3c2eaaee",
+    "linux-build/drivers/gpu/drm/amd/pm/powerplay/hwmgr/polaris_baco.o": "8484fcf87e5ce9948cde9f0d422a6f8d4f2a2310be253e4474579f68c31ac8b6",
+    "linux-build/drivers/iommu/intel/iommu.o": "f504d3b9b1a51fc9b19dc89ca5ad6f399c84c2a41c9962c624100d731a97c86c",
+    "linux-build/drivers/iommu/iommu.o": "05551e8fb8704d997b835ca9288f0e966c6bf1beb30e49d7efb92e8aa348dad1"
+  },
+  "patched_c_objects": [
+    "drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd.o",
+    "drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gfx_v8.o",
+    "drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.o",
+    "drivers/gpu/drm/amd/amdgpu/amdgpu_device.o",
+    "drivers/gpu/drm/amd/amdgpu/amdgpu_drv.o",
+    "drivers/gpu/drm/amd/amdgpu/amdgpu_gmc.o",
+    "drivers/gpu/drm/amd/amdgpu/amdgpu_hmm.o",
+    "drivers/gpu/drm/amd/amdgpu/amdgpu_object.o",
+    "drivers/gpu/drm/amd/amdgpu/amdgpu_sync.o",
+    "drivers/gpu/drm/amd/amdgpu/amdgpu_ttm.o",
+    "drivers/gpu/drm/amd/amdgpu/amdgpu_vm.o",
+    "drivers/gpu/drm/amd/amdgpu/amdgpu_vm_tlb_fence.o",
+    "drivers/gpu/drm/amd/amdgpu/gfx_v8_0.o",
+    "drivers/gpu/drm/amd/amdkfd/kfd_chardev.o",
+    "drivers/gpu/drm/amd/amdkfd/kfd_device.o",
+    "drivers/gpu/drm/amd/amdkfd/kfd_device_queue_manager.o",
+    "drivers/gpu/drm/amd/amdkfd/kfd_doorbell.o",
+    "drivers/gpu/drm/amd/amdkfd/kfd_kernel_queue.o",
+    "drivers/gpu/drm/amd/amdkfd/kfd_packet_manager.o",
+    "drivers/gpu/drm/amd/amdkfd/kfd_process.o",
+    "drivers/gpu/drm/amd/amdkfd/kfd_process_queue_manager.o",
+    "drivers/gpu/drm/amd/amdkfd/kfd_queue.o",
+    "drivers/gpu/drm/amd/amdkfd/kfd_svm.o",
+    "drivers/gpu/drm/amd/pm/powerplay/hwmgr/polaris_baco.o",
+    "drivers/iommu/intel/iommu.o",
+    "drivers/iommu/iommu.o"
+  ],
+  "phases": [
+    {
+      "command": [
+        "make",
+        "-C",
+        "/var/tmp/gfx803_joined_objects_20261210_212742/linux-source",
+        "O=/var/tmp/gfx803_joined_objects_20261210_212742/linux-build",
+        "-j2",
+        "olddefconfig"
+      ],
+      "log": "kernel-config.log",
+      "log_sha256": "0e6472701566a66e3e0f26d9d5622067666a05e89ad7a0d0c4ba8d62d7211ab5",
+      "phase": "kernel-config",
+      "returncode": 0,
+      "seconds": 5.324,
+      "status": "pass"
+    },
+    {
+      "command": [
+        "make",
+        "-C",
+        "/var/tmp/gfx803_joined_objects_20261210_212742/linux-source",
+        "O=/var/tmp/gfx803_joined_objects_20261210_212742/linux-build",
+        "-j2",
+        "prepare"
+      ],
+      "log": "kernel-prepare.log",
+      "log_sha256": "c6ac551827da29a0686a119b85bb130b4a6cb1aeb14510af0768cc342b776e5a",
+      "phase": "kernel-prepare",
+      "returncode": 0,
+      "seconds": 15.994,
+      "status": "pass"
+    },
+    {
+      "command": [
+        "make",
+        "-C",
+        "/var/tmp/gfx803_joined_objects_20261210_212742/linux-source",
+        "O=/var/tmp/gfx803_joined_objects_20261210_212742/linux-build",
+        "-j2",
+        "drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd.o"
+      ],
+      "log": "obj-drivers_gpu_drm_amd_amdgpu_amdgpu_amdkfd.o.log",
+      "log_sha256": "372fa048adf69796097ba43c084808fb577fc8920be78b80875b7c6991a6020b",
+      "phase": "obj-drivers_gpu_drm_amd_amdgpu_amdgpu_amdkfd.o",
+      "returncode": 0,
+      "seconds": 2.219,
+      "status": "pass"
+    },
+    {
+      "command": [
+        "make",
+        "-C",
+        "/var/tmp/gfx803_joined_objects_20261210_212742/linux-source",
+        "O=/var/tmp/gfx803_joined_objects_20261210_212742/linux-build",
+        "-j2",
+        "drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gfx_v8.o"
+      ],
+      "log": "obj-drivers_gpu_drm_amd_amdgpu_amdgpu_amdkfd_gfx_v8.o.log",
+      "log_sha256": "212b3af468283bff1998a31e074f512044aba3fc7a67aaf371fa463be8da7fa2",
+      "phase": "obj-drivers_gpu_drm_amd_amdgpu_amdgpu_amdkfd_gfx_v8.o",
+      "returncode": 0,
+      "seconds": 2.269,
+      "status": "pass"
+    },
+    {
+      "command": [
+        "make",
+        "-C",
+        "/var/tmp/gfx803_joined_objects_20261210_212742/linux-source",
+        "O=/var/tmp/gfx803_joined_objects_20261210_212742/linux-build",
+        "-j2",
+        "drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.o"
+      ],
+      "log": "obj-drivers_gpu_drm_amd_amdgpu_amdgpu_amdkfd_gpuvm.o.log",
+      "log_sha256": "27621cfe9ac4dd6f25bc6a335efb88801d04894f7cc8423a4dd36b0e3a4d9c13",
+      "phase": "obj-drivers_gpu_drm_amd_amdgpu_amdgpu_amdkfd_gpuvm.o",
+      "returncode": 0,
+      "seconds": 3.023,
+      "status": "pass"
+    },
+    {
+      "command": [
+        "make",
+        "-C",
+        "/var/tmp/gfx803_joined_objects_20261210_212742/linux-source",
+        "O=/var/tmp/gfx803_joined_objects_20261210_212742/linux-build",
+        "-j2",
+        "drivers/gpu/drm/amd/amdgpu/amdgpu_device.o"
+      ],
+      "log": "obj-drivers_gpu_drm_amd_amdgpu_amdgpu_device.o.log",
+      "log_sha256": "21fb15f9b2ee4841245c6a3eaf96fb658be1c866796974ef06d6041a7ed7ad82",
+      "phase": "obj-drivers_gpu_drm_amd_amdgpu_amdgpu_device.o",
+      "returncode": 0,
+      "seconds": 3.621,
+      "status": "pass"
+    },
+    {
+      "command": [
+        "make",
+        "-C",
+        "/var/tmp/gfx803_joined_objects_20261210_212742/linux-source",
+        "O=/var/tmp/gfx803_joined_objects_20261210_212742/linux-build",
+        "-j2",
+        "drivers/gpu/drm/amd/amdgpu/amdgpu_drv.o"
+      ],
+      "log": "obj-drivers_gpu_drm_amd_amdgpu_amdgpu_drv.o.log",
+      "log_sha256": "5d73f90a883a04b092ebae1b5e41508f9599e0324e8a789be194c24f3e73480e",
+      "phase": "obj-drivers_gpu_drm_amd_amdgpu_amdgpu_drv.o",
+      "returncode": 0,
+      "seconds": 2.068,
+      "status": "pass"
+    },
+    {
+      "command": [
+        "make",
+        "-C",
+        "/var/tmp/gfx803_joined_objects_20261210_212742/linux-source",
+        "O=/var/tmp/gfx803_joined_objects_20261210_212742/linux-build",
+        "-j2",
+        "drivers/gpu/drm/amd/amdgpu/amdgpu_gmc.o"
+      ],
+      "log": "obj-drivers_gpu_drm_amd_amdgpu_amdgpu_gmc.o.log",
+      "log_sha256": "6216c4cf9be149a46b5f01664772cae2e2fb913187fd48f207f7cdc461efa3f3",
+      "phase": "obj-drivers_gpu_drm_amd_amdgpu_amdgpu_gmc.o",
+      "returncode": 0,
+      "seconds": 2.32,
+      "status": "pass"
+    },
+    {
+      "command": [
+        "make",
+        "-C",
+        "/var/tmp/gfx803_joined_objects_20261210_212742/linux-source",
+        "O=/var/tmp/gfx803_joined_objects_20261210_212742/linux-build",
+        "-j2",
+        "drivers/gpu/drm/amd/amdgpu/amdgpu_hmm.o"
+      ],
+      "log": "obj-drivers_gpu_drm_amd_amdgpu_amdgpu_hmm.o.log",
+      "log_sha256": "7ba45b93d28197cd100262067f6977b57f5085f0c526cfe3cdd1ddabe9698a16",
+      "phase": "obj-drivers_gpu_drm_amd_amdgpu_amdgpu_hmm.o",
+      "returncode": 0,
+      "seconds": 2.118,
+      "status": "pass"
+    },
+    {
+      "command": [
+        "make",
+        "-C",
+        "/var/tmp/gfx803_joined_objects_20261210_212742/linux-source",
+        "O=/var/tmp/gfx803_joined_objects_20261210_212742/linux-build",
+        "-j2",
+        "drivers/gpu/drm/amd/amdgpu/amdgpu_object.o"
+      ],
+      "log": "obj-drivers_gpu_drm_amd_amdgpu_amdgpu_object.o.log",
+      "log_sha256": "4102ecf8a65ee3f75ba0f64bd09b9c8a66a2a5e6abc7039016c67a952dab2e5b",
+      "phase": "obj-drivers_gpu_drm_amd_amdgpu_amdgpu_object.o",
+      "returncode": 0,
+      "seconds": 2.368,
+      "status": "pass"
+    },
+    {
+      "command": [
+        "make",
+        "-C",
+        "/var/tmp/gfx803_joined_objects_20261210_212742/linux-source",
+        "O=/var/tmp/gfx803_joined_objects_20261210_212742/linux-build",
+        "-j2",
+        "drivers/gpu/drm/amd/amdgpu/amdgpu_sync.o"
+      ],
+      "log": "obj-drivers_gpu_drm_amd_amdgpu_amdgpu_sync.o.log",
+      "log_sha256": "2bd2d5917af52129a7c3d9d7c5500901c9c3fdc9158c382395d68bf27cfce1f4",
+      "phase": "obj-drivers_gpu_drm_amd_amdgpu_amdgpu_sync.o",
+      "returncode": 0,
+      "seconds": 2.169,
+      "status": "pass"
+    },
+    {
+      "command": [
+        "make",
+        "-C",
+        "/var/tmp/gfx803_joined_objects_20261210_212742/linux-source",
+        "O=/var/tmp/gfx803_joined_objects_20261210_212742/linux-build",
+        "-j2",
+        "drivers/gpu/drm/amd/amdgpu/amdgpu_ttm.o"
+      ],
+      "log": "obj-drivers_gpu_drm_amd_amdgpu_amdgpu_ttm.o.log",
+      "log_sha256": "ebf2cf5346262a3e4a74e4249527a02b737646dfcafd130658dfb5d2c29980fb",
+      "phase": "obj-drivers_gpu_drm_amd_amdgpu_amdgpu_ttm.o",
+      "returncode": 0,
+      "seconds": 2.969,
+      "status": "pass"
+    },
+    {
+      "command": [
+        "make",
+        "-C",
+        "/var/tmp/gfx803_joined_objects_20261210_212742/linux-source",
+        "O=/var/tmp/gfx803_joined_objects_20261210_212742/linux-build",
+        "-j2",
+        "drivers/gpu/drm/amd/amdgpu/amdgpu_vm.o"
+      ],
+      "log": "obj-drivers_gpu_drm_amd_amdgpu_amdgpu_vm.o.log",
+      "log_sha256": "58e3f47ac0476c18338dd9c84fdcdf42338f88deca32a451a4bf97167217eb7b",
+      "phase": "obj-drivers_gpu_drm_amd_amdgpu_amdgpu_vm.o",
+      "returncode": 0,
+      "seconds": 3.078,
+      "status": "pass"
+    },
+    {
+      "command": [
+        "make",
+        "-C",
+        "/var/tmp/gfx803_joined_objects_20261210_212742/linux-source",
+        "O=/var/tmp/gfx803_joined_objects_20261210_212742/linux-build",
+        "-j2",
+        "drivers/gpu/drm/amd/amdgpu/amdgpu_vm_tlb_fence.o"
+      ],
+      "log": "obj-drivers_gpu_drm_amd_amdgpu_amdgpu_vm_tlb_fence.o.log",
+      "log_sha256": "c91549eac756f7c3dd38f76af8ea83272a92b454e286f68ca1942ccaa2c544d6",
+      "phase": "obj-drivers_gpu_drm_amd_amdgpu_amdgpu_vm_tlb_fence.o",
+      "returncode": 0,
+      "seconds": 1.867,
+      "status": "pass"
+    },
+    {
+      "command": [
+        "make",
+        "-C",
+        "/var/tmp/gfx803_joined_objects_20261210_212742/linux-source",
+        "O=/var/tmp/gfx803_joined_objects_20261210_212742/linux-build",
+        "-j2",
+        "drivers/gpu/drm/amd/amdgpu/gfx_v8_0.o"
+      ],
+      "log": "obj-drivers_gpu_drm_amd_amdgpu_gfx_v8_0.o.log",
+      "log_sha256": "4c33d8703c2147420cc4159f7d7ec07186d4b0b7bb5489d9d5271a765f65fe8b",
+      "phase": "obj-drivers_gpu_drm_amd_amdgpu_gfx_v8_0.o",
+      "returncode": 0,
+      "seconds": 3.32,
+      "status": "pass"
+    },
+    {
+      "command": [
+        "make",
+        "-C",
+        "/var/tmp/gfx803_joined_objects_20261210_212742/linux-source",
+        "O=/var/tmp/gfx803_joined_objects_20261210_212742/linux-build",
+        "-j2",
+        "drivers/gpu/drm/amd/amdgpu/../amdkfd/kfd_chardev.o"
+      ],
+      "log": "obj-drivers_gpu_drm_amd_amdkfd_kfd_chardev.o.log",
+      "log_sha256": "3592e73b8f7f8c1aedf1d12cb0af42aa21d18c8b9bca9d2707cd30808d91750b",
+      "phase": "obj-drivers_gpu_drm_amd_amdkfd_kfd_chardev.o",
+      "returncode": 0,
+      "seconds": 2.919,
+      "status": "pass"
+    },
+    {
+      "command": [
+        "make",
+        "-C",
+        "/var/tmp/gfx803_joined_objects_20261210_212742/linux-source",
+        "O=/var/tmp/gfx803_joined_objects_20261210_212742/linux-build",
+        "-j2",
+        "drivers/gpu/drm/amd/amdgpu/../amdkfd/kfd_device.o"
+      ],
+      "log": "obj-drivers_gpu_drm_amd_amdkfd_kfd_device.o.log",
+      "log_sha256": "21688cfe3441a04e69be1503ad383369d76eecfcc1a0a5eb40a00e9d87adf53c",
+      "phase": "obj-drivers_gpu_drm_amd_amdkfd_kfd_device.o",
+      "returncode": 0,
+      "seconds": 2.368,
+      "status": "pass"
+    },
+    {
+      "command": [
+        "make",
+        "-C",
+        "/var/tmp/gfx803_joined_objects_20261210_212742/linux-source",
+        "O=/var/tmp/gfx803_joined_objects_20261210_212742/linux-build",
+        "-j2",
+        "drivers/gpu/drm/amd/amdgpu/../amdkfd/kfd_device_queue_manager.o"
+      ],
+      "log": "obj-drivers_gpu_drm_amd_amdkfd_kfd_device_queue_manager.o.log",
+      "log_sha256": "9357ba2661433fcda0b0cc838de8ab2922eaa848bc71af577de700a69268a760",
+      "phase": "obj-drivers_gpu_drm_amd_amdkfd_kfd_device_queue_manager.o",
+      "returncode": 0,
+      "seconds": 3.42,
+      "status": "pass"
+    },
+    {
+      "command": [
+        "make",
+        "-C",
+        "/var/tmp/gfx803_joined_objects_20261210_212742/linux-source",
+        "O=/var/tmp/gfx803_joined_objects_20261210_212742/linux-build",
+        "-j2",
+        "drivers/gpu/drm/amd/amdgpu/../amdkfd/kfd_doorbell.o"
+      ],
+      "log": "obj-drivers_gpu_drm_amd_amdkfd_kfd_doorbell.o.log",
+      "log_sha256": "fdebc85b00a316fd2ecb94506993253bacd74ec1cf2f88b74349347801410ca3",
+      "phase": "obj-drivers_gpu_drm_amd_amdkfd_kfd_doorbell.o",
+      "returncode": 0,
+      "seconds": 1.968,
+      "status": "pass"
+    },
+    {
+      "command": [
+        "make",
+        "-C",
+        "/var/tmp/gfx803_joined_objects_20261210_212742/linux-source",
+        "O=/var/tmp/gfx803_joined_objects_20261210_212742/linux-build",
+        "-j2",
+        "drivers/gpu/drm/amd/amdgpu/../amdkfd/kfd_kernel_queue.o"
+      ],
+      "log": "obj-drivers_gpu_drm_amd_amdkfd_kfd_kernel_queue.o.log",
+      "log_sha256": "dac54a20933cec8a6b17c015f0921608c541f6c45b59ebda37da1d98d08203a0",
+      "phase": "obj-drivers_gpu_drm_amd_amdkfd_kfd_kernel_queue.o",
+      "returncode": 0,
+      "seconds": 1.967,
+      "status": "pass"
+    },
+    {
+      "command": [
+        "make",
+        "-C",
+        "/var/tmp/gfx803_joined_objects_20261210_212742/linux-source",
+        "O=/var/tmp/gfx803_joined_objects_20261210_212742/linux-build",
+        "-j2",
+        "drivers/gpu/drm/amd/amdgpu/../amdkfd/kfd_packet_manager.o"
+      ],
+      "log": "obj-drivers_gpu_drm_amd_amdkfd_kfd_packet_manager.o.log",
+      "log_sha256": "4a77e9a314508ee90a13156152120f8b4ad2f3d8110beaa4a60fb944f049dca7",
+      "phase": "obj-drivers_gpu_drm_amd_amdkfd_kfd_packet_manager.o",
+      "returncode": 0,
+      "seconds": 2.018,
+      "status": "pass"
+    },
+    {
+      "command": [
+        "make",
+        "-C",
+        "/var/tmp/gfx803_joined_objects_20261210_212742/linux-source",
+        "O=/var/tmp/gfx803_joined_objects_20261210_212742/linux-build",
+        "-j2",
+        "drivers/gpu/drm/amd/amdgpu/../amdkfd/kfd_process.o"
+      ],
+      "log": "obj-drivers_gpu_drm_amd_amdkfd_kfd_process.o.log",
+      "log_sha256": "9a57715c5eaf926674fd2291dde12cf76b8dfbfd7ddf8878dee15e8865f93f07",
+      "phase": "obj-drivers_gpu_drm_amd_amdkfd_kfd_process.o",
+      "returncode": 0,
+      "seconds": 2.619,
+      "status": "pass"
+    },
+    {
+      "command": [
+        "make",
+        "-C",
+        "/var/tmp/gfx803_joined_objects_20261210_212742/linux-source",
+        "O=/var/tmp/gfx803_joined_objects_20261210_212742/linux-build",
+        "-j2",
+        "drivers/gpu/drm/amd/amdgpu/../amdkfd/kfd_process_queue_manager.o"
+      ],
+      "log": "obj-drivers_gpu_drm_amd_amdkfd_kfd_process_queue_manager.o.log",
+      "log_sha256": "d0206d5b5351b4f8f0329a88ae58eca481d5c943fa6de526ad92b95f4a35ee66",
+      "phase": "obj-drivers_gpu_drm_amd_amdkfd_kfd_process_queue_manager.o",
+      "returncode": 0,
+      "seconds": 2.268,
+      "status": "pass"
+    },
+    {
+      "command": [
+        "make",
+        "-C",
+        "/var/tmp/gfx803_joined_objects_20261210_212742/linux-source",
+        "O=/var/tmp/gfx803_joined_objects_20261210_212742/linux-build",
+        "-j2",
+        "drivers/gpu/drm/amd/amdgpu/../amdkfd/kfd_queue.o"
+      ],
+      "log": "obj-drivers_gpu_drm_amd_amdkfd_kfd_queue.o.log",
+      "log_sha256": "854441c46a3b0a8155c5aae1b0b60905cfe947b18846aa75b55161053f396312",
+      "phase": "obj-drivers_gpu_drm_amd_amdkfd_kfd_queue.o",
+      "returncode": 0,
+      "seconds": 2.118,
+      "status": "pass"
+    },
+    {
+      "command": [
+        "make",
+        "-C",
+        "/var/tmp/gfx803_joined_objects_20261210_212742/linux-source",
+        "O=/var/tmp/gfx803_joined_objects_20261210_212742/linux-build",
+        "-j2",
+        "drivers/gpu/drm/amd/amdgpu/../amdkfd/kfd_svm.o"
+      ],
+      "log": "obj-drivers_gpu_drm_amd_amdkfd_kfd_svm.o.log",
+      "log_sha256": "e396fcb3ad5268e140ddbe102f0246423963719961f61497bd1cbeceda405ff7",
+      "phase": "obj-drivers_gpu_drm_amd_amdkfd_kfd_svm.o",
+      "returncode": 0,
+      "seconds": 3.828,
+      "status": "pass"
+    },
+    {
+      "command": [
+        "make",
+        "-C",
+        "/var/tmp/gfx803_joined_objects_20261210_212742/linux-source",
+        "O=/var/tmp/gfx803_joined_objects_20261210_212742/linux-build",
+        "-j2",
+        "drivers/gpu/drm/amd/amdgpu/../pm/powerplay/hwmgr/polaris_baco.o"
+      ],
+      "log": "obj-drivers_gpu_drm_amd_pm_powerplay_hwmgr_polaris_baco.o.log",
+      "log_sha256": "813ada8b733532d8971e33ef528bcb1bb21fe5ef45908d3ddbfb50b4656dbbde",
+      "phase": "obj-drivers_gpu_drm_amd_pm_powerplay_hwmgr_polaris_baco.o",
+      "returncode": 0,
+      "seconds": 1.917,
+      "status": "pass"
+    },
+    {
+      "command": [
+        "make",
+        "-C",
+        "/var/tmp/gfx803_joined_objects_20261210_212742/linux-source",
+        "O=/var/tmp/gfx803_joined_objects_20261210_212742/linux-build",
+        "-j2",
+        "drivers/iommu/intel/iommu.o"
+      ],
+      "log": "obj-drivers_iommu_intel_iommu.o.log",
+      "log_sha256": "14709504f1765e32de1bf31ed22af5b9bb47921bbc36724dc6f3033e2a455dc5",
+      "phase": "obj-drivers_iommu_intel_iommu.o",
+      "returncode": 0,
+      "seconds": 3.07,
+      "status": "pass"
+    },
+    {
+      "command": [
+        "make",
+        "-C",
+        "/var/tmp/gfx803_joined_objects_20261210_212742/linux-source",
+        "O=/var/tmp/gfx803_joined_objects_20261210_212742/linux-build",
+        "-j2",
+        "drivers/iommu/iommu.o"
+      ],
+      "log": "obj-drivers_iommu_iommu.o.log",
+      "log_sha256": "964c489395cbd5972d5da4790f6ac599cb46381e6a975fba6d7230e1969422b7",
+      "phase": "obj-drivers_iommu_iommu.o",
+      "returncode": 0,
+      "seconds": 2.622,
+      "status": "pass"
+    }
+  ],
+  "physical_retirement_certified": false,
+  "profile": "qualification-only",
+  "rocr_build_pass": false,
+  "same_boot_admitted": false,
+  "schema": 1,
+  "scope": "linux-objects-only"
+}

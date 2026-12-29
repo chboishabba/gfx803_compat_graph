@@ -1,0 +1,102 @@
+Subject: [RFC] KFD: validate both GFX7/8 AQL ring aliases before queue acquisition
+
+Linux v7.3 after gfx803-integrated-kfd-retirement-rfc.patch. Validate the
+logical backing half and exact second alias under the existing VM reservation.
+Do not accept a doubled advertised span with only one mapped half. This checks
+software GPUVM ownership, not hardware PTE visibility or retirement.
+
+diff --git a/drivers/gpu/drm/amd/amdkfd/kfd_queue.c b/drivers/gpu/drm/amd/amdkfd/kfd_queue.c
+--- a/drivers/gpu/drm/amd/amdkfd/kfd_queue.c
++++ b/drivers/gpu/drm/amd/amdkfd/kfd_queue.c
+@@ -232,5 +232,36 @@
+ }
+ 
+-int kfd_queue_acquire_buffers(struct kfd_process_device *pdd, struct queue_properties *properties)
++/* The VM root reservation is held by the caller. The two GPUVA ranges
++ * must be exact aliases of the same BO interval, not just adjacent mappings.
++ * A single first-half BO reference then protects the shared bo_va.
++ */
++static bool kfd_legacy_aql_alias_valid(struct amdgpu_vm *vm, u64 base, u64 span)
++{
++	struct amdgpu_bo_va_mapping *lo, *hi;
++	u64 half, end, first, pages, offset;
++
++	if (!span || (span & (span - 1)) ||
++	    span < 2 * AMDGPU_GPU_PAGE_SIZE ||
++	    !IS_ALIGNED(base, AMDGPU_GPU_PAGE_SIZE) ||
++	    !IS_ALIGNED(span / 2, AMDGPU_GPU_PAGE_SIZE) ||
++	    check_add_overflow(base, span, &end))
++		return false;
++	half = span / 2;
++	first = base >> AMDGPU_GPU_PAGE_SHIFT;
++	pages = half >> AMDGPU_GPU_PAGE_SHIFT;
++	lo = amdgpu_vm_bo_lookup_mapping(vm, first);
++	hi = amdgpu_vm_bo_lookup_mapping(vm, first + pages);
++	if (!lo || !hi || !lo->bo_va || lo->bo_va != hi->bo_va ||
++	    !lo->bo_va->base.bo || lo->start != first ||
++	    lo->last != first + pages - 1 ||
++	    hi->start != first + pages || hi->last != (end >> AMDGPU_GPU_PAGE_SHIFT) - 1 ||
++	    lo->offset != hi->offset || lo->flags != hi->flags)
++		return false;
++	offset = lo->offset;
++	return offset <= lo->bo_va->base.bo->tbo.base.size &&
++	       half <= lo->bo_va->base.bo->tbo.base.size - offset;
++}
++
++int kfd_queue_acquire_buffers(struct kfd_process_device *pdd, struct queue_properties *properties)
+ {
+ 	struct kfd_topology_device *topo_dev;
+@@ -237,4 +268,5 @@
+-	u64 expected_queue_size;
+-	struct amdgpu_vm *vm;
++	u64 expected_queue_size;
++	bool legacy_aql;
++	struct amdgpu_vm *vm;
+ 	u64 total_cwsr_size;
+ 	int err;
+@@ -244,15 +276,22 @@
+ 		return -EINVAL;
+ 
+-	/* AQL queues on GFX7 and GFX8 appear twice their actual size */
+-	if (properties->type == KFD_QUEUE_TYPE_COMPUTE &&
+-	    properties->format == KFD_QUEUE_FORMAT_AQL &&
+-	    topo_dev->node_props.gfx_target_version >= 70000 &&
+-	    topo_dev->node_props.gfx_target_version < 90000)
+-		/* metadata_queue_size not supported on GFX7/GFX8 */
+-		expected_queue_size =
+-			PAGE_ALIGN(properties->queue_size / 2);
+-	else
+-		expected_queue_size =
+-			PAGE_ALIGN(properties->queue_size + properties->metadata_queue_size);
++	/* AQL queues on GFX7 and GFX8 appear twice their actual size */
++	legacy_aql = properties->type == KFD_QUEUE_TYPE_COMPUTE &&
++		     properties->format == KFD_QUEUE_FORMAT_AQL &&
++		     topo_dev->node_props.gfx_target_version >= 70000 &&
++		     topo_dev->node_props.gfx_target_version < 90000;
++	if (legacy_aql) {
++		if (properties->metadata_queue_size ||
++		    !IS_ALIGNED(properties->queue_size / 2, AMDGPU_GPU_PAGE_SIZE))
++			return -EINVAL;
++		expected_queue_size = properties->queue_size / 2;
++	} else {
++		if (check_add_overflow((u64)properties->queue_size,
++				       (u64)properties->metadata_queue_size,
++				       &expected_queue_size) ||
++		    expected_queue_size > U64_MAX - (PAGE_SIZE - 1))
++			return -EINVAL;
++		expected_queue_size = PAGE_ALIGN(expected_queue_size);
++	}
+ 
+ 	/* Preallocate before any hardware exposure; original queue owns it. */
+@@ -271,5 +310,10 @@
+ 	}
+ 
+-	err = kfd_queue_buffer_get(vm, properties->write_ptr, &properties->wptr_bo, PAGE_SIZE);
++	if (legacy_aql &&
++	    !kfd_legacy_aql_alias_valid(vm, properties->queue_address, properties->queue_size)) {
++		err = -EINVAL;
++		goto out_err_unreserve;
++	}
++	err = kfd_queue_buffer_get(vm, properties->write_ptr, &properties->wptr_bo, PAGE_SIZE);
+ 	if (err)
+ 		goto out_err_unreserve;

@@ -21,7 +21,7 @@ class TopKBenchmarkSchedulingTests(unittest.TestCase):
     def test_known_faults_are_not_scheduled(self) -> None:
         self.assertEqual(
             BENCH.planned_cases({0, 1, 4}),
-            (3, 5, 6, 7, 8, 2),
+            (3, 6, 7, 8, 2),
         )
 
     def test_unknown_skip_id_is_rejected(self) -> None:
@@ -29,8 +29,8 @@ class TopKBenchmarkSchedulingTests(unittest.TestCase):
             BENCH.planned_cases({99})
 
     def test_default_excludes_historic_fault_cases(self) -> None:
-        self.assertEqual(BENCH.planned_cases(set()), (3, 5, 6, 7, 8, 2))
-        self.assertEqual(BENCH.HAZARDOUS_CASES, frozenset((0, 1, 4)))
+        self.assertEqual(BENCH.planned_cases(set()), (3, 6, 7, 8, 2))
+        self.assertEqual(BENCH.HAZARDOUS_CASES, frozenset((0, 1, 4, 5)))
 
     def test_explicit_safehost_allowlist_is_still_filterable(self) -> None:
         self.assertEqual(BENCH.planned_cases(set(), allow_hazardous=True), BENCH.ORDER)

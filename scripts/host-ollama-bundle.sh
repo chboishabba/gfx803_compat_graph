@@ -6,6 +6,7 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(dirname "$SCRIPT_DIR")"
+source "$SCRIPT_DIR/gfx803_native_hip_prepare.sh"
 
 BUNDLE_DIR="${OLLAMA_BUNDLE_DIR:-$REPO_ROOT/artifacts/ollama_reference}"
 OLLAMA_BIN="$BUNDLE_DIR/ollama-bin/ollama"
@@ -26,5 +27,8 @@ export TORCH_BLAS_PREFER_HIPBLASLT="${TORCH_BLAS_PREFER_HIPBLASLT:-0}"
 
 # Bundle runtime
 export LD_LIBRARY_PATH="$ROCM_LIB_DIR:${LD_LIBRARY_PATH:-}"
+
+# Mandatory native HIP/ROCr admission; failure prevents Ollama from opening GPU queues.
+gfx803_native_hip_prepare ollama-bundle
 
 exec "$OLLAMA_BIN" "$@"

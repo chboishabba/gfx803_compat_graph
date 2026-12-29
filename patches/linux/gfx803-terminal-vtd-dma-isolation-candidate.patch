@@ -1,0 +1,362 @@
+Subject: [RFC CANDIDATE, NOT FOR DEPLOYMENT] checked terminal legacy VT-d host DMA block and drain
+
+Restricted singleton strict translated requester, no ATS/PASID/aliases. Separate checked QI context and read/write drain, with intermediate/final context and enable postchecks. Void PCI remove and devres still cannot safely abort; generic QI wait unbounded; no retained parent release authorized.
+
+diff --git a/include/linux/iommu.h b/include/linux/iommu.h
+--- a/include/linux/iommu.h
++++ b/include/linux/iommu.h
+@@ -692,7 +692,8 @@
+  *                    forwarded through the user domain attached to the device
+  *                    RID.
+  */
+-struct iommu_ops {
++struct iommu_ops {
++	int (*terminal_dma_drain)(struct device *dev, bool validate_only);
+ 	bool (*capable)(struct device *dev, enum iommu_cap);
+ 	void *(*hw_info)(struct device *dev, u32 *length,
+ 			 enum iommu_hw_info_type *type);
+@@ -1223,7 +1224,8 @@
+ void iommu_free_global_pasid(ioasid_t pasid);
+ 
+ /* PCI device reset functions */
+-int pci_dev_reset_iommu_prepare(struct pci_dev *pdev);
++int pci_dev_terminal_dma_block(struct pci_dev *pdev);
++int pci_dev_reset_iommu_prepare(struct pci_dev *pdev);
+ void pci_dev_reset_iommu_done(struct pci_dev *pdev);
+ #else /* CONFIG_IOMMU_API */
+ 
+@@ -1549,7 +1551,12 @@
+ 
+ static inline void iommu_free_global_pasid(ioasid_t pasid) {}
+ 
+-static inline int pci_dev_reset_iommu_prepare(struct pci_dev *pdev)
++static inline int pci_dev_terminal_dma_block(struct pci_dev *pdev)
++{
++	return -EOPNOTSUPP;
++}
++
++static inline int pci_dev_reset_iommu_prepare(struct pci_dev *pdev)
+ {
+ 	return 0;
+ }
+diff --git a/drivers/iommu/iommu.c b/drivers/iommu/iommu.c
+--- a/drivers/iommu/iommu.c
++++ b/drivers/iommu/iommu.c
+@@ -82,8 +82,9 @@
+ 	 * retained. This can happen when:
+ 	 *  - Device is undergoing a reset
+ 	 */
+-	bool blocked;
+-	unsigned int reset_depth;
++	bool blocked;
++	bool terminal_blocked;
++	unsigned int reset_depth;
+ };
+ 
+ /* Iterate over each struct group_device in a struct iommu_group */
+@@ -732,7 +733,9 @@
+ 	sysfs_remove_link(group->devices_kobj, grp_dev->name);
+ 	sysfs_remove_link(&dev->kobj, "iommu_group");
+ 
+-	trace_remove_device_from_group(group->id, dev);
++	trace_remove_device_from_group(group->id, dev);
++	if (grp_dev->terminal_blocked)
++		group->recovery_cnt--;
+ 
+ 	/*
+ 	 * If the group has become empty then ownership must have been
+@@ -3323,7 +3326,11 @@
+ 		return 0;
+ 
+ 	mutex_lock(&group->mutex);
+-	/* We may race against bus_iommu_probe() finalising groups here */
++	if (__dev_to_gdev(dev) && __dev_to_gdev(dev)->terminal_blocked) {
++		ret = -EBUSY;
++		goto unlock_out;
++	}
++	/* We may race against bus_iommu_probe() finalising groups here */
+ 	if (!group->default_domain) {
+ 		ret = -EPROBE_DEFER;
+ 		goto unlock_out;
+@@ -4048,7 +4055,9 @@
+ 	if (WARN_ON(!gdev))
+ 		return -ENODEV;
+ 
+-	if (gdev->reset_depth++)
++	if (gdev->terminal_blocked)
++		return -ESHUTDOWN;
++	if (gdev->reset_depth++)
+ 		return 0;
+ 
+ 	ret = __iommu_group_alloc_blocking_domain(group);
+@@ -4092,7 +4101,75 @@
+ 	group->recovery_cnt++;
+ 	return ret;
+ }
+-EXPORT_SYMBOL_GPL(pci_dev_reset_iommu_prepare);
++EXPORT_SYMBOL_GPL(pci_dev_reset_iommu_prepare);
++
++/* Caller owns terminal PCI removal. Keep the DMA-API domain alive for
++ * old unmaps, but never reattach the requester on a reset completion. */
++static int terminal_dma_alias(struct pci_dev *pdev, u16 alias, void *data)
++{
++	return alias != *(u16 *)data;
++}
++
++int pci_dev_terminal_dma_block(struct pci_dev *pdev)
++{
++	struct device *dev = &pdev->dev;
++	struct iommu_group *group = dev->iommu_group;
++	const struct iommu_ops *ops;
++	struct group_device *gdev;
++	u16 command, rid = PCI_DEVID(pdev->bus->number, pdev->devfn);
++	int ret;
++
++	if (!group || !dev_has_iommu(dev) || !pci_is_pcie(pdev))
++		return -EOPNOTSUPP;
++	guard(mutex)(&group->mutex);
++	ops = dev_iommu_ops(dev);
++	gdev = __dev_to_gdev(dev);
++	if (!gdev || !ops || !ops->terminal_dma_drain || !ops->blocked_domain ||
++	    ops->release_domain != ops->blocked_domain ||
++	    dev->iommu->require_direct || dev->iommu->attach_deferred ||
++	    list_count_nodes(&group->devices) != 1 ||
++	    !xa_empty(&group->pasid_array) ||
++	    pci_for_each_dma_alias(pdev, terminal_dma_alias, &rid) ||
++	    !group->domain || group->domain != group->default_domain ||
++	    group->domain->type != IOMMU_DOMAIN_DMA ||
++	    group->owner || gdev->reset_depth ||
++	    group->recovery_cnt != (gdev->terminal_blocked ? 1U : 0U) ||
++	    gdev->blocked != gdev->terminal_blocked)
++		return -EOPNOTSUPP;
++
++	ret = ops->terminal_dma_drain(dev, true);
++	if (ret)
++		return ret;
++	pci_clear_master(pdev);
++	if (pci_read_config_word(pdev, PCI_COMMAND, &command) ||
++	    command == U16_MAX || (command & PCI_COMMAND_MASTER))
++		return -EIO;
++
++	if (!gdev->terminal_blocked) {
++		ret = __iommu_group_alloc_blocking_domain(group);
++		if (ret)
++			return ret;
++		ret = __iommu_attach_device(group->blocking_domain, dev,
++					    group->domain);
++		if (ret)
++			return ret;
++		gdev->blocked = true;
++		gdev->terminal_blocked = true;
++		group->recovery_cnt++;
++	}
++
++	/* Failed drain keeps the block, but supplies no release receipt. */
++	ret = ops->terminal_dma_drain(dev, false);
++	if (ret)
++		return ret;
++	/* Refuse observed master re-enable or disappearance. This is a
++	 * postcheck, not a lifetime guarantee beyond terminal removal. */
++	if (pci_read_config_word(pdev, PCI_COMMAND, &command) ||
++	    command == U16_MAX || (command & PCI_COMMAND_MASTER))
++		return -EIO;
++	return 0;
++}
++EXPORT_SYMBOL_GPL(pci_dev_terminal_dma_block);
+ 
+ static int __group_device_cmp_dma_alias(struct pci_dev *dev, u16 alias,
+ 					void *data)
+@@ -4159,7 +4236,9 @@
+ 	if (WARN_ON(!gdev))
+ 		return;
+ 
+-	/* Unbalanced done() calls would underflow the counter */
++	if (gdev->terminal_blocked)
++		return;
++	/* Unbalanced done() calls would underflow the counter */
+ 	if (WARN_ON(gdev->reset_depth == 0))
+ 		return;
+ 	if (--gdev->reset_depth)
+diff --git a/drivers/iommu/intel/iommu.c b/drivers/iommu/intel/iommu.c
+--- a/drivers/iommu/intel/iommu.c
++++ b/drivers/iommu/intel/iommu.c
+@@ -2778,7 +2778,84 @@
+ 	info->domain = NULL;
+ }
+ 
+-static int blocking_domain_attach_dev(struct iommu_domain *domain,
++/* Legacy VT-d only: checked stages, no proof of QI lifetime or bounded wait. */
++static int intel_terminal_dma_ready(struct intel_iommu *iommu,
++                                    struct q_inval *qi)
++{
++	u32 gsts;
++
++	if (!qi || iommu->qi != qi)
++		return -EIO;
++	gsts = readl(iommu->reg + DMAR_GSTS_REG);
++	if (gsts == U32_MAX ||
++	    (gsts & (DMA_GSTS_TES | DMA_GSTS_QIES)) !=
++	    (DMA_GSTS_TES | DMA_GSTS_QIES))
++		return -EIO;
++	return 0;
++}
++
++static int intel_terminal_dma_context_absent(struct device_domain_info *info,
++                                             struct intel_iommu *iommu)
++{
++	struct context_entry *context;
++	bool present;
++
++	if (info->domain_attached || info->domain)
++		return -EBUSY;
++	spin_lock(&iommu->lock);
++	context = iommu_context_addr(iommu, info->bus, info->devfn, 0);
++	present = context && context_present(context);
++	spin_unlock(&iommu->lock);
++	return present ? -EIO : 0;
++}
++
++static int intel_terminal_dma_drain(struct device *dev, bool validate_only)
++{
++	struct device_domain_info *info;
++	struct intel_iommu *iommu;
++	struct q_inval *qi;
++	struct qi_desc desc = {};
++	int ret;
++
++	if (!dev_is_pci(dev) || dev_is_real_dma_subdevice(dev))
++		return -EOPNOTSUPP;
++	info = dev_iommu_priv_get(dev);
++	if (!info || !info->iommu)
++		return -ENODEV;
++	iommu = info->iommu;
++	qi = iommu->qi;
++	if (sm_supported(iommu) || info->ats_enabled || info->pasid_enabled ||
++	    info->pri_enabled || !qi || !cap_read_drain(iommu->cap) ||
++	    !cap_write_drain(iommu->cap))
++		return -EOPNOTSUPP;
++	ret = intel_terminal_dma_ready(iommu, qi);
++	if (ret || validate_only)
++		return ret;
++	ret = intel_terminal_dma_context_absent(info, iommu);
++	if (ret)
++		return ret;
++
++	/* Use one descriptor per submission: the legacy QI fault handler
++	 * associates IQE with the submission's first descriptor index. */
++	desc.qw0 = QI_CC_GRAN(DMA_CCMD_GLOBAL_INVL) | QI_CC_TYPE;
++	ret = qi_submit_sync(iommu, &desc, 1, 0);
++	if (ret)
++		return ret;
++	ret = intel_terminal_dma_ready(iommu, qi);
++	if (ret)
++		return ret;
++	ret = intel_terminal_dma_context_absent(info, iommu);
++	if (ret)
++		return ret;
++	qi_desc_iotlb(iommu, 0, 0, 0, DMA_TLB_GLOBAL_FLUSH, &desc);
++	ret = qi_submit_sync(iommu, &desc, 1, 0);
++	if (ret)
++		return ret;
++	ret = intel_terminal_dma_ready(iommu, qi);
++	return ret ? ret : intel_terminal_dma_context_absent(info, iommu);
++}
++
++static int blocking_domain_attach_dev(struct iommu_domain *domain,
+ 				      struct device *dev,
+ 				      struct iommu_domain *old)
+ {
+@@ -3944,7 +4021,8 @@
+ 	.enforce_cache_coherency = intel_iommu_enforce_cache_coherency_ss,
+ };
+ 
+-const struct iommu_ops intel_iommu_ops = {
++const struct iommu_ops intel_iommu_ops = {
++	.terminal_dma_drain	= intel_terminal_dma_drain,
+ 	.blocked_domain		= &blocking_domain,
+ 	.release_domain		= &blocking_domain,
+ 	.identity_domain	= &identity_domain,
+diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd.c b/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd.c
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd.c
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd.c
+@@ -30,7 +30,8 @@
+ #include "amdgpu_dma_buf.h"
+ #include <drm/ttm/ttm_tt.h>
+ #include <linux/module.h>
+-#include <linux/dma-buf.h>
++#include <linux/dma-buf.h>
++#include <linux/iommu.h>
+ #include "amdgpu_xgmi.h"
+ #include <uapi/linux/kfd_ioctl.h>
+ #include "amdgpu_ras.h"
+@@ -236,7 +237,18 @@
+ 	}
+ }
+ 
+-void amdgpu_amdkfd_device_fini_sw(struct amdgpu_device *adev)
++/* Restricted host-DMA receipt; not permission to release retained PDDs. */
++int amdgpu_amdkfd_terminal_dma_isolate(struct amdgpu_device *adev)
++{
++#if IS_ENABLED(CONFIG_HSA_AMD)
++	if (adev->kfd.dev &&
++	    READ_ONCE(adev->kfd.dev->gtt_retirement_uncertain))
++		return pci_dev_terminal_dma_block(adev->pdev);
++#endif
++	return -ENODATA;
++}
++
++void amdgpu_amdkfd_device_fini_sw(struct amdgpu_device *adev)
+ {
+ 	if (adev->kfd.dev) {
+ 		kgd2kfd_device_exit(adev->kfd.dev);
+diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd.h b/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd.h
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd.h
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd.h
+@@ -169,7 +169,8 @@
+ 			const void *ih_ring_entry);
+ void amdgpu_amdkfd_device_probe(struct amdgpu_device *adev);
+ void amdgpu_amdkfd_device_init(struct amdgpu_device *adev);
+-void amdgpu_amdkfd_device_fini_sw(struct amdgpu_device *adev);
++void amdgpu_amdkfd_device_fini_sw(struct amdgpu_device *adev);
++int amdgpu_amdkfd_terminal_dma_isolate(struct amdgpu_device *adev);
+ int amdgpu_amdkfd_check_and_lock_kfd(struct amdgpu_device *adev);
+ void amdgpu_amdkfd_unlock_kfd(struct amdgpu_device *adev);
+ int amdgpu_amdkfd_submit_ib(struct amdgpu_device *adev,
+diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_drv.c b/drivers/gpu/drm/amd/amdgpu/amdgpu_drv.c
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu_drv.c
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_drv.c
+@@ -2547,9 +2547,10 @@
+ amdgpu_pci_remove(struct pci_dev *pdev)
+ {
+ 	struct drm_device *dev = pci_get_drvdata(pdev);
+-	struct amdgpu_device *adev = drm_to_adev(dev);
+-
+-	amdgpu_ras_eeprom_check_and_recover(adev);
++	struct amdgpu_device *adev = drm_to_adev(dev);
++	int isolation;
++
++	amdgpu_ras_eeprom_check_and_recover(adev);
+ 	amdgpu_xcp_dev_unplug(adev);
+ 	amdgpu_gmc_prepare_nps_mode_change(adev);
+ 	drm_dev_unplug(dev);
+@@ -2560,9 +2561,17 @@
+ 		pm_runtime_dont_use_autosuspend(dev->dev);
+ 	}
+ 
+-	amdgpu_driver_unload_kms(dev);
+-
+-	amdgpu_discovery_sysfs_early_fini(pdev);
++	/* Attempt host DMA isolation before destructive parent operations.
++	 * Void PCI remove still cannot safely abort; no retained owner
++	 * release is authorized by this result alone. */
++	isolation = amdgpu_amdkfd_terminal_dma_isolate(adev);
++	if (isolation != -ENODATA)
++		dev_err(adev->dev, "KFD terminal host DMA block/drain rc=%d (not parent release)\n",
++			isolation);
++
++	amdgpu_driver_unload_kms(dev);
++
++	amdgpu_discovery_sysfs_early_fini(pdev);
+ 
+ 	/*
+ 	 * Flush any in flight DMA operations from device.

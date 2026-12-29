@@ -1,0 +1,38 @@
+{
+  "schema": "gfx803.native-owner-sdk-continuation-cpu.v1",
+  "date": "2026-12-15",
+  "source_head": "c3781915be67119e8aa133259e8af6c27fb88f90",
+  "scope": "CPU-only local fixture and original-context replay",
+  "source_replay": {
+    "backing_owner_hunks": 10,
+    "terminal_admission_hunks": 2,
+    "method": "exact context match and replacement in memory; not git apply or kernel compilation"
+  },
+  "backing_release": {
+    "result": "PASS",
+    "controls": [
+      "null owner",
+      "two distinct retained QI/backing allocations",
+      "repeated release",
+      "clean descriptor/status/object release"
+    ],
+    "leaf_bytes": 864,
+    "leaf_fnv1a": "0d969b93",
+    "fixture_blob": "1b0fe7c5146748a4c6800f21226aa0827eb22ab6",
+    "command": "cc -std=c11 -O2 -Wall -Wextra -Werror; direct fixture execution"
+  },
+  "loader": {
+    "passed": 4,
+    "total": 4,
+    "helper_blob": "dd6fae525ce558080cd4b092c44afa94199c4264",
+    "test_blob": "50ba947e9a3dde17b319eb8d80e695be4c3a35c0",
+    "scope": "exact owner, alias escape, missing/malformed, deleted mapping"
+  },
+  "source_hash_extension_test_written_not_run": true,
+  "restore_script_written_not_run": true,
+  "nix_available": false,
+  "native_build": false,
+  "physical_recovery": false,
+  "gpu_executed": false,
+  "release_admitted": false
+}

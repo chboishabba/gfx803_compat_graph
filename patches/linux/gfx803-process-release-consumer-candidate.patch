@@ -1,0 +1,266 @@
+Subject: [RFC CANDIDATE, NOT FOR DEPLOYMENT] KFD process release ownership
+
+Route healthy terminal USERPTR free through the paired HWS consumer. Preserve remaining IDR, process, PDD, DRM and VM ownership on failed unmap,
+fence or free. Consume the existing sticky GPUVM process disposition before signalling eviction. No physical device isolation, module lifetime or MMU backing
+containment asserted. Not in active series.
+
+diff --git a/drivers/gpu/drm/amd/amdkfd/kfd_process.c b/drivers/gpu/drm/amd/amdkfd/kfd_process.c
+--- a/drivers/gpu/drm/amd/amdkfd/kfd_process.c
++++ b/drivers/gpu/drm/amd/amdkfd/kfd_process.c
+@@ -1110,27 +1110,49 @@
+-static void kfd_process_device_free_bos(struct kfd_process_device *pdd)
+-{
+-	struct kfd_process *p = pdd->process;
+-	void *mem;
+-	int id;
+-	int i;
+-
+-	/*
+-	 * Remove all handles from idr and release appropriate
+-	 * local memory object
+-	 */
+-	idr_for_each_entry(&pdd->alloc_idr, mem, id) {
+-
+-		for (i = 0; i < p->n_pdds; i++) {
+-			struct kfd_process_device *peer_pdd = p->pdds[i];
+-
+-			if (!peer_pdd->drm_priv)
+-				continue;
+-			amdgpu_amdkfd_gpuvm_unmap_memory_from_gpu(
+-				peer_pdd->dev->adev, mem, peer_pdd->drm_priv);
+-		}
+-
+-		amdgpu_amdkfd_gpuvm_free_memory_of_gpu(pdd->dev->adev, mem,
+-						       pdd->drm_priv, NULL);
+-		kfd_process_device_remove_obj_handle(pdd, id);
+-	}
++static int kfd_process_device_free_bos(struct kfd_process_device *pdd)
++{
++	struct kfd_process *p = pdd->process;
++	void *mem;
++	int id;
++	int i, ret;
++
++	/*
++	 * Remove all handles from idr and release appropriate
++	 * local memory object
++	 */
++	idr_for_each_entry(&pdd->alloc_idr, mem, id) {
++		/* Exit uses the same physical release transaction, including
++		 * checked PTE removal, while the PDD is still owned. */
++		if (amdgpu_amdkfd_gpuvm_has_physical_pin(mem)) {
++			mutex_lock(&p->mutex);
++			ret = kfd_hws_free_userptr(pdd, mem, NULL);
++			mutex_unlock(&p->mutex);
++			if (ret)
++				return ret;
++			kfd_process_device_remove_obj_handle(pdd, id);
++			continue;
++		}
++
++		for (i = 0; i < p->n_pdds; i++) {
++			struct kfd_process_device *peer_pdd = p->pdds[i];
++
++			if (!peer_pdd->drm_priv)
++				continue;
++			if (amdgpu_amdkfd_bo_mapped_to_dev(peer_pdd->drm_priv, mem)) {
++				ret = amdgpu_amdkfd_gpuvm_unmap_memory_from_gpu(
++					peer_pdd->dev->adev, mem, peer_pdd->drm_priv);
++				if (ret)
++					return ret;
++			}
++			ret = amdgpu_amdkfd_gpuvm_sync_memory(peer_pdd->dev->adev,
++							mem, false);
++			if (ret)
++				return ret;
++		}
++
++		ret = amdgpu_amdkfd_gpuvm_free_memory_of_gpu(pdd->dev->adev, mem,
++						       pdd->drm_priv, NULL);
++		if (ret)
++			return ret;
++		kfd_process_device_remove_obj_handle(pdd, id);
++	}
++	return 0;
+ }
+@@ -1169,7 +1191,34 @@
+-static void kfd_process_free_outstanding_kfd_bos(struct kfd_process *p)
+-{
+-	int i;
+-
+-	for (i = 0; i < p->n_pdds; i++)
+-		kfd_process_device_free_bos(p->pdds[i]);
++static int kfd_process_free_outstanding_kfd_bos(struct kfd_process *p)
++{
++	int i, ret;
++
++	for (i = 0; i < p->n_pdds; i++) {
++		ret = kfd_process_device_free_bos(p->pdds[i]);
++		if (ret)
++			return ret;
++	}
++	return 0;
++}
++
++/* Retention is not physical containment; do not deploy this candidate
++ * until device, module, MMU and TTM lifetime contracts are closed.
++ */
++static bool kfd_process_release_uncertain(struct kfd_process *p)
++{
++	int i;
++
++	for (i = 0; i < p->n_pdds; i++) {
++		struct kfd_process_device *pdd = p->pdds[i];
++
++		if (READ_ONCE(pdd->dev->kfd->gtt_retirement_uncertain) ||
++		    (pdd->drm_priv &&
++		     KFD_GC_VERSION(pdd->dev) >= IP_VERSION(8, 0, 0) &&
++		     KFD_GC_VERSION(pdd->dev) < IP_VERSION(9, 0, 0) &&
++		     pdd->dev->dqm->sched_policy != KFD_SCHED_POLICY_NO_HWS &&
++		     (!pdd->already_dequeued || !kfd_hws_pdd_retired(pdd))) ||
++		    (pdd->drm_priv &&
++		     amdgpu_amdkfd_gpuvm_release_status(pdd->drm_priv)))
++			return true;
++	}
++	return false;
+ }
+@@ -1309,47 +1358,62 @@
+ 	struct kfd_process *p = container_of(work, struct kfd_process,
+ 					     release_work);
+ 	struct dma_fence *ef;
+-
+-	/*
+-	 * If GPU in reset, user queues may still running, wait for reset complete.
+-	 */
+-	kfd_process_wait_gpu_reset_complete(p);
+-
+-	/* Signal the eviction fence after user mode queues are
+-	 * destroyed. This allows any BOs to be freed without
+-	 * triggering pointless evictions or waiting for fences.
+-	 */
+-	synchronize_rcu();
+-	ef = rcu_access_pointer(p->ef);
+-	if (ef)
+-		dma_fence_signal(ef);
+-
+-	if (p->context_id != KFD_CONTEXT_ID_PRIMARY)
+-		kfd_process_free_id(p);
+-	else
+-		ida_destroy(&p->id_table);
+-
+-	kfd_debugfs_remove_process(p);
+-
+-	/*
+-	 * Remove the proc/sysfs entries before destroying PDDs. The removal path
+-	 * walks the PDD array and sysfs callbacks dereference PDD fields, so the
+-	 * backing data must remain valid until sysfs removal has completed.
+-	 */
+-	kfd_process_remove_sysfs(p);
+-
+-	kfd_process_kunmap_signal_bo(p);
+-	kfd_process_free_outstanding_kfd_bos(p);
+-	svm_range_list_fini(p);
+-
+-	kfd_process_destroy_pdds(p);
+-	dma_fence_put(ef);
+-
+-	kfd_event_free_process(p);
+-
+-	mutex_destroy(&p->mutex);
+-
+-	put_task_struct(p->lead_thread);
+-
+-	kfree(p);
++	int ret, i;
++
++	/*
++	 * If GPU in reset, user queues may still running, wait for reset complete.
++	 */
++	kfd_process_wait_gpu_reset_complete(p);
++
++	/* Remove external access to the refcount-zero process even if
++	 * the remaining ownership must be retained.
++	 */
++	kfd_debugfs_remove_process(p);
++	kfd_process_remove_sysfs(p);
++	if (kfd_process_release_uncertain(p)) {
++		ret = -EIO;
++		goto retain;
++	}
++
++	/* Signal the eviction fence after user mode queues are
++	 * destroyed. This allows any BOs to be freed without
++	 * triggering pointless evictions or waiting for fences.
++	 */
++	synchronize_rcu();
++	ef = rcu_access_pointer(p->ef);
++	if (ef)
++		dma_fence_signal(ef);
++
++	kfd_process_kunmap_signal_bo(p);
++	ret = kfd_process_free_outstanding_kfd_bos(p);
++	if (ret)
++		goto retain;
++
++	if (p->context_id != KFD_CONTEXT_ID_PRIMARY)
++		kfd_process_free_id(p);
++	else
++		ida_destroy(&p->id_table);
++
++	svm_range_list_fini(p);
++
++	kfd_process_destroy_pdds(p);
++	dma_fence_put(ef);
++
++	kfd_event_free_process(p);
++
++	mutex_destroy(&p->mutex);
++
++	put_task_struct(p->lead_thread);
++
++	kfree(p);
++	return;
++
++retain:
++	/* Do not destroy the remaining ID/PDD/DRM/VM/BO owners.
++	 * Successful earlier individual frees are not rolled back.
++	 */
++	for (i = 0; i < p->n_pdds; i++)
++		kfd_gtt_sa_retirement_uncertain(p->pdds[i]->dev, ret);
++	pr_err("KFD: retaining failed process release pasid=%u rc=%d\n",
++	       p->n_pdds ? p->pdds[0]->pasid : 0, ret);
+ }
+
+diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.c b/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.c
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.c
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.c
+@@ -1618,6 +1618,18 @@
+ 	}
+ }
+ 
++/* Called while the process still owns its DRM/VM object. A sticky
++ * GPUVM failure must stop the process release worker before it signals
++ * eviction or discards its handles. This is not a physical receipt.
++ */
++int amdgpu_amdkfd_gpuvm_release_status(void *drm_priv)
++{
++	struct amdgpu_vm *vm = drm_priv_to_vm(drm_priv);
++	struct amdkfd_process_info *info = vm->process_info;
++
++	return info ? READ_ONCE(info->gpuvm_retirement_error) : -EINVAL;
++}
++
+ uint64_t amdgpu_amdkfd_gpuvm_get_process_page_dir(void *drm_priv)
+ {
+ 	struct amdgpu_vm *avm = drm_priv_to_vm(drm_priv);
+diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd.h b/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd.h
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd.h
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd.h
+@@ -332,6 +332,7 @@
+ int amdgpu_amdkfd_gpuvm_unmap_memory_from_gpu(
+ 		struct amdgpu_device *adev, struct kgd_mem *mem, void *drm_priv);
+ int amdgpu_amdkfd_gpuvm_dmaunmap_mem(struct kgd_mem *mem, void *drm_priv);
++int amdgpu_amdkfd_gpuvm_release_status(void *drm_priv);
+ int amdgpu_amdkfd_gpuvm_sync_memory(
+ 		struct amdgpu_device *adev, struct kgd_mem *mem, bool intr);
+ int amdgpu_amdkfd_gpuvm_map_bo_to_kernel(struct kgd_mem *mem, void **kptr,

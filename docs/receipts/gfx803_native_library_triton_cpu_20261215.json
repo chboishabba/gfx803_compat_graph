@@ -1,0 +1,26 @@
+{
+  "schema": "gfx803.native-library-triton-local-cpu.v1",
+  "scope": "isolated exact mirrored Python adapter and regression test blobs, synthetic fixtures only",
+  "source_blobs": {
+    "scripts/gfx803_native_library_recipe.py": "f8bf38c6df7e837cc227690995370b1431e20ee6",
+    "scripts/gfx803_native_triton_recipe.py": "733cf6ea7db3bfdb926cd906270e19d5daf41aa4",
+    "tests/test_gfx803_native_library_triton.py": "56617fb3c76eadd940feed841a237607c8c094f1"
+  },
+  "test_command": "python -m unittest discover -s /tmp/gfx803-next/tests -v",
+  "passed": 6,
+  "skipped": 1,
+  "failed": 0,
+  "elapsed_seconds": 0.021,
+  "skipped_test": "test_exact_donor_recipes (exact donor checkout not supplied)",
+  "original_source_blobs_inspected_via_connector": true,
+  "original_source_patch_application": false,
+  "nix_evaluation": false,
+  "native_compilation": false,
+  "gpu_executed": false,
+  "physical_retirement_certified": false,
+  "release_admitted": false,
+  "limitations": [
+    "Local Git blob hashes match fetched repository blobs; source recipes examined via connector but full original checkout absent.",
+    "The tests cover synthetic shape/order/shell syntax and pin refusal; library ELF audit, native SGEMM branch, complete integration and Nix build not executed."
+  ]
+}

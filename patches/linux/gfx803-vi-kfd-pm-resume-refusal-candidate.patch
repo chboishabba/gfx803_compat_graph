@@ -1,0 +1,32 @@
+Subject: [RFC CANDIDATE, NOT FOR DEPLOYMENT] AMDGPU VI: refuse known KFD retirement debt at resume entry
+
+Requires gfx803-vi-kfd-pm-debt-refusal-candidate.patch. Preserve the
+existing retirement latch and process-suspension accounting. This is
+scoped refusal only, not rollback or a concurrent publication seal.
+Keep outside all ordered profiles pending native lifetime review.
+
+diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd.c b/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd.c
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd.c
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd.c
+@@ -270,6 +270,9 @@
+ int amdgpu_amdkfd_resume(struct amdgpu_device *adev, bool resume_proc)
+ {
+-	int r = 0;
++	int r = amdgpu_amdkfd_pm_retirement_check(adev);
++
++	if (r)
++		return r;
+ 
+ 	if (adev->kfd.dev) {
+ 		if (adev->in_s0ix)
+@@ -290,6 +293,9 @@
+ int amdgpu_amdkfd_resume_process(struct amdgpu_device *adev)
+ {
+-	int r = 0;
++	int r = amdgpu_amdkfd_pm_retirement_check(adev);
++
++	if (r)
++		return r;
+ 
+ 	if (adev->kfd.dev)
+ 		r = kgd2kfd_resume_process(adev->kfd.dev);

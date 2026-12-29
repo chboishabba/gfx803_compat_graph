@@ -1,0 +1,77 @@
+Subject: [RFC CANDIDATE, NOT FOR DEPLOYMENT] AMDGPU VI: refuse known KFD retirement debt at fallible PM entry
+
+Requires gfx803-integrated-kfd-retirement-rfc.patch. Use the existing KFD
+uncertainty latch; do not infer physical cessation or clear ownership.
+This is an entry check, not a concurrent seal, suspend rollback, or
+mandatory remove veto. Keep outside the qualification profiles pending
+native lifetime and PM callback review.
+
+diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd.c b/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd.c
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd.c
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd.c
+@@ -49,6 +49,20 @@
+ 
+ static bool kfd_initialized;
+ 
++/* Observe existing retirement debt at a fallible PM entry point.
++ * Caller must retain the normal device/KFD lifetime exclusion. A clear
++ * latch does not prove cessation or exclude a concurrent publisher.
++ */
++int amdgpu_amdkfd_pm_retirement_check(struct amdgpu_device *adev)
++{
++#if IS_ENABLED(CONFIG_HSA_AMD)
++	if (adev->family == AMDGPU_FAMILY_VI && !amdgpu_sriov_vf(adev) &&
++	    adev->kfd.dev && READ_ONCE(adev->kfd.dev->gtt_retirement_uncertain))
++		return -EBUSY;
++#endif
++	return 0;
++}
++
+ int amdgpu_amdkfd_init(void)
+ {
+ 	struct sysinfo si;
+diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd.h b/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd.h
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd.h
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd.h
+@@ -161,6 +161,7 @@
+ };
+ 
+ int amdgpu_amdkfd_init(void);
++int amdgpu_amdkfd_pm_retirement_check(struct amdgpu_device *adev);
+ void amdgpu_amdkfd_fini(void);
+ void amdgpu_amdkfd_teardown_processes(struct amdgpu_device *adev);
+ 
+diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_device.c b/drivers/gpu/drm/amd/amdgpu/amdgpu_device.c
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu_device.c
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_device.c
+@@ -4477,10 +4477,17 @@
+ 	if (dev->switch_power_state == DRM_SWITCH_POWER_OFF)
+ 		return 0;
+ 
++	r = amdgpu_amdkfd_pm_retirement_check(adev);
++	if (r)
++		return r;
++
+ 	/* Evict the majority of BOs before starting suspend sequence */
+ 	r = amdgpu_device_evict_resources(adev);
+ 	if (r)
+ 		return r;
++	r = amdgpu_amdkfd_pm_retirement_check(adev);
++	if (r)
++		return r;
+ 
+ 	flush_delayed_work(&adev->gfx.gfx_off_delay_work);
+ 
+@@ -4537,8 +4544,12 @@
+ 	if (dev->switch_power_state == DRM_SWITCH_POWER_OFF)
+ 		return 0;
+ 
++	r = amdgpu_amdkfd_pm_retirement_check(adev);
++	if (r)
++		return r;
++
+ 	adev->in_suspend = true;
+ 
+ 	if (amdgpu_sriov_vf(adev)) {
+ 		if (!adev->in_runpm)
+ 			amdgpu_amdkfd_suspend_process(adev);

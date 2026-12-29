@@ -1,0 +1,74 @@
+{
+  "build_id": "a25872a9e22dc4cd4a2ebb9a49170caa56dcd54c",
+  "causal_repair_proven": false,
+  "debug_sha256": null,
+  "elf_sha256": "0580ed99c59877b82218f842bbbc3625ee5e3b1230d0290176b016cc51bb445b",
+  "gpu_executed": false,
+  "historical_shader_identified": false,
+  "physical_retirement_certified": false,
+  "points": {
+    "callee": {
+      "file_offset": "0x97c610",
+      "runtime_address": "0x7f446ac4a610",
+      "symbol_lines": [
+        "vk_icdGetPhysicalDeviceProcAddr",
+        "??:?"
+      ],
+      "virtual_address": "0x97c610"
+    },
+    "fault": {
+      "file_offset": "0x192966",
+      "runtime_address": "0x7f446a460966",
+      "symbol_lines": [
+        "vk_icdGetInstanceProcAddr",
+        "??:?"
+      ],
+      "virtual_address": "0x192966"
+    },
+    "frame_1_return": {
+      "file_offset": "0x174b2f",
+      "runtime_address": "0x7f446a442b2f",
+      "symbol_lines": [
+        "vk_icdGetInstanceProcAddr",
+        "??:?"
+      ],
+      "virtual_address": "0x174b2f"
+    },
+    "frame_2_return": {
+      "file_offset": "0x174ffb",
+      "runtime_address": "0x7f446a442ffb",
+      "symbol_lines": [
+        "vk_icdGetInstanceProcAddr",
+        "??:?"
+      ],
+      "virtual_address": "0x174ffb"
+    },
+    "frame_3_return": {
+      "file_offset": "0x1752d9",
+      "runtime_address": "0x7f446a4432d9",
+      "symbol_lines": [
+        "vk_icdGetInstanceProcAddr",
+        "??:?"
+      ],
+      "virtual_address": "0x1752d9"
+    },
+    "frame_4_return": {
+      "file_offset": "0x175563",
+      "runtime_address": "0x7f446a443563",
+      "symbol_lines": [
+        "vk_icdGetInstanceProcAddr",
+        "??:?"
+      ],
+      "virtual_address": "0x175563"
+    },
+    "preceding_call": {
+      "file_offset": "0x192960",
+      "runtime_address": "0x7f446a460960",
+      "symbol_lines": [
+        "vk_icdGetInstanceProcAddr",
+        "??:?"
+      ],
+      "virtual_address": "0x192960"
+    }
+  }
+}

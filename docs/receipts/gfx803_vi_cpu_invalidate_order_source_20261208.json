@@ -1,0 +1,15 @@
+{
+  "schema": "gfx803.vi-cpu-invalidate-order-source.v1",
+  "parent": "ad00995d5cd05a23a0f4f3f8e83ad3c9eeb56d86",
+  "donor_blob": "64ebedc595b5005bd32963d3d9513b27e1031849",
+  "reference": "torvalds/linux:v7.3",
+  "historical_commit": "3a01fd367e09ebf05d75a000407364e7ebe2b678",
+  "hunks": 2,
+  "cpu_writer_sites": 2,
+  "context_replay_pass": true,
+  "compiled": false,
+  "all_writer_exclusion": false,
+  "physical_retirement_certified": false,
+  "terminal_containment": false,
+  "same_boot_admitted": false
+}

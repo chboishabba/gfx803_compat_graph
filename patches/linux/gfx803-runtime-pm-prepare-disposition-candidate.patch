@@ -1,0 +1,50 @@
+Subject: [RFC CANDIDATE, NOT FOR DEPLOYMENT] AMDGPU: restore runtime PM bookkeeping on prepare failure
+
+Preserve the original runtime transition bookkeeping if preparation fails,
+including refusal by the separate VI KFD retirement debt guard. Do not
+pretend that prepare callbacks were rolled back or that hardware ceased.
+The subsequent suspend error path is intentionally unchanged: it requires
+its own partial-suspend disposition. Outside qualification profiles.
+
+diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_drv.c b/drivers/gpu/drm/amd/amdgpu/amdgpu_drv.c
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu_drv.c
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_drv.c
+@@ -2864,6 +2864,9 @@
+ 	struct drm_device *drm_dev = pci_get_drvdata(pdev);
+ 	struct amdgpu_device *adev = drm_to_adev(drm_dev);
+ 	int ret, i;
++	bool old_in_runpm;
++	typeof(drm_dev->switch_power_state) old_switch_power_state;
++	typeof(adev->mp1_state) old_mp1_state;
+ 
+ 	ret = amdgpu_pmops_runtime_checks(dev);
+ 	if (ret)
+@@ -2881,6 +2884,9 @@
+ 		}
+ 	}
+ 
++	old_in_runpm = adev->in_runpm;
++	old_switch_power_state = drm_dev->switch_power_state;
++	old_mp1_state = adev->mp1_state;
+ 	adev->in_runpm = true;
+ 	if (adev->pm.rpm_mode == AMDGPU_RUNPM_PX)
+ 		drm_dev->switch_power_state = DRM_SWITCH_POWER_CHANGING;
+@@ -2895,8 +2901,17 @@
+ 		adev->mp1_state = PP_MP1_STATE_UNLOAD;
+ 
+ 	ret = amdgpu_device_prepare(drm_dev);
+-	if (ret)
++	if (ret) {
++		/* Undo only bookkeeping established here. This is not
++		 * rollback of prepare callbacks or a retirement witness.
++		 */
++		adev->in_runpm = old_in_runpm;
++		if (adev->pm.rpm_mode == AMDGPU_RUNPM_PX)
++			drm_dev->switch_power_state = old_switch_power_state;
++		if (adev->pm.rpm_mode == AMDGPU_RUNPM_BOCO)
++			adev->mp1_state = old_mp1_state;
+ 		return ret;
++	}
+ 	ret = amdgpu_device_suspend(drm_dev, false);
+ 	if (ret) {
+ 		adev->in_runpm = false;

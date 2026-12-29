@@ -1,0 +1,21 @@
+@startuml
+skinparam monochrome true
+skinparam shadowing false
+start
+:Validate original device, context and domain;
+:Close publication under retained ownership;
+:Run checked context invalidation and host drain;
+:Recheck original identity and admission seal;
+if (All local checks succeeded?) then (yes)
+  :Invoke ordinary detach;
+  :Check final status separately;
+else (no)
+  :Return error without invoking detach;
+endif
+note right
+  Original reference survives the checked steps.
+  Durable failure ownership and real hardware
+  completion remain unqualified.
+end note
+stop
+@enduml

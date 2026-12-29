@@ -1,0 +1,96 @@
+Subject: [RFC CANDIDATE, NOT FOR DEPLOYMENT] VI KFD: retain unresolved process/BO ownership instead of freeing
+
+After gfx803-vi-kfd-dqm-publication-gate-candidate.patch.
+Reuses the existing KFD release-retention principle for sticky VI
+userptr debt, without taking a physical release shortcut. Destructive
+GPUVM unmap, DMA unmap and BO free refuse at entry. Process release
+removes external debug/sysfs surfaces then retains the process, PDD,
+DRM files, allocation IDs and BOs. The parent device may still be
+removed and the MM may revoke pages: this is not independent physical
+containment, successful kernel recovery or safe for deployment.
+
+diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.c b/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.c
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.c
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.c
+@@ -1934,9 +1934,13 @@
+ 	struct bo_vm_reservation_context ctx;
+ 	unsigned int mapped_to_gpu_memory;
+ 	int ret;
+-	bool is_imported = false;
+-
+-	mutex_lock(&mem->lock);
++	bool is_imported = false;
++
++	/* Never release a BO while process-wide VI userptr translation
++	 * lifetime is unresolved. Keep the original GEM handle and DMA map. */
++	if (amdgpu_amdkfd_gpuvm_userptr_halted(process_info))
++		return -EBUSY;
++	mutex_lock(&mem->lock);
+ 
+ 	mapped_to_gpu_memory = mem->mapped_to_gpu_memory;
+ 	is_imported = mem->is_imported;
+@@ -2165,11 +2169,13 @@
+ 	struct amdgpu_vm *vm;
+ 	int ret;
+ 
+-	vm = drm_priv_to_vm(drm_priv);
+-
+-	mutex_lock(&mem->lock);
+-
+-	ret = amdgpu_bo_reserve(mem->bo, true);
++	if (amdgpu_amdkfd_gpuvm_userptr_halted(mem->process_info))
++		return -EBUSY;
++	vm = drm_priv_to_vm(drm_priv);
++
++	mutex_lock(&mem->lock);
++
++	ret = amdgpu_bo_reserve(mem->bo, true);
+ 	if (ret)
+ 		goto out;
+ 
+@@ -2197,11 +2203,13 @@
+ 	unsigned long bo_size = mem->bo->tbo.base.size;
+ 	struct kfd_mem_attachment *entry;
+ 	struct bo_vm_reservation_context ctx;
+-	int ret;
+-
+-	mutex_lock(&mem->lock);
+-
+-	ret = reserve_bo_and_cond_vms(mem, avm, BO_VM_MAPPED, &ctx);
++	int ret;
++
++	if (amdgpu_amdkfd_gpuvm_userptr_halted(mem->process_info))
++		return -EBUSY;
++	mutex_lock(&mem->lock);
++
++	ret = reserve_bo_and_cond_vms(mem, avm, BO_VM_MAPPED, &ctx);
+ 	if (unlikely(ret))
+ 		goto out;
+ 	/* If no VMs were reserved, it means the BO wasn't actually mapped */
+diff --git a/drivers/gpu/drm/amd/amdkfd/kfd_process.c b/drivers/gpu/drm/amd/amdkfd/kfd_process.c
+--- a/drivers/gpu/drm/amd/amdkfd/kfd_process.c
++++ b/drivers/gpu/drm/amd/amdkfd/kfd_process.c
+@@ -1313,9 +1313,20 @@
+ 	/*
+ 	 * If GPU in reset, user queues may still running, wait for reset complete.
+ 	 */
+-	kfd_process_wait_gpu_reset_complete(p);
+-
+-	/* Signal the eviction fence after user mode queues are
++	kfd_process_wait_gpu_reset_complete(p);
++
++	/* Preserve the native KFD process/PDD/DRM/BO owner graph when VI
++	 * userptr physical retirement remains uncertain. The PCI parent
++	 * teardown boundary is not protected by this process-local hold. */
++	if (amdgpu_amdkfd_gpuvm_userptr_halted(p->kgd_process_info)) {
++		kfd_debugfs_remove_process(p);
++		kfd_process_remove_sysfs(p);
++		pr_err("KFD: retaining uncertain VI userptr process pasid=%u\n",
++		       p->pasid);
++		return;
++	}
++
++	/* Signal the eviction fence after user mode queues are
+ 	 * destroyed. This allows any BOs to be freed without
+ 	 * triggering pointless evictions or waiting for fences.
+ 	 */

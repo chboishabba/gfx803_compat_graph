@@ -1,0 +1,1250 @@
+Dec 30 01:15:01.735442 cachy-lambo warp-svc[872]: 2026-12-29T15:15:01.735Z DEBUG actor_connectivity::connectivity: Routes changed: 3 in the last 30 seconds
+Dec 30 01:15:02.745189 cachy-lambo warp-svc[872]: 2026-12-29T15:15:02.745Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=30.655µs
+Dec 30 01:15:05.747045 cachy-lambo warp-svc[872]: 2026-12-29T15:15:05.747Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=2.209188ms
+Dec 30 01:15:08.744896 cachy-lambo warp-svc[872]: 2026-12-29T15:15:08.744Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=26.945µs
+Dec 30 01:15:11.744563 cachy-lambo warp-svc[872]: 2026-12-29T15:15:11.744Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=22.808µs
+Dec 30 01:15:14.744863 cachy-lambo warp-svc[872]: 2026-12-29T15:15:14.744Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=23.123µs
+Dec 30 01:15:17.744487 cachy-lambo warp-svc[872]: 2026-12-29T15:15:17.744Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=24.121µs
+Dec 30 01:15:20.745023 cachy-lambo warp-svc[872]: 2026-12-29T15:15:20.744Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=22.215µs
+Dec 30 01:15:23.099841 cachy-lambo run_colab_mcp_daemon.sh[2998]: INFO:     127.0.0.1:49034 - "POST /mcp HTTP/1.1" 200 OK
+Dec 30 01:15:23.117640 cachy-lambo run_colab_mcp_daemon.sh[2998]: INFO:     127.0.0.1:49034 - "POST /mcp HTTP/1.1" 202 Accepted
+Dec 30 01:15:23.140214 cachy-lambo run_colab_mcp_daemon.sh[2998]: INFO:     127.0.0.1:49034 - "GET /mcp HTTP/1.1" 200 OK
+Dec 30 01:15:23.155678 cachy-lambo run_colab_mcp_daemon.sh[2998]: INFO:     127.0.0.1:49036 - "POST /mcp HTTP/1.1" 200 OK
+Dec 30 01:15:23.745654 cachy-lambo warp-svc[872]: 2026-12-29T15:15:23.745Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=51.366µs
+Dec 30 01:15:26.745358 cachy-lambo warp-svc[872]: 2026-12-29T15:15:26.745Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=23.536µs
+Dec 30 01:15:27.074702 cachy-lambo run_colab_mcp_daemon.sh[2998]: INFO:     127.0.0.1:49036 - "DELETE /mcp HTTP/1.1" 200 OK
+Dec 30 01:15:29.337968 cachy-lambo warp-svc[872]: 2026-12-29T15:15:29.337Z DEBUG route-change: Routes changed:
+Dec 30 01:15:29.337968 cachy-lambo warp-svc[872]: NewNeighbour; Destination: fdaa:56ae:cb6d:1::1;
+Dec 30 01:15:29.745565 cachy-lambo warp-svc[872]: 2026-12-29T15:15:29.745Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=31.043µs
+Dec 30 01:15:31.734513 cachy-lambo warp-svc[872]: 2026-12-29T15:15:31.734Z DEBUG actor_connectivity::connectivity: Routes changed: 1 in the last 30 seconds
+Dec 30 01:15:32.744758 cachy-lambo warp-svc[872]: 2026-12-29T15:15:32.744Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=21.833µs
+Dec 30 01:15:35.744778 cachy-lambo warp-svc[872]: 2026-12-29T15:15:35.744Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=21.498µs
+Dec 30 01:15:37.524663 cachy-lambo warp-svc[872]: 2026-12-29T15:15:37.524Z DEBUG route-change: Routes changed:
+Dec 30 01:15:37.524663 cachy-lambo warp-svc[872]: NewNeighbour; Destination: fdaa:56ae:cb6d:1::1;
+Dec 30 01:15:37.529760 cachy-lambo warp-svc[872]: 2026-12-29T15:15:37.529Z DEBUG route-change: Routes changed:
+Dec 30 01:15:37.529760 cachy-lambo warp-svc[872]: NewNeighbour; Destination: fdaa:56ae:cb6d:1::1;
+Dec 30 01:15:38.744652 cachy-lambo warp-svc[872]: 2026-12-29T15:15:38.744Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=18.762µs
+Dec 30 01:15:41.745105 cachy-lambo warp-svc[872]: 2026-12-29T15:15:41.745Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=27.634µs
+Dec 30 01:15:42.279714 cachy-lambo foreground_booster[3074]: Checking active tasks
+Dec 30 01:15:42.279787 cachy-lambo foreground_booster[3074]: No active task found
+Dec 30 01:15:42.279796 cachy-lambo foreground_booster[3074]: Checking active tasks
+Dec 30 01:15:42.279819 cachy-lambo foreground_booster[3074]: No active task found
+Dec 30 01:15:42.279908 cachy-lambo foreground_booster[3074]: Checking active tasks
+Dec 30 01:15:42.279929 cachy-lambo foreground_booster[3074]: Switching from "t3code" to "com.mitchellh.ghostty"
+Dec 30 01:15:42.281058 cachy-lambo foreground_booster[3074]: Previous  systemd  app focused: "app-com.mitchellh.ghostty.service" , appid = "com.mitchellh.ghostty" , pid = 3380
+Dec 30 01:15:42.281071 cachy-lambo foreground_booster[3074]: resetting "app-com.t3tools.T3Code-1715694.scope" weight to default
+Dec 30 01:15:42.283165 cachy-lambo foreground_booster[3074]: setting "app-com.mitchellh.ghostty.service" weight to 100 times normal weight
+Dec 30 01:15:42.283297 cachy-lambo foreground_booster[3074]: Checking active tasks
+Dec 30 01:15:42.283326 cachy-lambo foreground_booster[3074]: SAME PID "com.mitchellh.ghostty"
+Dec 30 01:15:44.744823 cachy-lambo warp-svc[872]: 2026-12-29T15:15:44.744Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=35.744µs
+Dec 30 01:15:47.174123 cachy-lambo foreground_booster[3074]: Checking active tasks
+Dec 30 01:15:47.174149 cachy-lambo foreground_booster[3074]: No active task found
+Dec 30 01:15:47.174159 cachy-lambo foreground_booster[3074]: Checking active tasks
+Dec 30 01:15:47.174174 cachy-lambo foreground_booster[3074]: No active task found
+Dec 30 01:15:47.174223 cachy-lambo foreground_booster[3074]: Checking active tasks
+Dec 30 01:15:47.174238 cachy-lambo foreground_booster[3074]: Switching from "com.mitchellh.ghostty" to "t3code"
+Dec 30 01:15:47.174248 cachy-lambo foreground_booster[3074]: Previous  systemd  app focused: "app-com.t3tools.T3Code-1715694.scope" , appid = "t3code" , pid = 1715694
+Dec 30 01:15:47.174254 cachy-lambo foreground_booster[3074]: resetting "app-com.mitchellh.ghostty.service" weight to default
+Dec 30 01:15:47.174374 cachy-lambo foreground_booster[3074]: setting "app-com.t3tools.T3Code-1715694.scope" weight to 100 times normal weight
+Dec 30 01:15:47.174444 cachy-lambo foreground_booster[3074]: Checking active tasks
+Dec 30 01:15:47.174461 cachy-lambo foreground_booster[3074]: SAME PID "t3code"
+Dec 30 01:15:47.745181 cachy-lambo warp-svc[872]: 2026-12-29T15:15:47.745Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=30.76µs
+Dec 30 01:15:50.745195 cachy-lambo warp-svc[872]: 2026-12-29T15:15:50.745Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=68.063µs
+Dec 30 01:15:53.744709 cachy-lambo warp-svc[872]: 2026-12-29T15:15:53.744Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=40.167µs
+Dec 30 01:15:56.745012 cachy-lambo warp-svc[872]: 2026-12-29T15:15:56.744Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=22.581µs
+Dec 30 01:15:59.745541 cachy-lambo warp-svc[872]: 2026-12-29T15:15:59.745Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=25.771µs
+Dec 30 01:16:01.734960 cachy-lambo warp-svc[872]: 2026-12-29T15:16:01.734Z DEBUG actor_connectivity::connectivity: Routes changed: 2 in the last 30 seconds
+Dec 30 01:16:02.744830 cachy-lambo warp-svc[872]: 2026-12-29T15:16:02.744Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=28.554µs
+Dec 30 01:16:05.744859 cachy-lambo warp-svc[872]: 2026-12-29T15:16:05.744Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=25.969µs
+Dec 30 01:16:07.526637 cachy-lambo wireplumber[3009]: wp-event-dispatcher: <WpAsyncEventHook:0x55578961e440> failed: <WpSiStandardLink:0x555789a58290> link failed: 1 of 1 PipeWire links failed to activate
+Dec 30 01:16:08.744712 cachy-lambo warp-svc[872]: 2026-12-29T15:16:08.744Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=22.673µs
+Dec 30 01:16:10.299609 cachy-lambo warp-svc[872]: 2026-12-29T15:16:10.299Z DEBUG route-change: Routes changed:
+Dec 30 01:16:10.299609 cachy-lambo warp-svc[872]: NewNeighbour; Destination: fdaa:56ae:cb6d:1::1;
+Dec 30 01:16:11.744799 cachy-lambo warp-svc[872]: 2026-12-29T15:16:11.744Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=33.418µs
+Dec 30 01:16:14.744873 cachy-lambo warp-svc[872]: 2026-12-29T15:16:14.744Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=19.351µs
+Dec 30 01:16:16.948565 cachy-lambo warp-svc[872]: 2026-12-29T15:16:16.948Z DEBUG route-change: Routes changed:
+Dec 30 01:16:16.948565 cachy-lambo warp-svc[872]: NewNeighbour; Destination: fdaa:56ae:cb6d:1::1;
+Dec 30 01:16:16.953250 cachy-lambo warp-svc[872]: 2026-12-29T15:16:16.953Z DEBUG route-change: Routes changed:
+Dec 30 01:16:16.953250 cachy-lambo warp-svc[872]: NewNeighbour; Destination: fdaa:56ae:cb6d:1::1;
+Dec 30 01:16:17.744687 cachy-lambo warp-svc[872]: 2026-12-29T15:16:17.744Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=19.905µs
+Dec 30 01:16:20.744610 cachy-lambo warp-svc[872]: 2026-12-29T15:16:20.744Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=22.504µs
+Dec 30 01:16:23.744630 cachy-lambo warp-svc[872]: 2026-12-29T15:16:23.744Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=19.893µs
+Dec 30 01:16:26.744598 cachy-lambo warp-svc[872]: 2026-12-29T15:16:26.744Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=21.871µs
+Dec 30 01:16:29.744808 cachy-lambo warp-svc[872]: 2026-12-29T15:16:29.744Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=23.975µs
+Dec 30 01:16:31.734628 cachy-lambo warp-svc[872]: 2026-12-29T15:16:31.734Z DEBUG actor_connectivity::connectivity: Routes changed: 3 in the last 30 seconds
+Dec 30 01:16:32.744830 cachy-lambo warp-svc[872]: 2026-12-29T15:16:32.744Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=22.245µs
+Dec 30 01:16:35.745322 cachy-lambo warp-svc[872]: 2026-12-29T15:16:35.745Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=23.432µs
+Dec 30 01:16:38.744970 cachy-lambo warp-svc[872]: 2026-12-29T15:16:38.744Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=25.746µs
+Dec 30 01:16:40.497649 cachy-lambo warp-svc[872]: 2026-12-29T15:16:40.497Z DEBUG upload_stats{context="timer"}: actor_statistics::handler: Starting to upload stats
+Dec 30 01:16:40.498155 cachy-lambo warp-svc[872]: 2026-12-29T15:16:40.498Z  WARN upload_stats{context="timer"}: actor_statistics::handler: Skipped uploading aggregate stats because registration was none!
+Dec 30 01:16:40.498901 cachy-lambo warp-svc[872]: 2026-12-29T15:16:40.498Z  INFO upload_stats{context="timer"}: actor_statistics::handler: close time.busy=602µs time.idle=5.82ms
+Dec 30 01:16:41.745325 cachy-lambo warp-svc[872]: 2026-12-29T15:16:41.745Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=29.524µs
+Dec 30 01:16:44.744971 cachy-lambo warp-svc[872]: 2026-12-29T15:16:44.744Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=20.512µs
+Dec 30 01:16:47.745182 cachy-lambo warp-svc[872]: 2026-12-29T15:16:47.745Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=22.359µs
+Dec 30 01:16:50.745207 cachy-lambo warp-svc[872]: 2026-12-29T15:16:50.745Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=21.677µs
+Dec 30 01:16:51.252604 cachy-lambo warp-svc[872]: 2026-12-29T15:16:51.252Z DEBUG route-change: Routes changed:
+Dec 30 01:16:51.252604 cachy-lambo warp-svc[872]: NewNeighbour; Destination: fdaa:56ae:cb6d:1::1;
+Dec 30 01:16:52.627022 cachy-lambo run_colab_mcp_daemon.sh[2998]: INFO:     127.0.0.1:53586 - "POST /mcp HTTP/1.1" 200 OK
+Dec 30 01:16:52.637336 cachy-lambo run_colab_mcp_daemon.sh[2998]: INFO:     127.0.0.1:53586 - "POST /mcp HTTP/1.1" 202 Accepted
+Dec 30 01:16:52.640936 cachy-lambo run_colab_mcp_daemon.sh[2998]: INFO:     127.0.0.1:53586 - "GET /mcp HTTP/1.1" 200 OK
+Dec 30 01:16:52.644747 cachy-lambo run_colab_mcp_daemon.sh[2998]: INFO:     127.0.0.1:53598 - "POST /mcp HTTP/1.1" 200 OK
+Dec 30 01:16:53.744764 cachy-lambo warp-svc[872]: 2026-12-29T15:16:53.744Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=33.559µs
+Dec 30 01:16:56.077482 cachy-lambo run_colab_mcp_daemon.sh[2998]: INFO:     127.0.0.1:53598 - "DELETE /mcp HTTP/1.1" 200 OK
+Dec 30 01:16:56.744614 cachy-lambo warp-svc[872]: 2026-12-29T15:16:56.744Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=23.021µs
+Dec 30 01:16:57.700080 cachy-lambo run_colab_mcp_daemon.sh[2998]: INFO:     127.0.0.1:35800 - "POST /mcp HTTP/1.1" 200 OK
+Dec 30 01:16:57.708006 cachy-lambo run_colab_mcp_daemon.sh[2998]: INFO:     127.0.0.1:35800 - "POST /mcp HTTP/1.1" 202 Accepted
+Dec 30 01:16:57.709883 cachy-lambo run_colab_mcp_daemon.sh[2998]: INFO:     127.0.0.1:35800 - "GET /mcp HTTP/1.1" 200 OK
+Dec 30 01:16:57.715695 cachy-lambo run_colab_mcp_daemon.sh[2998]: INFO:     127.0.0.1:35808 - "POST /mcp HTTP/1.1" 200 OK
+Dec 30 01:16:57.805851 cachy-lambo warp-svc[872]: 2026-12-29T15:16:57.805Z DEBUG collect_device_state: actor_device_state::collector: close time.busy=26.0µs time.idle=1.20ms
+Dec 30 01:16:58.420562 cachy-lambo warp-svc[872]: 2026-12-29T15:16:58.420Z DEBUG route-change: Routes changed:
+Dec 30 01:16:58.420562 cachy-lambo warp-svc[872]: NewNeighbour; Destination: fdaa:56ae:cb6d:1::1;
+Dec 30 01:16:58.435642 cachy-lambo warp-svc[872]: 2026-12-29T15:16:58.435Z DEBUG route-change: Routes changed:
+Dec 30 01:16:58.435642 cachy-lambo warp-svc[872]: NewNeighbour; Destination: fdaa:56ae:cb6d:1::1;
+Dec 30 01:16:59.744971 cachy-lambo warp-svc[872]: 2026-12-29T15:16:59.744Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=40.869µs
+Dec 30 01:17:01.734782 cachy-lambo warp-svc[872]: 2026-12-29T15:17:01.734Z DEBUG actor_connectivity::connectivity: Routes changed: 3 in the last 30 seconds
+Dec 30 01:17:02.745110 cachy-lambo warp-svc[872]: 2026-12-29T15:17:02.745Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=25.569µs
+Dec 30 01:17:05.745496 cachy-lambo warp-svc[872]: 2026-12-29T15:17:05.745Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=34.293µs
+Dec 30 01:17:08.744677 cachy-lambo warp-svc[872]: 2026-12-29T15:17:08.744Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=22.492µs
+Dec 30 01:17:11.361872 cachy-lambo run_colab_mcp_daemon.sh[2998]: INFO:     127.0.0.1:34454 - "POST /mcp HTTP/1.1" 200 OK
+Dec 30 01:17:11.425837 cachy-lambo run_colab_mcp_daemon.sh[2998]: INFO:     127.0.0.1:34454 - "POST /mcp HTTP/1.1" 202 Accepted
+Dec 30 01:17:11.431600 cachy-lambo run_colab_mcp_daemon.sh[2998]: INFO:     127.0.0.1:34454 - "GET /mcp HTTP/1.1" 200 OK
+Dec 30 01:17:11.457891 cachy-lambo run_colab_mcp_daemon.sh[2998]: INFO:     127.0.0.1:34464 - "POST /mcp HTTP/1.1" 200 OK
+Dec 30 01:17:11.779866 cachy-lambo warp-svc[872]: 2026-12-29T15:17:11.778Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=32.411575ms
+Dec 30 01:17:14.636708 cachy-lambo foreground_booster[3074]: Checking active tasks
+Dec 30 01:17:14.636775 cachy-lambo foreground_booster[3074]: No active task found
+Dec 30 01:17:14.636783 cachy-lambo foreground_booster[3074]: Checking active tasks
+Dec 30 01:17:14.636795 cachy-lambo foreground_booster[3074]: No active task found
+Dec 30 01:17:14.637869 cachy-lambo foreground_booster[3074]: Checking active tasks
+Dec 30 01:17:14.643037 cachy-lambo foreground_booster[3074]: Switching from "t3code" to "com.mitchellh.ghostty"
+Dec 30 01:17:14.645176 cachy-lambo foreground_booster[3074]: Previous  systemd  app focused: "app-com.mitchellh.ghostty.service" , appid = "com.mitchellh.ghostty" , pid = 3380
+Dec 30 01:17:14.645238 cachy-lambo foreground_booster[3074]: resetting "app-com.t3tools.T3Code-1715694.scope" weight to default
+Dec 30 01:17:14.650943 cachy-lambo foreground_booster[3074]: setting "app-com.mitchellh.ghostty.service" weight to 100 times normal weight
+Dec 30 01:17:14.651116 cachy-lambo foreground_booster[3074]: Checking active tasks
+Dec 30 01:17:14.651144 cachy-lambo foreground_booster[3074]: SAME PID "com.mitchellh.ghostty"
+Dec 30 01:17:14.744723 cachy-lambo warp-svc[872]: 2026-12-29T15:17:14.744Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=29.782µs
+Dec 30 01:17:17.744926 cachy-lambo warp-svc[872]: 2026-12-29T15:17:17.744Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=25.829µs
+Dec 30 01:17:17.921213 cachy-lambo foreground_booster[3074]: Checking active tasks
+Dec 30 01:17:17.922144 cachy-lambo foreground_booster[3074]: No active task found
+Dec 30 01:17:17.922518 cachy-lambo foreground_booster[3074]: Checking active tasks
+Dec 30 01:17:17.922905 cachy-lambo foreground_booster[3074]: No active task found
+Dec 30 01:17:17.923486 cachy-lambo foreground_booster[3074]: Checking active tasks
+Dec 30 01:17:17.923574 cachy-lambo foreground_booster[3074]: Switching from "com.mitchellh.ghostty" to "firefox"
+Dec 30 01:17:17.923619 cachy-lambo foreground_booster[3074]: Previous  systemd  app focused: "app-firefox@98eff41fdec34836af1a25fdc7ec1b71.service" , appid = "firefox" , pid = 3694889
+Dec 30 01:17:17.923627 cachy-lambo foreground_booster[3074]: resetting "app-com.mitchellh.ghostty.service" weight to default
+Dec 30 01:17:17.924183 cachy-lambo foreground_booster[3074]: setting "app-firefox@98eff41fdec34836af1a25fdc7ec1b71.service" weight to 100 times normal weight
+Dec 30 01:17:17.924397 cachy-lambo foreground_booster[3074]: Checking active tasks
+Dec 30 01:17:17.924417 cachy-lambo foreground_booster[3074]: SAME PID "firefox"
+Dec 30 01:17:18.049732 cachy-lambo run_colab_mcp_daemon.sh[2998]: INFO:     127.0.0.1:57714 - "DELETE /mcp HTTP/1.1" 200 OK
+Dec 30 01:17:20.745141 cachy-lambo warp-svc[872]: 2026-12-29T15:17:20.745Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=41.239µs
+Dec 30 01:17:23.745364 cachy-lambo warp-svc[872]: 2026-12-29T15:17:23.745Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=53.641µs
+Dec 30 01:17:26.008273 cachy-lambo foreground_booster[3074]: Checking active tasks
+Dec 30 01:17:26.008312 cachy-lambo foreground_booster[3074]: No active task found
+Dec 30 01:17:26.008318 cachy-lambo foreground_booster[3074]: Checking active tasks
+Dec 30 01:17:26.008329 cachy-lambo foreground_booster[3074]: No active task found
+Dec 30 01:17:26.008388 cachy-lambo foreground_booster[3074]: Checking active tasks
+Dec 30 01:17:26.008400 cachy-lambo foreground_booster[3074]: Switching from "firefox" to "com.mitchellh.ghostty"
+Dec 30 01:17:26.008411 cachy-lambo foreground_booster[3074]: Previous  systemd  app focused: "app-com.mitchellh.ghostty.service" , appid = "com.mitchellh.ghostty" , pid = 3380
+Dec 30 01:17:26.008416 cachy-lambo foreground_booster[3074]: resetting "app-firefox@98eff41fdec34836af1a25fdc7ec1b71.service" weight to default
+Dec 30 01:17:26.008595 cachy-lambo foreground_booster[3074]: setting "app-com.mitchellh.ghostty.service" weight to 100 times normal weight
+Dec 30 01:17:26.008665 cachy-lambo foreground_booster[3074]: Checking active tasks
+Dec 30 01:17:26.008679 cachy-lambo foreground_booster[3074]: SAME PID "com.mitchellh.ghostty"
+Dec 30 01:17:26.744678 cachy-lambo warp-svc[872]: 2026-12-29T15:17:26.744Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=22.915µs
+Dec 30 01:17:29.441423 cachy-lambo foreground_booster[3074]: Checking active tasks
+Dec 30 01:17:29.441445 cachy-lambo foreground_booster[3074]: No active task found
+Dec 30 01:17:29.441451 cachy-lambo foreground_booster[3074]: Checking active tasks
+Dec 30 01:17:29.441464 cachy-lambo foreground_booster[3074]: No active task found
+Dec 30 01:17:29.441516 cachy-lambo foreground_booster[3074]: Checking active tasks
+Dec 30 01:17:29.441530 cachy-lambo foreground_booster[3074]: Switching from "com.mitchellh.ghostty" to "firefox"
+Dec 30 01:17:29.441542 cachy-lambo foreground_booster[3074]: Previous  systemd  app focused: "app-firefox@98eff41fdec34836af1a25fdc7ec1b71.service" , appid = "firefox" , pid = 3694889
+Dec 30 01:17:29.441549 cachy-lambo foreground_booster[3074]: resetting "app-com.mitchellh.ghostty.service" weight to default
+Dec 30 01:17:29.441686 cachy-lambo foreground_booster[3074]: setting "app-firefox@98eff41fdec34836af1a25fdc7ec1b71.service" weight to 100 times normal weight
+Dec 30 01:17:29.441776 cachy-lambo foreground_booster[3074]: Checking active tasks
+Dec 30 01:17:29.441790 cachy-lambo foreground_booster[3074]: SAME PID "firefox"
+Dec 30 01:17:29.745595 cachy-lambo warp-svc[872]: 2026-12-29T15:17:29.745Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=31.202µs
+Dec 30 01:17:30.926254 cachy-lambo foreground_booster[3074]: Checking active tasks
+Dec 30 01:17:30.926275 cachy-lambo foreground_booster[3074]: No active task found
+Dec 30 01:17:30.926281 cachy-lambo foreground_booster[3074]: Checking active tasks
+Dec 30 01:17:30.926299 cachy-lambo foreground_booster[3074]: No active task found
+Dec 30 01:17:30.926525 cachy-lambo foreground_booster[3074]: Checking active tasks
+Dec 30 01:17:30.926540 cachy-lambo foreground_booster[3074]: Switching from "firefox" to "t3code"
+Dec 30 01:17:30.926552 cachy-lambo foreground_booster[3074]: Previous  systemd  app focused: "app-com.t3tools.T3Code-1715694.scope" , appid = "t3code" , pid = 1715694
+Dec 30 01:17:30.926560 cachy-lambo foreground_booster[3074]: resetting "app-firefox@98eff41fdec34836af1a25fdc7ec1b71.service" weight to default
+Dec 30 01:17:30.927380 cachy-lambo foreground_booster[3074]: setting "app-com.t3tools.T3Code-1715694.scope" weight to 100 times normal weight
+Dec 30 01:17:30.927595 cachy-lambo foreground_booster[3074]: Checking active tasks
+Dec 30 01:17:30.927621 cachy-lambo foreground_booster[3074]: SAME PID "t3code"
+Dec 30 01:17:32.215154 cachy-lambo warp-svc[872]: 2026-12-29T15:17:32.214Z DEBUG route-change: Routes changed:
+Dec 30 01:17:32.215154 cachy-lambo warp-svc[872]: NewNeighbour; Destination: fdaa:56ae:cb6d:1::1;
+Dec 30 01:17:32.744867 cachy-lambo warp-svc[872]: 2026-12-29T15:17:32.744Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=20.096µs
+Dec 30 01:17:34.114653 cachy-lambo run_colab_mcp_daemon.sh[2998]: INFO:     127.0.0.1:53014 - "POST /mcp HTTP/1.1" 200 OK
+Dec 30 01:17:34.119167 cachy-lambo run_colab_mcp_daemon.sh[2998]: INFO:     127.0.0.1:53018 - "POST /mcp HTTP/1.1" 202 Accepted
+Dec 30 01:17:34.125144 cachy-lambo run_colab_mcp_daemon.sh[2998]: INFO:     127.0.0.1:53018 - "GET /mcp HTTP/1.1" 200 OK
+Dec 30 01:17:34.138260 cachy-lambo run_colab_mcp_daemon.sh[2998]: INFO:     127.0.0.1:53014 - "POST /mcp HTTP/1.1" 200 OK
+Dec 30 01:17:35.745469 cachy-lambo warp-svc[872]: 2026-12-29T15:17:35.745Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=793.364µs
+Dec 30 01:17:36.766364 cachy-lambo run_colab_mcp_daemon.sh[2998]: INFO:     127.0.0.1:53014 - "DELETE /mcp HTTP/1.1" 200 OK
+Dec 30 01:17:38.745139 cachy-lambo warp-svc[872]: 2026-12-29T15:17:38.745Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=46.832µs
+Dec 30 01:17:40.405950 cachy-lambo warp-svc[872]: 2026-12-29T15:17:40.405Z DEBUG route-change: Routes changed:
+Dec 30 01:17:40.405950 cachy-lambo warp-svc[872]: NewNeighbour; Destination: fdaa:56ae:cb6d:1::1;
+Dec 30 01:17:40.434247 cachy-lambo warp-svc[872]: 2026-12-29T15:17:40.434Z DEBUG route-change: Routes changed:
+Dec 30 01:17:40.434247 cachy-lambo warp-svc[872]: NewNeighbour; Destination: fdaa:56ae:cb6d:1::1;
+Dec 30 01:17:41.744894 cachy-lambo warp-svc[872]: 2026-12-29T15:17:41.744Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=25.273µs
+Dec 30 01:17:42.410217 cachy-lambo foreground_booster[3074]: Checking active tasks
+Dec 30 01:17:42.410232 cachy-lambo foreground_booster[3074]: No active task found
+Dec 30 01:17:42.410236 cachy-lambo foreground_booster[3074]: Checking active tasks
+Dec 30 01:17:42.410243 cachy-lambo foreground_booster[3074]: No active task found
+Dec 30 01:17:42.410288 cachy-lambo foreground_booster[3074]: Checking active tasks
+Dec 30 01:17:42.410306 cachy-lambo foreground_booster[3074]: Switching from "t3code" to "firefox"
+Dec 30 01:17:42.410319 cachy-lambo foreground_booster[3074]: Previous  systemd  app focused: "app-firefox@98eff41fdec34836af1a25fdc7ec1b71.service" , appid = "firefox" , pid = 3694889
+Dec 30 01:17:42.410328 cachy-lambo foreground_booster[3074]: resetting "app-com.t3tools.T3Code-1715694.scope" weight to default
+Dec 30 01:17:42.410614 cachy-lambo foreground_booster[3074]: setting "app-firefox@98eff41fdec34836af1a25fdc7ec1b71.service" weight to 100 times normal weight
+Dec 30 01:17:42.410686 cachy-lambo foreground_booster[3074]: Checking active tasks
+Dec 30 01:17:42.410699 cachy-lambo foreground_booster[3074]: SAME PID "firefox"
+Dec 30 01:17:44.745247 cachy-lambo warp-svc[872]: 2026-12-29T15:17:44.745Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=18.456µs
+Dec 30 01:17:47.745455 cachy-lambo warp-svc[872]: 2026-12-29T15:17:47.745Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=58.222µs
+Dec 30 01:17:50.744793 cachy-lambo warp-svc[872]: 2026-12-29T15:17:50.744Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=56.744µs
+Dec 30 01:17:53.745216 cachy-lambo warp-svc[872]: 2026-12-29T15:17:53.745Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=48.807µs
+Dec 30 01:17:54.084070 cachy-lambo foreground_booster[3074]: Checking active tasks
+Dec 30 01:17:54.084440 cachy-lambo foreground_booster[3074]: No active task found
+Dec 30 01:17:54.084447 cachy-lambo foreground_booster[3074]: Checking active tasks
+Dec 30 01:17:54.084459 cachy-lambo foreground_booster[3074]: No active task found
+Dec 30 01:17:54.084506 cachy-lambo foreground_booster[3074]: Checking active tasks
+Dec 30 01:17:54.084519 cachy-lambo foreground_booster[3074]: Switching from "firefox" to "t3code"
+Dec 30 01:17:54.084530 cachy-lambo foreground_booster[3074]: Previous  systemd  app focused: "app-com.t3tools.T3Code-1715694.scope" , appid = "t3code" , pid = 1715694
+Dec 30 01:17:54.084536 cachy-lambo foreground_booster[3074]: resetting "app-firefox@98eff41fdec34836af1a25fdc7ec1b71.service" weight to default
+Dec 30 01:17:54.085658 cachy-lambo foreground_booster[3074]: setting "app-com.t3tools.T3Code-1715694.scope" weight to 100 times normal weight
+Dec 30 01:17:54.085838 cachy-lambo foreground_booster[3074]: Checking active tasks
+Dec 30 01:17:54.085862 cachy-lambo foreground_booster[3074]: SAME PID "t3code"
+Dec 30 01:17:56.745345 cachy-lambo warp-svc[872]: 2026-12-29T15:17:56.745Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=22.992µs
+Dec 30 01:17:59.748252 cachy-lambo warp-svc[872]: 2026-12-29T15:17:59.745Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=65.92µs
+Dec 30 01:18:01.735244 cachy-lambo warp-svc[872]: 2026-12-29T15:18:01.735Z DEBUG actor_connectivity::connectivity: Routes changed: 3 in the last 30 seconds
+Dec 30 01:18:02.745429 cachy-lambo warp-svc[872]: 2026-12-29T15:18:02.745Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=42.03µs
+Dec 30 01:18:05.745515 cachy-lambo warp-svc[872]: 2026-12-29T15:18:05.745Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=113.438µs
+Dec 30 01:18:08.750515 cachy-lambo warp-svc[872]: 2026-12-29T15:18:08.750Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=3.793754ms
+Dec 30 01:18:11.745118 cachy-lambo warp-svc[872]: 2026-12-29T15:18:11.745Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=23.839µs
+Dec 30 01:18:13.175735 cachy-lambo warp-svc[872]: 2026-12-29T15:18:13.175Z DEBUG route-change: Routes changed:
+Dec 30 01:18:13.175735 cachy-lambo warp-svc[872]: NewNeighbour; Destination: fdaa:56ae:cb6d:1::1;
+Dec 30 01:18:14.744663 cachy-lambo warp-svc[872]: 2026-12-29T15:18:14.744Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=42.096µs
+Dec 30 01:18:17.744727 cachy-lambo warp-svc[872]: 2026-12-29T15:18:17.744Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=27.191µs
+Dec 30 01:18:18.805628 cachy-lambo warp-svc[872]: 2026-12-29T15:18:18.805Z DEBUG route-change: Routes changed:
+Dec 30 01:18:18.805628 cachy-lambo warp-svc[872]: NewNeighbour; Destination: fdaa:56ae:cb6d:1::1;
+Dec 30 01:18:18.809946 cachy-lambo warp-svc[872]: 2026-12-29T15:18:18.809Z DEBUG route-change: Routes changed:
+Dec 30 01:18:18.809946 cachy-lambo warp-svc[872]: NewNeighbour; Destination: fdaa:56ae:cb6d:1::1;
+Dec 30 01:18:20.748011 cachy-lambo warp-svc[872]: 2026-12-29T15:18:20.747Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=2.450882ms
+Dec 30 01:18:23.745435 cachy-lambo warp-svc[872]: 2026-12-29T15:18:23.745Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=32.035µs
+Dec 30 01:18:26.744893 cachy-lambo warp-svc[872]: 2026-12-29T15:18:26.744Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=45.242µs
+Dec 30 01:18:29.745051 cachy-lambo warp-svc[872]: 2026-12-29T15:18:29.744Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=23.365µs
+Dec 30 01:18:31.734621 cachy-lambo warp-svc[872]: 2026-12-29T15:18:31.734Z DEBUG actor_connectivity::connectivity: Routes changed: 3 in the last 30 seconds
+Dec 30 01:18:32.745553 cachy-lambo warp-svc[872]: 2026-12-29T15:18:32.745Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=34.881µs
+Dec 30 01:18:35.745158 cachy-lambo warp-svc[872]: 2026-12-29T15:18:35.745Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=22.25µs
+Dec 30 01:18:38.745454 cachy-lambo warp-svc[872]: 2026-12-29T15:18:38.745Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=28.967µs
+Dec 30 01:18:40.525256 cachy-lambo warp-svc[872]: 2026-12-29T15:18:40.525Z DEBUG upload_stats{context="timer"}: actor_statistics::handler: Starting to upload stats
+Dec 30 01:18:40.526248 cachy-lambo warp-svc[872]: 2026-12-29T15:18:40.525Z  WARN upload_stats{context="timer"}: actor_statistics::handler: Skipped uploading aggregate stats because registration was none!
+Dec 30 01:18:40.526248 cachy-lambo warp-svc[872]: 2026-12-29T15:18:40.525Z  INFO upload_stats{context="timer"}: actor_statistics::handler: close time.busy=316µs time.idle=3.79ms
+Dec 30 01:18:41.745986 cachy-lambo warp-svc[872]: 2026-12-29T15:18:41.745Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=38.978µs
+Dec 30 01:18:44.744587 cachy-lambo warp-svc[872]: 2026-12-29T15:18:44.744Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=18.41µs
+Dec 30 01:18:47.745205 cachy-lambo warp-svc[872]: 2026-12-29T15:18:47.745Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=25.597µs
+Dec 30 01:18:50.744928 cachy-lambo warp-svc[872]: 2026-12-29T15:18:50.744Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=93.028µs
+Dec 30 01:18:51.431403 cachy-lambo warp-svc[872]: 2026-12-29T15:18:51.431Z DEBUG actor_api::persistence_manager: Extracted 0 persisted requests. namespace=Unauthenticated
+Dec 30 01:18:51.437238 cachy-lambo warp-svc[872]: 2026-12-29T15:18:51.437Z DEBUG actor_api::persistence_manager: Extracted 0 persisted requests. namespace=Registration(Consumer("ddb76675-c357-42e2-9c94-c1a2ff256ef7"))
+Dec 30 01:18:53.745028 cachy-lambo warp-svc[872]: 2026-12-29T15:18:53.744Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=53.901µs
+Dec 30 01:18:54.141231 cachy-lambo warp-svc[872]: 2026-12-29T15:18:54.141Z DEBUG route-change: Routes changed:
+Dec 30 01:18:54.141231 cachy-lambo warp-svc[872]: NewNeighbour; Destination: fdaa:56ae:cb6d:1::1;
+Dec 30 01:18:56.744718 cachy-lambo warp-svc[872]: 2026-12-29T15:18:56.744Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=39.315µs
+Dec 30 01:18:57.812387 cachy-lambo warp-svc[872]: 2026-12-29T15:18:57.811Z DEBUG collect_device_state: actor_device_state::collector: close time.busy=14.1µs time.idle=1.74ms
+Dec 30 01:18:59.745302 cachy-lambo warp-svc[872]: 2026-12-29T15:18:59.745Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=26.011µs
+Dec 30 01:19:01.735262 cachy-lambo warp-svc[872]: 2026-12-29T15:19:01.735Z DEBUG actor_connectivity::connectivity: Routes changed: 1 in the last 30 seconds
+Dec 30 01:19:02.745414 cachy-lambo warp-svc[872]: 2026-12-29T15:19:02.745Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=30.982µs
+Dec 30 01:19:05.744634 cachy-lambo warp-svc[872]: 2026-12-29T15:19:05.744Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=24.48µs
+Dec 30 01:19:07.446409 cachy-lambo warp-svc[872]: 2026-12-29T15:19:07.446Z DEBUG route-change: Routes changed:
+Dec 30 01:19:07.446409 cachy-lambo warp-svc[872]: NewNeighbour; Destination: fdaa:56ae:cb6d:1::1;
+Dec 30 01:19:07.446409 cachy-lambo warp-svc[872]: NewNeighbour; Destination: fdaa:56ae:cb6d:1::1;
+Dec 30 01:19:08.744797 cachy-lambo warp-svc[872]: 2026-12-29T15:19:08.744Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=21.531µs
+Dec 30 01:19:11.745040 cachy-lambo warp-svc[872]: 2026-12-29T15:19:11.744Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=32.773µs
+Dec 30 01:19:14.745363 cachy-lambo warp-svc[872]: 2026-12-29T15:19:14.745Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=40.118µs
+Dec 30 01:19:17.487574 cachy-lambo run_itir_mcp_daemon.sh[3398]: [12/30/26 01:19:17] INFO     Created new          streamable_http_manager.py:240
+Dec 30 01:19:17.487574 cachy-lambo run_itir_mcp_daemon.sh[3398]:                              transport with
+Dec 30 01:19:17.487574 cachy-lambo run_itir_mcp_daemon.sh[3398]:                              session ID:
+Dec 30 01:19:17.487574 cachy-lambo run_itir_mcp_daemon.sh[3398]:                              e6a16d30ad8346ba8e8b
+Dec 30 01:19:17.487574 cachy-lambo run_itir_mcp_daemon.sh[3398]:                              b9301420d575
+Dec 30 01:19:17.503454 cachy-lambo run_colab_mcp_daemon.sh[2998]: INFO:     127.0.0.1:54390 - "POST /mcp HTTP/1.1" 200 OK
+Dec 30 01:19:17.546584 cachy-lambo run_itir_mcp_daemon.sh[3398]: INFO:     127.0.0.1:46972 - "POST /mcp HTTP/1.1" 200 OK
+Dec 30 01:19:17.584542 cachy-lambo run_itir_mcp_daemon.sh[3398]: INFO:     127.0.0.1:46972 - "POST /mcp HTTP/1.1" 202 Accepted
+Dec 30 01:19:17.584720 cachy-lambo run_colab_mcp_daemon.sh[2998]: INFO:     127.0.0.1:54390 - "POST /mcp HTTP/1.1" 202 Accepted
+Dec 30 01:19:17.591266 cachy-lambo run_itir_mcp_daemon.sh[3398]: INFO:     127.0.0.1:46972 - "GET /mcp HTTP/1.1" 200 OK
+Dec 30 01:19:17.595065 cachy-lambo run_colab_mcp_daemon.sh[2998]: INFO:     127.0.0.1:54390 - "GET /mcp HTTP/1.1" 200 OK
+Dec 30 01:19:17.597012 cachy-lambo run_colab_mcp_daemon.sh[2998]: INFO:     127.0.0.1:54392 - "POST /mcp HTTP/1.1" 200 OK
+Dec 30 01:19:17.603271 cachy-lambo run_itir_mcp_daemon.sh[3398]: INFO:     127.0.0.1:46984 - "POST /mcp HTTP/1.1" 200 OK
+Dec 30 01:19:17.609402 cachy-lambo run_itir_mcp_daemon.sh[3398]:                     INFO     Processing request of type            server.py:720
+Dec 30 01:19:17.609402 cachy-lambo run_itir_mcp_daemon.sh[3398]:                              ListToolsRequest
+Dec 30 01:19:17.648815 cachy-lambo run_itir_mcp_daemon.sh[3398]: INFO:     127.0.0.1:46984 - "POST /mcp HTTP/1.1" 200 OK
+Dec 30 01:19:17.650899 cachy-lambo run_colab_mcp_daemon.sh[2998]: INFO:     127.0.0.1:54392 - "POST /mcp HTTP/1.1" 200 OK
+Dec 30 01:19:17.653322 cachy-lambo run_itir_mcp_daemon.sh[3398]:                     INFO     Processing request of type            server.py:720
+Dec 30 01:19:17.653322 cachy-lambo run_itir_mcp_daemon.sh[3398]:                              ListPromptsRequest
+Dec 30 01:19:17.744931 cachy-lambo warp-svc[872]: 2026-12-29T15:19:17.744Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=32.23µs
+Dec 30 01:19:20.497891 cachy-lambo nix-daemon[868]: accepted connection from pid 3441744, user c (trusted)
+Dec 30 01:19:20.744583 cachy-lambo warp-svc[872]: 2026-12-29T15:19:20.744Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=20.084µs
+Dec 30 01:19:23.745367 cachy-lambo warp-svc[872]: 2026-12-29T15:19:23.745Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=27.727µs
+Dec 30 01:19:25.576017 cachy-lambo nix-daemon[868]: reaped child process 3442512, status = succeeded
+Dec 30 01:19:26.202362 cachy-lambo foreground_booster[3074]: Checking active tasks
+Dec 30 01:19:26.202397 cachy-lambo foreground_booster[3074]: No active task found
+Dec 30 01:19:26.202402 cachy-lambo foreground_booster[3074]: Checking active tasks
+Dec 30 01:19:26.202409 cachy-lambo foreground_booster[3074]: No active task found
+Dec 30 01:19:26.202645 cachy-lambo foreground_booster[3074]: Checking active tasks
+Dec 30 01:19:26.202980 cachy-lambo foreground_booster[3074]: Switching from "t3code" to "com.mitchellh.ghostty"
+Dec 30 01:19:26.204191 cachy-lambo foreground_booster[3074]: Previous  systemd  app focused: "app-com.mitchellh.ghostty.service" , appid = "com.mitchellh.ghostty" , pid = 3380
+Dec 30 01:19:26.204281 cachy-lambo foreground_booster[3074]: resetting "app-com.t3tools.T3Code-1715694.scope" weight to default
+Dec 30 01:19:26.207860 cachy-lambo foreground_booster[3074]: setting "app-com.mitchellh.ghostty.service" weight to 100 times normal weight
+Dec 30 01:19:26.208368 cachy-lambo foreground_booster[3074]: Checking active tasks
+Dec 30 01:19:26.208436 cachy-lambo foreground_booster[3074]: SAME PID "com.mitchellh.ghostty"
+Dec 30 01:19:26.745463 cachy-lambo warp-svc[872]: 2026-12-29T15:19:26.745Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=24.977µs
+Dec 30 01:19:29.745419 cachy-lambo warp-svc[872]: 2026-12-29T15:19:29.744Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=31.099µs
+Dec 30 01:19:31.735151 cachy-lambo warp-svc[872]: 2026-12-29T15:19:31.735Z DEBUG actor_connectivity::connectivity: Routes changed: 2 in the last 30 seconds
+Dec 30 01:19:32.119333 cachy-lambo run_colab_mcp_daemon.sh[2998]: INFO:     127.0.0.1:44338 - "POST /mcp HTTP/1.1" 200 OK
+Dec 30 01:19:32.155522 cachy-lambo run_colab_mcp_daemon.sh[2998]: INFO:     127.0.0.1:44338 - "POST /mcp HTTP/1.1" 202 Accepted
+Dec 30 01:19:32.164328 cachy-lambo run_colab_mcp_daemon.sh[2998]: INFO:     127.0.0.1:44338 - "GET /mcp HTTP/1.1" 200 OK
+Dec 30 01:19:32.197314 cachy-lambo run_colab_mcp_daemon.sh[2998]: INFO:     127.0.0.1:44346 - "POST /mcp HTTP/1.1" 200 OK
+Dec 30 01:19:32.761172 cachy-lambo warp-svc[872]: 2026-12-29T15:19:32.761Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=15.987267ms
+Dec 30 01:19:34.499740 cachy-lambo run_colab_mcp_daemon.sh[2998]: INFO:     127.0.0.1:44358 - "DELETE /mcp HTTP/1.1" 200 OK
+Dec 30 01:19:34.929869 cachy-lambo run_colab_mcp_daemon.sh[2998]: INFO:     127.0.0.1:44346 - "DELETE /mcp HTTP/1.1" 200 OK
+Dec 30 01:19:35.247204 cachy-lambo foreground_booster[3074]: Checking active tasks
+Dec 30 01:19:35.247242 cachy-lambo foreground_booster[3074]: No active task found
+Dec 30 01:19:35.247249 cachy-lambo foreground_booster[3074]: Checking active tasks
+Dec 30 01:19:35.247264 cachy-lambo foreground_booster[3074]: No active task found
+Dec 30 01:19:35.247391 cachy-lambo foreground_booster[3074]: Checking active tasks
+Dec 30 01:19:35.247406 cachy-lambo foreground_booster[3074]: Switching from "com.mitchellh.ghostty" to "firefox"
+Dec 30 01:19:35.250314 cachy-lambo foreground_booster[3074]: Previous  systemd  app focused: "app-firefox@98eff41fdec34836af1a25fdc7ec1b71.service" , appid = "firefox" , pid = 3694889
+Dec 30 01:19:35.250325 cachy-lambo foreground_booster[3074]: resetting "app-com.mitchellh.ghostty.service" weight to default
+Dec 30 01:19:35.252572 cachy-lambo foreground_booster[3074]: setting "app-firefox@98eff41fdec34836af1a25fdc7ec1b71.service" weight to 100 times normal weight
+Dec 30 01:19:35.253454 cachy-lambo foreground_booster[3074]: Checking active tasks
+Dec 30 01:19:35.253472 cachy-lambo foreground_booster[3074]: SAME PID "firefox"
+Dec 30 01:19:35.745371 cachy-lambo warp-svc[872]: 2026-12-29T15:19:35.745Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=25.934µs
+Dec 30 01:19:36.908047 cachy-lambo rtkit-daemon[3584]: Successfully made thread 3443888 of process 3422347 owned by '1000' RT at priority 10.
+Dec 30 01:19:38.744984 cachy-lambo warp-svc[872]: 2026-12-29T15:19:38.744Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=22.986µs
+Dec 30 01:19:41.744626 cachy-lambo warp-svc[872]: 2026-12-29T15:19:41.744Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=20.745µs
+Dec 30 01:19:43.289672 cachy-lambo warp-svc[872]: 2026-12-29T15:19:43.289Z DEBUG route-change: Routes changed:
+Dec 30 01:19:43.289672 cachy-lambo warp-svc[872]: NewNeighbour; Destination: fdaa:56ae:cb6d:1::1;
+Dec 30 01:19:44.745260 cachy-lambo warp-svc[872]: 2026-12-29T15:19:44.745Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=21.215µs
+Dec 30 01:19:47.745252 cachy-lambo warp-svc[872]: 2026-12-29T15:19:47.745Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=27.933µs
+Dec 30 01:19:49.429692 cachy-lambo warp-svc[872]: 2026-12-29T15:19:49.429Z DEBUG route-change: Routes changed:
+Dec 30 01:19:49.429692 cachy-lambo warp-svc[872]: NewNeighbour; Destination: fdaa:56ae:cb6d:1::1;
+Dec 30 01:19:49.434241 cachy-lambo warp-svc[872]: 2026-12-29T15:19:49.434Z DEBUG route-change: Routes changed:
+Dec 30 01:19:49.434241 cachy-lambo warp-svc[872]: NewNeighbour; Destination: fdaa:56ae:cb6d:1::1;
+Dec 30 01:19:50.454369 cachy-lambo warp-svc[872]: 2026-12-29T15:19:50.453Z DEBUG route-change: Routes changed:
+Dec 30 01:19:50.454369 cachy-lambo warp-svc[872]: NewNeighbour; Destination: fdaa:56ae:cb6d:1:12bf:48ff:fe7f:32c5;
+Dec 30 01:19:50.745050 cachy-lambo warp-svc[872]: 2026-12-29T15:19:50.744Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=20.846µs
+Dec 30 01:19:53.744824 cachy-lambo warp-svc[872]: 2026-12-29T15:19:53.744Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=23.604µs
+Dec 30 01:19:56.744976 cachy-lambo warp-svc[872]: 2026-12-29T15:19:56.744Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=39.717µs
+Dec 30 01:19:59.745448 cachy-lambo warp-svc[872]: 2026-12-29T15:19:59.745Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=20.417µs
+Dec 30 01:20:01.716720 cachy-lambo warp-svc[872]: 2026-12-29T15:20:01.716Z DEBUG route-change: Routes changed:
+Dec 30 01:20:01.716720 cachy-lambo warp-svc[872]: NewNeighbour; Destination: fdaa:56ae:cb6d:1:12bf:48ff:fe7f:32c5;
+Dec 30 01:20:01.725817 cachy-lambo warp-svc[872]: 2026-12-29T15:20:01.725Z DEBUG route-change: Routes changed:
+Dec 30 01:20:01.725817 cachy-lambo warp-svc[872]: NewNeighbour; Destination: fdaa:56ae:cb6d:1:12bf:48ff:fe7f:32c5;
+Dec 30 01:20:01.735198 cachy-lambo warp-svc[872]: 2026-12-29T15:20:01.735Z DEBUG actor_connectivity::connectivity: Routes changed: 6 in the last 30 seconds
+Dec 30 01:20:02.744728 cachy-lambo warp-svc[872]: 2026-12-29T15:20:02.744Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=18.997µs
+Dec 30 01:20:05.745019 cachy-lambo warp-svc[872]: 2026-12-29T15:20:05.744Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=20.707µs
+Dec 30 01:20:08.744886 cachy-lambo warp-svc[872]: 2026-12-29T15:20:08.744Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=20.824µs
+Dec 30 01:20:11.745062 cachy-lambo warp-svc[872]: 2026-12-29T15:20:11.745Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=19.382µs
+Dec 30 01:20:11.956520 cachy-lambo warp-svc[872]: 2026-12-29T15:20:11.956Z DEBUG route-change: Routes changed:
+Dec 30 01:20:11.956520 cachy-lambo warp-svc[872]: NewNeighbour; Destination: fe80::12bf:48ff:fe7f:32c5;
+Dec 30 01:20:11.962219 cachy-lambo warp-svc[872]: 2026-12-29T15:20:11.962Z DEBUG route-change: Routes changed:
+Dec 30 01:20:11.962219 cachy-lambo warp-svc[872]: NewNeighbour; Destination: fe80::12bf:48ff:fe7f:32c5;
+Dec 30 01:20:12.981660 cachy-lambo warp-svc[872]: 2026-12-29T15:20:12.981Z DEBUG route-change: Routes changed:
+Dec 30 01:20:12.981660 cachy-lambo warp-svc[872]: NewNeighbour; Destination: fdaa:56ae:cb6d:1::1;
+Dec 30 01:20:14.745186 cachy-lambo warp-svc[872]: 2026-12-29T15:20:14.745Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=25.143µs
+Dec 30 01:20:16.970453 cachy-lambo kernel: [UFW BLOCK] IN=enp0s31f6 OUT= MAC=4c:cc:6a:b9:92:56:64:da:ed:56:a0:4d:08:00 SRC=142.251.157.119 DST=192.168.4.53 LEN=316 TOS=0x00 PREC=0x00 TTL=56 ID=0 DF PROTO=UDP SPT=443 DPT=36794 LEN=296 
+Dec 30 01:20:17.745160 cachy-lambo warp-svc[872]: 2026-12-29T15:20:17.745Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=27.012µs
+Dec 30 01:20:20.745438 cachy-lambo warp-svc[872]: 2026-12-29T15:20:20.745Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=58.889µs
+Dec 30 01:20:23.744944 cachy-lambo warp-svc[872]: 2026-12-29T15:20:23.744Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=41.34µs
+Dec 30 01:20:25.192222 cachy-lambo foreground_booster[3074]: Checking active tasks
+Dec 30 01:20:25.192649 cachy-lambo foreground_booster[3074]: No active task found
+Dec 30 01:20:25.192655 cachy-lambo foreground_booster[3074]: Checking active tasks
+Dec 30 01:20:25.192803 cachy-lambo foreground_booster[3074]: No active task found
+Dec 30 01:20:25.192864 cachy-lambo foreground_booster[3074]: Checking active tasks
+Dec 30 01:20:25.193274 cachy-lambo foreground_booster[3074]: Switching from "firefox" to "com.mitchellh.ghostty"
+Dec 30 01:20:25.193288 cachy-lambo foreground_booster[3074]: Previous  systemd  app focused: "app-com.mitchellh.ghostty.service" , appid = "com.mitchellh.ghostty" , pid = 3380
+Dec 30 01:20:25.193296 cachy-lambo foreground_booster[3074]: resetting "app-firefox@98eff41fdec34836af1a25fdc7ec1b71.service" weight to default
+Dec 30 01:20:25.194305 cachy-lambo foreground_booster[3074]: setting "app-com.mitchellh.ghostty.service" weight to 100 times normal weight
+Dec 30 01:20:25.194549 cachy-lambo foreground_booster[3074]: Checking active tasks
+Dec 30 01:20:25.194574 cachy-lambo foreground_booster[3074]: SAME PID "com.mitchellh.ghostty"
+Dec 30 01:20:25.268646 cachy-lambo warp-svc[872]: 2026-12-29T15:20:25.268Z DEBUG route-change: Routes changed:
+Dec 30 01:20:25.268646 cachy-lambo warp-svc[872]: NewNeighbour; Destination: fdaa:56ae:cb6d:1:12bf:48ff:fe7f:32c5;
+Dec 30 01:20:25.691983 cachy-lambo foreground_booster[3074]: Checking active tasks
+Dec 30 01:20:25.692007 cachy-lambo foreground_booster[3074]: No active task found
+Dec 30 01:20:25.692015 cachy-lambo foreground_booster[3074]: Checking active tasks
+Dec 30 01:20:25.692028 cachy-lambo foreground_booster[3074]: No active task found
+Dec 30 01:20:25.692079 cachy-lambo foreground_booster[3074]: Checking active tasks
+Dec 30 01:20:25.692093 cachy-lambo foreground_booster[3074]: Switching from "com.mitchellh.ghostty" to "firefox"
+Dec 30 01:20:25.692104 cachy-lambo foreground_booster[3074]: Previous  systemd  app focused: "app-firefox@98eff41fdec34836af1a25fdc7ec1b71.service" , appid = "firefox" , pid = 3694889
+Dec 30 01:20:25.692111 cachy-lambo foreground_booster[3074]: resetting "app-com.mitchellh.ghostty.service" weight to default
+Dec 30 01:20:25.692211 cachy-lambo foreground_booster[3074]: setting "app-firefox@98eff41fdec34836af1a25fdc7ec1b71.service" weight to 100 times normal weight
+Dec 30 01:20:25.692265 cachy-lambo foreground_booster[3074]: Checking active tasks
+Dec 30 01:20:25.692280 cachy-lambo foreground_booster[3074]: SAME PID "firefox"
+Dec 30 01:20:26.745209 cachy-lambo warp-svc[872]: 2026-12-29T15:20:26.745Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=20.402µs
+Dec 30 01:20:28.077083 cachy-lambo foreground_booster[3074]: Checking active tasks
+Dec 30 01:20:28.077749 cachy-lambo foreground_booster[3074]: No active task found
+Dec 30 01:20:28.077853 cachy-lambo foreground_booster[3074]: Checking active tasks
+Dec 30 01:20:28.077875 cachy-lambo foreground_booster[3074]: No active task found
+Dec 30 01:20:28.077955 cachy-lambo foreground_booster[3074]: Checking active tasks
+Dec 30 01:20:28.077973 cachy-lambo foreground_booster[3074]: Switching from "firefox" to "t3code"
+Dec 30 01:20:28.077985 cachy-lambo foreground_booster[3074]: Previous  systemd  app focused: "app-com.t3tools.T3Code-1715694.scope" , appid = "t3code" , pid = 1715694
+Dec 30 01:20:28.077994 cachy-lambo foreground_booster[3074]: resetting "app-firefox@98eff41fdec34836af1a25fdc7ec1b71.service" weight to default
+Dec 30 01:20:28.078372 cachy-lambo foreground_booster[3074]: setting "app-com.t3tools.T3Code-1715694.scope" weight to 100 times normal weight
+Dec 30 01:20:28.078452 cachy-lambo foreground_booster[3074]: Checking active tasks
+Dec 30 01:20:28.078474 cachy-lambo foreground_booster[3074]: SAME PID "t3code"
+Dec 30 01:20:29.744642 cachy-lambo warp-svc[872]: 2026-12-29T15:20:29.744Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=25.456µs
+Dec 30 01:20:31.734927 cachy-lambo warp-svc[872]: 2026-12-29T15:20:31.734Z DEBUG actor_connectivity::connectivity: Routes changed: 4 in the last 30 seconds
+Dec 30 01:20:31.924528 cachy-lambo warp-svc[872]: 2026-12-29T15:20:31.924Z DEBUG route-change: Routes changed:
+Dec 30 01:20:31.924528 cachy-lambo warp-svc[872]: NewNeighbour; Destination: fdaa:56ae:cb6d:1:12bf:48ff:fe7f:32c5;
+Dec 30 01:20:31.929134 cachy-lambo warp-svc[872]: 2026-12-29T15:20:31.929Z DEBUG route-change: Routes changed:
+Dec 30 01:20:31.929134 cachy-lambo warp-svc[872]: NewNeighbour; Destination: fdaa:56ae:cb6d:1:12bf:48ff:fe7f:32c5;
+Dec 30 01:20:31.929134 cachy-lambo warp-svc[872]: NewNeighbour; Destination: fdaa:56ae:cb6d:1::1;
+Dec 30 01:20:31.929134 cachy-lambo warp-svc[872]: NewNeighbour; Destination: fdaa:56ae:cb6d:1::1;
+Dec 30 01:20:32.744663 cachy-lambo warp-svc[872]: 2026-12-29T15:20:32.744Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=29.805µs
+Dec 30 01:20:35.508664 cachy-lambo warp-svc[872]: 2026-12-29T15:20:35.508Z DEBUG route-change: Routes changed:
+Dec 30 01:20:35.508664 cachy-lambo warp-svc[872]: NewNeighbour; Destination: fe80::12bf:48ff:fe7f:32c5;
+Dec 30 01:20:35.744700 cachy-lambo warp-svc[872]: 2026-12-29T15:20:35.744Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=28.151µs
+Dec 30 01:20:38.745015 cachy-lambo warp-svc[872]: 2026-12-29T15:20:38.744Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=23.781µs
+Dec 30 01:20:40.518316 cachy-lambo warp-svc[872]: 2026-12-29T15:20:40.518Z DEBUG upload_stats{context="timer"}: actor_statistics::handler: Starting to upload stats
+Dec 30 01:20:40.519104 cachy-lambo warp-svc[872]: 2026-12-29T15:20:40.519Z  WARN upload_stats{context="timer"}: actor_statistics::handler: Skipped uploading aggregate stats because registration was none!
+Dec 30 01:20:40.519602 cachy-lambo warp-svc[872]: 2026-12-29T15:20:40.519Z  INFO upload_stats{context="timer"}: actor_statistics::handler: close time.busy=869µs time.idle=5.10ms
+Dec 30 01:20:41.744644 cachy-lambo warp-svc[872]: 2026-12-29T15:20:41.744Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=24.246µs
+Dec 30 01:20:44.745116 cachy-lambo warp-svc[872]: 2026-12-29T15:20:44.745Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=23.081µs
+Dec 30 01:20:47.744526 cachy-lambo warp-svc[872]: 2026-12-29T15:20:47.744Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=18.488µs
+Dec 30 01:20:50.745153 cachy-lambo warp-svc[872]: 2026-12-29T15:20:50.745Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=24.473µs
+Dec 30 01:20:53.744725 cachy-lambo warp-svc[872]: 2026-12-29T15:20:53.744Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=19.273µs
+Dec 30 01:20:55.478196 cachy-lambo warp-svc[872]: 2026-12-29T15:20:55.477Z DEBUG route-change: Routes changed:
+Dec 30 01:20:55.478196 cachy-lambo warp-svc[872]: NewNeighbour; Destination: fdaa:56ae:cb6d:1::1;
+Dec 30 01:20:55.478196 cachy-lambo warp-svc[872]: NewNeighbour; Destination: fdaa:56ae:cb6d:1:12bf:48ff:fe7f:32c5;
+Dec 30 01:20:56.744757 cachy-lambo warp-svc[872]: 2026-12-29T15:20:56.744Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=18.174µs
+Dec 30 01:20:57.810118 cachy-lambo warp-svc[872]: 2026-12-29T15:20:57.810Z DEBUG collect_device_state: actor_device_state::collector: close time.busy=15.3µs time.idle=1.32ms
+Dec 30 01:20:59.745275 cachy-lambo warp-svc[872]: 2026-12-29T15:20:59.745Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=19.579µs
+Dec 30 01:21:01.735265 cachy-lambo warp-svc[872]: 2026-12-29T15:21:01.735Z DEBUG actor_connectivity::connectivity: Routes changed: 7 in the last 30 seconds
+Dec 30 01:21:02.132631 cachy-lambo warp-svc[872]: 2026-12-29T15:21:02.132Z DEBUG route-change: Routes changed:
+Dec 30 01:21:02.132631 cachy-lambo warp-svc[872]: NewNeighbour; Destination: fdaa:56ae:cb6d:1:12bf:48ff:fe7f:32c5;
+Dec 30 01:21:02.142416 cachy-lambo warp-svc[872]: 2026-12-29T15:21:02.142Z DEBUG route-change: Routes changed:
+Dec 30 01:21:02.142416 cachy-lambo warp-svc[872]: NewNeighbour; Destination: fdaa:56ae:cb6d:1:12bf:48ff:fe7f:32c5;
+Dec 30 01:21:02.745074 cachy-lambo warp-svc[872]: 2026-12-29T15:21:02.745Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=29.285µs
+Dec 30 01:21:05.744931 cachy-lambo warp-svc[872]: 2026-12-29T15:21:05.744Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=16.948µs
+Dec 30 01:21:07.252519 cachy-lambo warp-svc[872]: 2026-12-29T15:21:07.252Z DEBUG route-change: Routes changed:
+Dec 30 01:21:07.252519 cachy-lambo warp-svc[872]: NewNeighbour; Destination: fdaa:56ae:cb6d:1::1;
+Dec 30 01:21:07.259059 cachy-lambo warp-svc[872]: 2026-12-29T15:21:07.259Z DEBUG route-change: Routes changed:
+Dec 30 01:21:07.259059 cachy-lambo warp-svc[872]: NewNeighbour; Destination: fdaa:56ae:cb6d:1::1;
+Dec 30 01:21:08.745398 cachy-lambo warp-svc[872]: 2026-12-29T15:21:08.745Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=25.058µs
+Dec 30 01:21:11.745478 cachy-lambo warp-svc[872]: 2026-12-29T15:21:11.745Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=21.022µs
+Dec 30 01:21:12.373519 cachy-lambo warp-svc[872]: 2026-12-29T15:21:12.373Z DEBUG route-change: Routes changed:
+Dec 30 01:21:12.373519 cachy-lambo warp-svc[872]: NewNeighbour; Destination: fe80::12bf:48ff:fe7f:32c5;
+Dec 30 01:21:12.380394 cachy-lambo warp-svc[872]: 2026-12-29T15:21:12.380Z DEBUG route-change: Routes changed:
+Dec 30 01:21:12.380394 cachy-lambo warp-svc[872]: NewNeighbour; Destination: fe80::12bf:48ff:fe7f:32c5;
+Dec 30 01:21:14.744954 cachy-lambo warp-svc[872]: 2026-12-29T15:21:14.744Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=25.081µs
+Dec 30 01:21:16.621497 cachy-lambo run_colab_mcp_daemon.sh[2998]: INFO:     127.0.0.1:54446 - "POST /mcp HTTP/1.1" 200 OK
+Dec 30 01:21:16.635231 cachy-lambo run_colab_mcp_daemon.sh[2998]: INFO:     127.0.0.1:54446 - "POST /mcp HTTP/1.1" 202 Accepted
+Dec 30 01:21:16.638823 cachy-lambo run_colab_mcp_daemon.sh[2998]: INFO:     127.0.0.1:54446 - "GET /mcp HTTP/1.1" 200 OK
+Dec 30 01:21:16.647610 cachy-lambo run_colab_mcp_daemon.sh[2998]: INFO:     127.0.0.1:54454 - "POST /mcp HTTP/1.1" 200 OK
+Dec 30 01:21:17.744589 cachy-lambo warp-svc[872]: 2026-12-29T15:21:17.744Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=30.856µs
+Dec 30 01:21:18.397120 cachy-lambo run_colab_mcp_daemon.sh[2998]: INFO:     127.0.0.1:54454 - "DELETE /mcp HTTP/1.1" 200 OK
+Dec 30 01:21:20.745225 cachy-lambo warp-svc[872]: 2026-12-29T15:21:20.745Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=32.464µs
+Dec 30 01:21:23.744941 cachy-lambo warp-svc[872]: 2026-12-29T15:21:23.744Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=26.221µs
+Dec 30 01:21:25.684564 cachy-lambo warp-svc[872]: 2026-12-29T15:21:25.684Z DEBUG route-change: Routes changed:
+Dec 30 01:21:25.684564 cachy-lambo warp-svc[872]: NewNeighbour; Destination: fdaa:56ae:cb6d:1:12bf:48ff:fe7f:32c5;
+Dec 30 01:21:26.745062 cachy-lambo warp-svc[872]: 2026-12-29T15:21:26.745Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=23.338µs
+Dec 30 01:21:29.744834 cachy-lambo warp-svc[872]: 2026-12-29T15:21:29.744Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=26.864µs
+Dec 30 01:21:30.805545 cachy-lambo warp-svc[872]: 2026-12-29T15:21:30.805Z DEBUG route-change: Routes changed:
+Dec 30 01:21:30.805545 cachy-lambo warp-svc[872]: NewNeighbour; Destination: fdaa:56ae:cb6d:1::1;
+Dec 30 01:21:31.734710 cachy-lambo warp-svc[872]: 2026-12-29T15:21:31.734Z DEBUG actor_connectivity::connectivity: Routes changed: 8 in the last 30 seconds
+Dec 30 01:21:31.829477 cachy-lambo warp-svc[872]: 2026-12-29T15:21:31.829Z DEBUG route-change: Routes changed:
+Dec 30 01:21:31.829477 cachy-lambo warp-svc[872]: NewNeighbour; Destination: fdaa:56ae:cb6d:1:12bf:48ff:fe7f:32c5;
+Dec 30 01:21:31.834693 cachy-lambo warp-svc[872]: 2026-12-29T15:21:31.834Z DEBUG route-change: Routes changed:
+Dec 30 01:21:31.834693 cachy-lambo warp-svc[872]: NewNeighbour; Destination: fdaa:56ae:cb6d:1:12bf:48ff:fe7f:32c5;
+Dec 30 01:21:32.745346 cachy-lambo warp-svc[872]: 2026-12-29T15:21:32.745Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=20.252µs
+Dec 30 01:21:35.745299 cachy-lambo warp-svc[872]: 2026-12-29T15:21:35.745Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=35.598µs
+Dec 30 01:21:35.924553 cachy-lambo warp-svc[872]: 2026-12-29T15:21:35.924Z DEBUG route-change: Routes changed:
+Dec 30 01:21:35.924553 cachy-lambo warp-svc[872]: NewNeighbour; Destination: fe80::12bf:48ff:fe7f:32c5;
+Dec 30 01:21:38.746203 cachy-lambo warp-svc[872]: 2026-12-29T15:21:38.746Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=1.39786ms
+Dec 30 01:21:41.745409 cachy-lambo warp-svc[872]: 2026-12-29T15:21:41.745Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=30.029µs
+Dec 30 01:21:44.629554 cachy-lambo warp-svc[872]: 2026-12-29T15:21:44.629Z DEBUG route-change: Routes changed:
+Dec 30 01:21:44.629554 cachy-lambo warp-svc[872]: NewNeighbour; Destination: fdaa:56ae:cb6d:1::1;
+Dec 30 01:21:44.637255 cachy-lambo warp-svc[872]: 2026-12-29T15:21:44.637Z DEBUG route-change: Routes changed:
+Dec 30 01:21:44.637255 cachy-lambo warp-svc[872]: NewNeighbour; Destination: fdaa:56ae:cb6d:1::1;
+Dec 30 01:21:44.744933 cachy-lambo warp-svc[872]: 2026-12-29T15:21:44.744Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=44.546µs
+Dec 30 01:21:47.745294 cachy-lambo warp-svc[872]: 2026-12-29T15:21:47.745Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=68.851µs
+Dec 30 01:21:50.745358 cachy-lambo warp-svc[872]: 2026-12-29T15:21:50.745Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=19.28µs
+Dec 30 01:21:53.744679 cachy-lambo warp-svc[872]: 2026-12-29T15:21:53.744Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=25.213µs
+Dec 30 01:21:55.380609 cachy-lambo warp-svc[872]: 2026-12-29T15:21:55.380Z DEBUG route-change: Routes changed:
+Dec 30 01:21:55.380609 cachy-lambo warp-svc[872]: NewNeighbour; Destination: fdaa:56ae:cb6d:1:12bf:48ff:fe7f:32c5;
+Dec 30 01:21:56.744893 cachy-lambo warp-svc[872]: 2026-12-29T15:21:56.744Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=31.696µs
+Dec 30 01:21:59.744721 cachy-lambo warp-svc[872]: 2026-12-29T15:21:59.744Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=27.886µs
+Dec 30 01:22:01.734815 cachy-lambo warp-svc[872]: 2026-12-29T15:22:01.734Z DEBUG actor_connectivity::connectivity: Routes changed: 6 in the last 30 seconds
+Dec 30 01:22:02.037243 cachy-lambo warp-svc[872]: 2026-12-29T15:22:02.037Z DEBUG route-change: Routes changed:
+Dec 30 01:22:02.037243 cachy-lambo warp-svc[872]: NewNeighbour; Destination: fdaa:56ae:cb6d:1:12bf:48ff:fe7f:32c5;
+Dec 30 01:22:02.037243 cachy-lambo warp-svc[872]: NewNeighbour; Destination: fdaa:56ae:cb6d:1:12bf:48ff:fe7f:32c5;
+Dec 30 01:22:02.745546 cachy-lambo warp-svc[872]: 2026-12-29T15:22:02.745Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=138.625µs
+Dec 30 01:22:05.744757 cachy-lambo warp-svc[872]: 2026-12-29T15:22:05.744Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=18.772µs
+Dec 30 01:22:08.180649 cachy-lambo warp-svc[872]: 2026-12-29T15:22:08.180Z DEBUG route-change: Routes changed:
+Dec 30 01:22:08.180649 cachy-lambo warp-svc[872]: NewNeighbour; Destination: fdaa:56ae:cb6d:1::1;
+Dec 30 01:22:08.744627 cachy-lambo warp-svc[872]: 2026-12-29T15:22:08.744Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=34.924µs
+Dec 30 01:22:11.578603 cachy-lambo foreground_booster[3074]: Checking active tasks
+Dec 30 01:22:11.578729 cachy-lambo foreground_booster[3074]: No active task found
+Dec 30 01:22:11.578734 cachy-lambo foreground_booster[3074]: Checking active tasks
+Dec 30 01:22:11.578742 cachy-lambo foreground_booster[3074]: No active task found
+Dec 30 01:22:11.579293 cachy-lambo foreground_booster[3074]: Checking active tasks
+Dec 30 01:22:11.580403 cachy-lambo foreground_booster[3074]: Switching from "t3code" to "firefox"
+Dec 30 01:22:11.582163 cachy-lambo foreground_booster[3074]: Previous  systemd  app focused: "app-firefox@98eff41fdec34836af1a25fdc7ec1b71.service" , appid = "firefox" , pid = 3694889
+Dec 30 01:22:11.582200 cachy-lambo foreground_booster[3074]: resetting "app-com.t3tools.T3Code-1715694.scope" weight to default
+Dec 30 01:22:11.588140 cachy-lambo foreground_booster[3074]: setting "app-firefox@98eff41fdec34836af1a25fdc7ec1b71.service" weight to 100 times normal weight
+Dec 30 01:22:11.588858 cachy-lambo foreground_booster[3074]: Checking active tasks
+Dec 30 01:22:11.588883 cachy-lambo foreground_booster[3074]: SAME PID "firefox"
+Dec 30 01:22:11.745018 cachy-lambo warp-svc[872]: 2026-12-29T15:22:11.744Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=36.881µs
+Dec 30 01:22:12.276552 cachy-lambo warp-svc[872]: 2026-12-29T15:22:12.276Z DEBUG route-change: Routes changed:
+Dec 30 01:22:12.276552 cachy-lambo warp-svc[872]: NewNeighbour; Destination: fe80::12bf:48ff:fe7f:32c5;
+Dec 30 01:22:12.285421 cachy-lambo warp-svc[872]: 2026-12-29T15:22:12.284Z DEBUG route-change: Routes changed:
+Dec 30 01:22:12.285421 cachy-lambo warp-svc[872]: NewNeighbour; Destination: fe80::12bf:48ff:fe7f:32c5;
+Dec 30 01:22:12.659408 cachy-lambo foreground_booster[3074]: Checking active tasks
+Dec 30 01:22:12.659432 cachy-lambo foreground_booster[3074]: No active task found
+Dec 30 01:22:12.660263 cachy-lambo foreground_booster[3074]: Checking active tasks
+Dec 30 01:22:12.660291 cachy-lambo foreground_booster[3074]: No active task found
+Dec 30 01:22:12.660400 cachy-lambo foreground_booster[3074]: Checking active tasks
+Dec 30 01:22:12.660438 cachy-lambo foreground_booster[3074]: Switching from "firefox" to "t3code"
+Dec 30 01:22:12.660448 cachy-lambo foreground_booster[3074]: Previous  systemd  app focused: "app-com.t3tools.T3Code-1715694.scope" , appid = "t3code" , pid = 1715694
+Dec 30 01:22:12.660455 cachy-lambo foreground_booster[3074]: resetting "app-firefox@98eff41fdec34836af1a25fdc7ec1b71.service" weight to default
+Dec 30 01:22:12.660732 cachy-lambo foreground_booster[3074]: setting "app-com.t3tools.T3Code-1715694.scope" weight to 100 times normal weight
+Dec 30 01:22:12.660956 cachy-lambo foreground_booster[3074]: Checking active tasks
+Dec 30 01:22:12.660976 cachy-lambo foreground_booster[3074]: SAME PID "t3code"
+Dec 30 01:22:13.272236 cachy-lambo foreground_booster[3074]: Checking active tasks
+Dec 30 01:22:13.272373 cachy-lambo foreground_booster[3074]: No active task found
+Dec 30 01:22:13.272377 cachy-lambo foreground_booster[3074]: Checking active tasks
+Dec 30 01:22:13.272387 cachy-lambo foreground_booster[3074]: No active task found
+Dec 30 01:22:13.272510 cachy-lambo foreground_booster[3074]: Checking active tasks
+Dec 30 01:22:13.272520 cachy-lambo foreground_booster[3074]: Switching from "t3code" to "firefox"
+Dec 30 01:22:13.272555 cachy-lambo foreground_booster[3074]: Previous  systemd  app focused: "app-firefox@98eff41fdec34836af1a25fdc7ec1b71.service" , appid = "firefox" , pid = 3694889
+Dec 30 01:22:13.272578 cachy-lambo foreground_booster[3074]: resetting "app-com.t3tools.T3Code-1715694.scope" weight to default
+Dec 30 01:22:13.272692 cachy-lambo foreground_booster[3074]: setting "app-firefox@98eff41fdec34836af1a25fdc7ec1b71.service" weight to 100 times normal weight
+Dec 30 01:22:13.272753 cachy-lambo foreground_booster[3074]: Checking active tasks
+Dec 30 01:22:13.272762 cachy-lambo foreground_booster[3074]: SAME PID "firefox"
+Dec 30 01:22:14.745371 cachy-lambo warp-svc[872]: 2026-12-29T15:22:14.745Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=25.296µs
+Dec 30 01:22:15.348557 cachy-lambo warp-svc[872]: 2026-12-29T15:22:15.348Z DEBUG route-change: Routes changed:
+Dec 30 01:22:15.348557 cachy-lambo warp-svc[872]: NewNeighbour; Destination: fdaa:56ae:cb6d:1::1;
+Dec 30 01:22:15.358223 cachy-lambo warp-svc[872]: 2026-12-29T15:22:15.358Z DEBUG route-change: Routes changed:
+Dec 30 01:22:15.358223 cachy-lambo warp-svc[872]: NewNeighbour; Destination: fdaa:56ae:cb6d:1::1;
+Dec 30 01:22:17.745318 cachy-lambo warp-svc[872]: 2026-12-29T15:22:17.745Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=41.756µs
+Dec 30 01:22:20.363195 cachy-lambo foreground_booster[3074]: Checking active tasks
+Dec 30 01:22:20.363387 cachy-lambo foreground_booster[3074]: No active task found
+Dec 30 01:22:20.363395 cachy-lambo foreground_booster[3074]: Checking active tasks
+Dec 30 01:22:20.363414 cachy-lambo foreground_booster[3074]: No active task found
+Dec 30 01:22:20.363472 cachy-lambo foreground_booster[3074]: Checking active tasks
+Dec 30 01:22:20.363489 cachy-lambo foreground_booster[3074]: Switching from "firefox" to "t3code"
+Dec 30 01:22:20.363501 cachy-lambo foreground_booster[3074]: Previous  systemd  app focused: "app-com.t3tools.T3Code-1715694.scope" , appid = "t3code" , pid = 1715694
+Dec 30 01:22:20.363511 cachy-lambo foreground_booster[3074]: resetting "app-firefox@98eff41fdec34836af1a25fdc7ec1b71.service" weight to default
+Dec 30 01:22:20.363756 cachy-lambo foreground_booster[3074]: setting "app-com.t3tools.T3Code-1715694.scope" weight to 100 times normal weight
+Dec 30 01:22:20.363884 cachy-lambo foreground_booster[3074]: Checking active tasks
+Dec 30 01:22:20.363900 cachy-lambo foreground_booster[3074]: SAME PID "t3code"
+Dec 30 01:22:20.745559 cachy-lambo warp-svc[872]: 2026-12-29T15:22:20.745Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=68.315µs
+Dec 30 01:22:23.744766 cachy-lambo warp-svc[872]: 2026-12-29T15:22:23.744Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=25.535µs
+Dec 30 01:22:25.588517 cachy-lambo warp-svc[872]: 2026-12-29T15:22:25.588Z DEBUG route-change: Routes changed:
+Dec 30 01:22:25.588517 cachy-lambo warp-svc[872]: NewNeighbour; Destination: fdaa:56ae:cb6d:1:12bf:48ff:fe7f:32c5;
+Dec 30 01:22:25.627805 cachy-lambo foreground_booster[3074]: Checking active tasks
+Dec 30 01:22:25.627834 cachy-lambo foreground_booster[3074]: No active task found
+Dec 30 01:22:25.627842 cachy-lambo foreground_booster[3074]: Checking active tasks
+Dec 30 01:22:25.627862 cachy-lambo foreground_booster[3074]: No active task found
+Dec 30 01:22:25.627937 cachy-lambo foreground_booster[3074]: Checking active tasks
+Dec 30 01:22:25.627955 cachy-lambo foreground_booster[3074]: Switching from "t3code" to "firefox"
+Dec 30 01:22:25.627967 cachy-lambo foreground_booster[3074]: Previous  systemd  app focused: "app-firefox@98eff41fdec34836af1a25fdc7ec1b71.service" , appid = "firefox" , pid = 3694889
+Dec 30 01:22:25.627974 cachy-lambo foreground_booster[3074]: resetting "app-com.t3tools.T3Code-1715694.scope" weight to default
+Dec 30 01:22:25.628307 cachy-lambo foreground_booster[3074]: setting "app-firefox@98eff41fdec34836af1a25fdc7ec1b71.service" weight to 100 times normal weight
+Dec 30 01:22:25.628465 cachy-lambo foreground_booster[3074]: Checking active tasks
+Dec 30 01:22:25.628482 cachy-lambo foreground_booster[3074]: SAME PID "firefox"
+Dec 30 01:22:26.178954 cachy-lambo systemd[1584]: Started Alacritty - Terminal.
+Dec 30 01:22:26.745591 cachy-lambo warp-svc[872]: 2026-12-29T15:22:26.745Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=27.246µs
+Dec 30 01:22:26.761677 cachy-lambo foreground_booster[3074]: Checking active tasks
+Dec 30 01:22:26.762014 cachy-lambo foreground_booster[3074]: SAME PID "firefox"
+Dec 30 01:22:26.762069 cachy-lambo foreground_booster[3074]: Checking active tasks
+Dec 30 01:22:26.762082 cachy-lambo foreground_booster[3074]: SAME PID "firefox"
+Dec 30 01:22:27.247533 cachy-lambo foreground_booster[3074]: Checking active tasks
+Dec 30 01:22:27.247554 cachy-lambo foreground_booster[3074]: No active task found
+Dec 30 01:22:27.247558 cachy-lambo foreground_booster[3074]: Checking active tasks
+Dec 30 01:22:27.247575 cachy-lambo foreground_booster[3074]: No active task found
+Dec 30 01:22:27.249422 cachy-lambo foreground_booster[3074]: Checking active tasks
+Dec 30 01:22:27.249439 cachy-lambo foreground_booster[3074]: Switching from "firefox" to "Alacritty"
+Dec 30 01:22:27.249448 cachy-lambo foreground_booster[3074]: New window focused: appid = "Alacritty" , pid = 3449044
+Dec 30 01:22:27.268818 cachy-lambo foreground_booster[3074]: resetting "app-firefox@98eff41fdec34836af1a25fdc7ec1b71.service" weight to default
+Dec 30 01:22:27.268923 cachy-lambo foreground_booster[3074]: setting "app-Alacritty@ece89c06e5444e9f97f88467185dea19.service" weight to 100 times normal weight
+Dec 30 01:22:27.269113 cachy-lambo foreground_booster[3074]: Checking active tasks
+Dec 30 01:22:27.269137 cachy-lambo foreground_booster[3074]: SAME PID "Alacritty"
+Dec 30 01:22:27.557440 cachy-lambo nix-daemon[868]: accepted connection from pid 3449123, user c (trusted)
+Dec 30 01:22:27.671258 cachy-lambo nix-daemon[868]: reaped child process 3449174, status = succeeded
+Dec 30 01:22:29.746365 cachy-lambo warp-svc[872]: 2026-12-29T15:22:29.746Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=1.354299ms
+Dec 30 01:22:29.830516 cachy-lambo run_colab_mcp_daemon.sh[2998]: INFO:     127.0.0.1:52372 - "POST /mcp HTTP/1.1" 400 Bad Request
+Dec 30 01:22:29.852164 cachy-lambo run_itir_mcp_daemon.sh[3398]: [12/30/26 01:22:29] INFO     Created new          streamable_http_manager.py:240
+Dec 30 01:22:29.852164 cachy-lambo run_itir_mcp_daemon.sh[3398]:                              transport with
+Dec 30 01:22:29.852164 cachy-lambo run_itir_mcp_daemon.sh[3398]:                              session ID:
+Dec 30 01:22:29.852164 cachy-lambo run_itir_mcp_daemon.sh[3398]:                              3b00785e7f28437383c4
+Dec 30 01:22:29.852164 cachy-lambo run_itir_mcp_daemon.sh[3398]:                              ea6b96f5ba4d
+Dec 30 01:22:29.910155 cachy-lambo run_itir_mcp_daemon.sh[3398]: INFO:     127.0.0.1:56870 - "POST /mcp HTTP/1.1" 400 Bad Request
+Dec 30 01:22:29.931636 cachy-lambo run_itir_mcp_daemon.sh[3398]:                     INFO     Created new          streamable_http_manager.py:240
+Dec 30 01:22:29.931636 cachy-lambo run_itir_mcp_daemon.sh[3398]:                              transport with
+Dec 30 01:22:29.931636 cachy-lambo run_itir_mcp_daemon.sh[3398]:                              session ID:
+Dec 30 01:22:29.931636 cachy-lambo run_itir_mcp_daemon.sh[3398]:                              dd24cf2b43154afdb6ee
+Dec 30 01:22:29.931636 cachy-lambo run_itir_mcp_daemon.sh[3398]:                              d29cd5b57f93
+Dec 30 01:22:29.937721 cachy-lambo run_colab_mcp_daemon.sh[2998]: INFO:     127.0.0.1:52372 - "POST /mcp HTTP/1.1" 200 OK
+Dec 30 01:22:29.953037 cachy-lambo run_itir_mcp_daemon.sh[3398]: INFO:     127.0.0.1:56870 - "POST /mcp HTTP/1.1" 200 OK
+Dec 30 01:22:29.970444 cachy-lambo run_colab_mcp_daemon.sh[2998]: INFO:     127.0.0.1:52372 - "POST /mcp HTTP/1.1" 202 Accepted
+Dec 30 01:22:29.971297 cachy-lambo run_itir_mcp_daemon.sh[3398]: INFO:     127.0.0.1:56870 - "POST /mcp HTTP/1.1" 202 Accepted
+Dec 30 01:22:29.974363 cachy-lambo run_colab_mcp_daemon.sh[2998]: INFO:     127.0.0.1:52372 - "GET /mcp HTTP/1.1" 200 OK
+Dec 30 01:22:29.975388 cachy-lambo run_colab_mcp_daemon.sh[2998]: INFO:     127.0.0.1:52388 - "DELETE /mcp HTTP/1.1" 200 OK
+Dec 30 01:22:29.979202 cachy-lambo run_itir_mcp_daemon.sh[3398]: INFO:     127.0.0.1:56870 - "GET /mcp HTTP/1.1" 200 OK
+Dec 30 01:22:29.983025 cachy-lambo run_itir_mcp_daemon.sh[3398]:                     INFO     Terminating session:         streamable_http.py:779
+Dec 30 01:22:29.983025 cachy-lambo run_itir_mcp_daemon.sh[3398]:                              dd24cf2b43154afdb6eed29cd5b5
+Dec 30 01:22:29.983025 cachy-lambo run_itir_mcp_daemon.sh[3398]:                              7f93
+Dec 30 01:22:29.984335 cachy-lambo run_itir_mcp_daemon.sh[3398]: INFO:     127.0.0.1:56884 - "DELETE /mcp HTTP/1.1" 200 OK
+Dec 30 01:22:29.987860 cachy-lambo run_colab_mcp_daemon.sh[2998]: INFO:     127.0.0.1:52388 - "POST /mcp HTTP/1.1" 200 OK
+Dec 30 01:22:29.990367 cachy-lambo run_itir_mcp_daemon.sh[3398]:                     INFO     Created new          streamable_http_manager.py:240
+Dec 30 01:22:29.990367 cachy-lambo run_itir_mcp_daemon.sh[3398]:                              transport with
+Dec 30 01:22:29.990367 cachy-lambo run_itir_mcp_daemon.sh[3398]:                              session ID:
+Dec 30 01:22:29.990367 cachy-lambo run_itir_mcp_daemon.sh[3398]:                              85cbbb12f9c642928cf0
+Dec 30 01:22:29.990367 cachy-lambo run_itir_mcp_daemon.sh[3398]:                              e1b463008830
+Dec 30 01:22:29.997693 cachy-lambo run_itir_mcp_daemon.sh[3398]: INFO:     127.0.0.1:56884 - "POST /mcp HTTP/1.1" 200 OK
+Dec 30 01:22:30.013465 cachy-lambo run_colab_mcp_daemon.sh[2998]: INFO:     127.0.0.1:52388 - "POST /mcp HTTP/1.1" 202 Accepted
+Dec 30 01:22:30.015347 cachy-lambo run_itir_mcp_daemon.sh[3398]: INFO:     127.0.0.1:56884 - "POST /mcp HTTP/1.1" 202 Accepted
+Dec 30 01:22:30.019810 cachy-lambo run_itir_mcp_daemon.sh[3398]: INFO:     127.0.0.1:56884 - "GET /mcp HTTP/1.1" 200 OK
+Dec 30 01:22:30.022623 cachy-lambo run_itir_mcp_daemon.sh[3398]: INFO:     127.0.0.1:56870 - "POST /mcp HTTP/1.1" 200 OK
+Dec 30 01:22:30.026790 cachy-lambo run_itir_mcp_daemon.sh[3398]: [12/30/26 01:22:30] INFO     Processing request of type            server.py:720
+Dec 30 01:22:30.026790 cachy-lambo run_itir_mcp_daemon.sh[3398]:                              ListToolsRequest
+Dec 30 01:22:30.030940 cachy-lambo run_colab_mcp_daemon.sh[2998]: INFO:     127.0.0.1:52388 - "GET /mcp HTTP/1.1" 200 OK
+Dec 30 01:22:30.033402 cachy-lambo run_colab_mcp_daemon.sh[2998]: INFO:     127.0.0.1:52372 - "POST /mcp HTTP/1.1" 200 OK
+Dec 30 01:22:30.306198 cachy-lambo run_itir_mcp_daemon.sh[3398]: INFO:     127.0.0.1:56870 - "POST /mcp HTTP/1.1" 200 OK
+Dec 30 01:22:30.307706 cachy-lambo run_colab_mcp_daemon.sh[2998]: INFO:     127.0.0.1:52372 - "POST /mcp HTTP/1.1" 200 OK
+Dec 30 01:22:30.309262 cachy-lambo run_itir_mcp_daemon.sh[3398]:                     INFO     Processing request of type            server.py:720
+Dec 30 01:22:30.309262 cachy-lambo run_itir_mcp_daemon.sh[3398]:                              ListPromptsRequest
+Dec 30 01:22:31.735601 cachy-lambo warp-svc[872]: 2026-12-29T15:22:31.735Z DEBUG actor_connectivity::connectivity: Routes changed: 8 in the last 30 seconds
+Dec 30 01:22:32.244657 cachy-lambo warp-svc[872]: 2026-12-29T15:22:32.244Z DEBUG route-change: Routes changed:
+Dec 30 01:22:32.244657 cachy-lambo warp-svc[872]: NewNeighbour; Destination: fdaa:56ae:cb6d:1:12bf:48ff:fe7f:32c5;
+Dec 30 01:22:32.252575 cachy-lambo warp-svc[872]: 2026-12-29T15:22:32.252Z DEBUG route-change: Routes changed:
+Dec 30 01:22:32.252575 cachy-lambo warp-svc[872]: NewNeighbour; Destination: fdaa:56ae:cb6d:1:12bf:48ff:fe7f:32c5;
+Dec 30 01:22:32.749583 cachy-lambo warp-svc[872]: 2026-12-29T15:22:32.747Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=367.185µs
+Dec 30 01:22:35.744765 cachy-lambo warp-svc[872]: 2026-12-29T15:22:35.744Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=22.146µs
+Dec 30 01:22:35.828707 cachy-lambo warp-svc[872]: 2026-12-29T15:22:35.828Z DEBUG route-change: Routes changed:
+Dec 30 01:22:35.828707 cachy-lambo warp-svc[872]: NewNeighbour; Destination: fe80::12bf:48ff:fe7f:32c5;
+Dec 30 01:22:35.971991 cachy-lambo kwin_wayland[1960]: Input method is trying to show itself but without a context. Aborting.
+Dec 30 01:22:35.973451 cachy-lambo foreground_booster[3074]: Checking active tasks
+Dec 30 01:22:35.973476 cachy-lambo foreground_booster[3074]: No active task found
+Dec 30 01:22:35.973482 cachy-lambo foreground_booster[3074]: Checking active tasks
+Dec 30 01:22:35.973504 cachy-lambo foreground_booster[3074]: No active task found
+Dec 30 01:22:35.973573 cachy-lambo foreground_booster[3074]: Checking active tasks
+Dec 30 01:22:35.973589 cachy-lambo foreground_booster[3074]: Switching from "Alacritty" to "Alacritty"
+Dec 30 01:22:35.973601 cachy-lambo foreground_booster[3074]: Previous  systemd  app focused: "app-Alacritty@1702f2983b1142d391330ffd24a6b71c.service" , appid = "Alacritty" , pid = 3216619
+Dec 30 01:22:35.973609 cachy-lambo foreground_booster[3074]: resetting "app-Alacritty@ece89c06e5444e9f97f88467185dea19.service" weight to default
+Dec 30 01:22:35.973746 cachy-lambo foreground_booster[3074]: setting "app-Alacritty@1702f2983b1142d391330ffd24a6b71c.service" weight to 100 times normal weight
+Dec 30 01:22:35.973815 cachy-lambo foreground_booster[3074]: Checking active tasks
+Dec 30 01:22:35.973830 cachy-lambo foreground_booster[3074]: SAME PID "Alacritty"
+Dec 30 01:22:38.185139 cachy-lambo foreground_booster[3074]: Checking active tasks
+Dec 30 01:22:38.185152 cachy-lambo foreground_booster[3074]: No active task found
+Dec 30 01:22:38.185158 cachy-lambo foreground_booster[3074]: Checking active tasks
+Dec 30 01:22:38.185171 cachy-lambo foreground_booster[3074]: No active task found
+Dec 30 01:22:38.185238 cachy-lambo foreground_booster[3074]: Checking active tasks
+Dec 30 01:22:38.185255 cachy-lambo foreground_booster[3074]: Switching from "Alacritty" to "Alacritty"
+Dec 30 01:22:38.185267 cachy-lambo foreground_booster[3074]: Previous  systemd  app focused: "app-Alacritty@ece89c06e5444e9f97f88467185dea19.service" , appid = "Alacritty" , pid = 3449044
+Dec 30 01:22:38.185275 cachy-lambo foreground_booster[3074]: resetting "app-Alacritty@1702f2983b1142d391330ffd24a6b71c.service" weight to default
+Dec 30 01:22:38.185503 cachy-lambo foreground_booster[3074]: setting "app-Alacritty@ece89c06e5444e9f97f88467185dea19.service" weight to 100 times normal weight
+Dec 30 01:22:38.185560 cachy-lambo foreground_booster[3074]: Checking active tasks
+Dec 30 01:22:38.185575 cachy-lambo foreground_booster[3074]: SAME PID "Alacritty"
+Dec 30 01:22:38.746002 cachy-lambo warp-svc[872]: 2026-12-29T15:22:38.745Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=176.6µs
+Dec 30 01:22:38.900932 cachy-lambo warp-svc[872]: 2026-12-29T15:22:38.900Z DEBUG route-change: Routes changed:
+Dec 30 01:22:38.900932 cachy-lambo warp-svc[872]: NewNeighbour; Destination: fdaa:56ae:cb6d:1::1;
+Dec 30 01:22:40.592291 cachy-lambo warp-svc[872]: 2026-12-29T15:22:40.592Z DEBUG upload_stats{context="timer"}: actor_statistics::handler: Starting to upload stats
+Dec 30 01:22:40.595712 cachy-lambo warp-svc[872]: 2026-12-29T15:22:40.592Z  WARN upload_stats{context="timer"}: actor_statistics::handler: Skipped uploading aggregate stats because registration was none!
+Dec 30 01:22:40.595712 cachy-lambo warp-svc[872]: 2026-12-29T15:22:40.593Z  INFO upload_stats{context="timer"}: actor_statistics::handler: close time.busy=785µs time.idle=6.28ms
+Dec 30 01:22:40.931949 cachy-lambo wireplumber[3009]: wp-event-dispatcher: <WpAsyncEventHook:0x55578961e440> failed: <WpSiStandardLink:0x555789a41dd0> link failed: 1 of 1 PipeWire links failed to activate
+Dec 30 01:22:41.303540 cachy-lambo foreground_booster[3074]: Checking active tasks
+Dec 30 01:22:41.304050 cachy-lambo foreground_booster[3074]: No active task found
+Dec 30 01:22:41.304058 cachy-lambo foreground_booster[3074]: Checking active tasks
+Dec 30 01:22:41.304068 cachy-lambo foreground_booster[3074]: No active task found
+Dec 30 01:22:41.304113 cachy-lambo foreground_booster[3074]: Checking active tasks
+Dec 30 01:22:41.304124 cachy-lambo foreground_booster[3074]: Switching from "Alacritty" to "firefox"
+Dec 30 01:22:41.304135 cachy-lambo foreground_booster[3074]: Previous  systemd  app focused: "app-firefox@98eff41fdec34836af1a25fdc7ec1b71.service" , appid = "firefox" , pid = 3694889
+Dec 30 01:22:41.304140 cachy-lambo foreground_booster[3074]: resetting "app-Alacritty@ece89c06e5444e9f97f88467185dea19.service" weight to default
+Dec 30 01:22:41.304236 cachy-lambo foreground_booster[3074]: setting "app-firefox@98eff41fdec34836af1a25fdc7ec1b71.service" weight to 100 times normal weight
+Dec 30 01:22:41.304281 cachy-lambo foreground_booster[3074]: Checking active tasks
+Dec 30 01:22:41.304292 cachy-lambo foreground_booster[3074]: SAME PID "firefox"
+Dec 30 01:22:41.744693 cachy-lambo warp-svc[872]: 2026-12-29T15:22:41.744Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=60.699µs
+Dec 30 01:22:44.744585 cachy-lambo warp-svc[872]: 2026-12-29T15:22:44.744Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=35.657µs
+Dec 30 01:22:47.745418 cachy-lambo warp-svc[872]: 2026-12-29T15:22:47.745Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=35.323µs
+Dec 30 01:22:50.744828 cachy-lambo warp-svc[872]: 2026-12-29T15:22:50.744Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=43.606µs
+Dec 30 01:22:53.744586 cachy-lambo warp-svc[872]: 2026-12-29T15:22:53.744Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=29.857µs
+Dec 30 01:22:55.512136 cachy-lambo foreground_booster[3074]: Checking active tasks
+Dec 30 01:22:55.512156 cachy-lambo foreground_booster[3074]: No active task found
+Dec 30 01:22:55.512160 cachy-lambo foreground_booster[3074]: Checking active tasks
+Dec 30 01:22:55.512177 cachy-lambo foreground_booster[3074]: No active task found
+Dec 30 01:22:55.512656 cachy-lambo foreground_booster[3074]: Checking active tasks
+Dec 30 01:22:55.512677 cachy-lambo foreground_booster[3074]: Switching from "firefox" to "Alacritty"
+Dec 30 01:22:55.512690 cachy-lambo foreground_booster[3074]: Previous  systemd  app focused: "app-Alacritty@ece89c06e5444e9f97f88467185dea19.service" , appid = "Alacritty" , pid = 3449044
+Dec 30 01:22:55.512697 cachy-lambo foreground_booster[3074]: resetting "app-firefox@98eff41fdec34836af1a25fdc7ec1b71.service" weight to default
+Dec 30 01:22:55.512821 cachy-lambo foreground_booster[3074]: setting "app-Alacritty@ece89c06e5444e9f97f88467185dea19.service" weight to 100 times normal weight
+Dec 30 01:22:55.512883 cachy-lambo foreground_booster[3074]: Checking active tasks
+Dec 30 01:22:55.512899 cachy-lambo foreground_booster[3074]: SAME PID "Alacritty"
+Dec 30 01:22:55.802516 cachy-lambo warp-svc[872]: 2026-12-29T15:22:55.802Z DEBUG route-change: Routes changed:
+Dec 30 01:22:55.802516 cachy-lambo warp-svc[872]: NewNeighbour; Destination: 192.168.4.1;
+Dec 30 01:22:55.802516 cachy-lambo warp-svc[872]: NewNeighbour; Destination: fdaa:56ae:cb6d:1:12bf:48ff:fe7f:32c5;
+Dec 30 01:22:56.628606 cachy-lambo foreground_booster[3074]: Checking active tasks
+Dec 30 01:22:56.629199 cachy-lambo foreground_booster[3074]: No active task found
+Dec 30 01:22:56.629209 cachy-lambo foreground_booster[3074]: Checking active tasks
+Dec 30 01:22:56.629223 cachy-lambo foreground_booster[3074]: No active task found
+Dec 30 01:22:56.629285 cachy-lambo foreground_booster[3074]: Checking active tasks
+Dec 30 01:22:56.629300 cachy-lambo foreground_booster[3074]: Switching from "Alacritty" to "Alacritty"
+Dec 30 01:22:56.629312 cachy-lambo foreground_booster[3074]: Previous  systemd  app focused: "app-Alacritty@1702f2983b1142d391330ffd24a6b71c.service" , appid = "Alacritty" , pid = 3216619
+Dec 30 01:22:56.629319 cachy-lambo foreground_booster[3074]: resetting "app-Alacritty@ece89c06e5444e9f97f88467185dea19.service" weight to default
+Dec 30 01:22:56.629477 cachy-lambo foreground_booster[3074]: setting "app-Alacritty@1702f2983b1142d391330ffd24a6b71c.service" weight to 100 times normal weight
+Dec 30 01:22:56.629537 cachy-lambo foreground_booster[3074]: Checking active tasks
+Dec 30 01:22:56.629549 cachy-lambo foreground_booster[3074]: SAME PID "Alacritty"
+Dec 30 01:22:56.744923 cachy-lambo warp-svc[872]: 2026-12-29T15:22:56.744Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=32.647µs
+Dec 30 01:22:57.812582 cachy-lambo warp-svc[872]: 2026-12-29T15:22:57.811Z DEBUG collect_device_state: actor_device_state::collector: close time.busy=15.4µs time.idle=1.57ms
+Dec 30 01:22:59.745011 cachy-lambo warp-svc[872]: 2026-12-29T15:22:59.744Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=37.94µs
+Dec 30 01:23:01.428533 cachy-lambo warp-svc[872]: 2026-12-29T15:23:01.428Z DEBUG route-change: Routes changed:
+Dec 30 01:23:01.428533 cachy-lambo warp-svc[872]: NewNeighbour; Destination: 192.168.4.1;
+Dec 30 01:23:01.434533 cachy-lambo warp-svc[872]: 2026-12-29T15:23:01.434Z DEBUG route-change: Routes changed:
+Dec 30 01:23:01.434533 cachy-lambo warp-svc[872]: NewNeighbour; Destination: 192.168.4.1;
+Dec 30 01:23:01.734835 cachy-lambo warp-svc[872]: 2026-12-29T15:23:01.734Z DEBUG actor_connectivity::connectivity: Routes changed: 8 in the last 30 seconds
+Dec 30 01:23:01.940674 cachy-lambo warp-svc[872]: 2026-12-29T15:23:01.940Z DEBUG route-change: Routes changed:
+Dec 30 01:23:01.940674 cachy-lambo warp-svc[872]: NewNeighbour; Destination: fdaa:56ae:cb6d:1:12bf:48ff:fe7f:32c5;
+Dec 30 01:23:01.940674 cachy-lambo warp-svc[872]: NewNeighbour; Destination: fdaa:56ae:cb6d:1:12bf:48ff:fe7f:32c5;
+Dec 30 01:23:02.745159 cachy-lambo warp-svc[872]: 2026-12-29T15:23:02.745Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=20.804µs
+Dec 30 01:23:04.097520 cachy-lambo foreground_booster[3074]: Checking active tasks
+Dec 30 01:23:04.099437 cachy-lambo foreground_booster[3074]: No active task found
+Dec 30 01:23:04.099447 cachy-lambo foreground_booster[3074]: Checking active tasks
+Dec 30 01:23:04.099460 cachy-lambo foreground_booster[3074]: No active task found
+Dec 30 01:23:04.100279 cachy-lambo foreground_booster[3074]: Checking active tasks
+Dec 30 01:23:04.100302 cachy-lambo foreground_booster[3074]: Switching from "Alacritty" to "Alacritty"
+Dec 30 01:23:04.100314 cachy-lambo foreground_booster[3074]: Previous  systemd  app focused: "app-Alacritty@ece89c06e5444e9f97f88467185dea19.service" , appid = "Alacritty" , pid = 3449044
+Dec 30 01:23:04.100411 cachy-lambo foreground_booster[3074]: resetting "app-Alacritty@1702f2983b1142d391330ffd24a6b71c.service" weight to default
+Dec 30 01:23:04.100536 cachy-lambo foreground_booster[3074]: setting "app-Alacritty@ece89c06e5444e9f97f88467185dea19.service" weight to 100 times normal weight
+Dec 30 01:23:04.100603 cachy-lambo foreground_booster[3074]: Checking active tasks
+Dec 30 01:23:04.100621 cachy-lambo foreground_booster[3074]: SAME PID "Alacritty"
+Dec 30 01:23:05.367554 cachy-lambo foreground_booster[3074]: Checking active tasks
+Dec 30 01:23:05.367576 cachy-lambo foreground_booster[3074]: No active task found
+Dec 30 01:23:05.367581 cachy-lambo foreground_booster[3074]: Checking active tasks
+Dec 30 01:23:05.367593 cachy-lambo foreground_booster[3074]: No active task found
+Dec 30 01:23:05.367636 cachy-lambo foreground_booster[3074]: Checking active tasks
+Dec 30 01:23:05.367649 cachy-lambo foreground_booster[3074]: Switching from "Alacritty" to "t3code"
+Dec 30 01:23:05.367659 cachy-lambo foreground_booster[3074]: Previous  systemd  app focused: "app-com.t3tools.T3Code-1715694.scope" , appid = "t3code" , pid = 1715694
+Dec 30 01:23:05.367664 cachy-lambo foreground_booster[3074]: resetting "app-Alacritty@ece89c06e5444e9f97f88467185dea19.service" weight to default
+Dec 30 01:23:05.370497 cachy-lambo foreground_booster[3074]: setting "app-com.t3tools.T3Code-1715694.scope" weight to 100 times normal weight
+Dec 30 01:23:05.372115 cachy-lambo foreground_booster[3074]: Checking active tasks
+Dec 30 01:23:05.372141 cachy-lambo foreground_booster[3074]: SAME PID "t3code"
+Dec 30 01:23:05.745470 cachy-lambo warp-svc[872]: 2026-12-29T15:23:05.745Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=546.524µs
+Dec 30 01:23:08.745510 cachy-lambo warp-svc[872]: 2026-12-29T15:23:08.745Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=29.304µs
+Dec 30 01:23:09.598660 cachy-lambo run_colab_mcp_daemon.sh[2998]: INFO:     127.0.0.1:48316 - "DELETE /mcp HTTP/1.1" 200 OK
+Dec 30 01:23:09.620764 cachy-lambo warp-svc[872]: 2026-12-29T15:23:09.620Z DEBUG route-change: Routes changed:
+Dec 30 01:23:09.620764 cachy-lambo warp-svc[872]: NewNeighbour; Destination: fdaa:56ae:cb6d:1::1;
+Dec 30 01:23:09.632069 cachy-lambo warp-svc[872]: 2026-12-29T15:23:09.632Z DEBUG route-change: Routes changed:
+Dec 30 01:23:09.632069 cachy-lambo warp-svc[872]: NewNeighbour; Destination: fdaa:56ae:cb6d:1::1;
+Dec 30 01:23:09.644645 cachy-lambo run_itir_mcp_daemon.sh[3398]: [12/30/26 01:23:09] INFO     Terminating session:         streamable_http.py:779
+Dec 30 01:23:09.644645 cachy-lambo run_itir_mcp_daemon.sh[3398]:                              85cbbb12f9c642928cf0e1b46300
+Dec 30 01:23:09.644645 cachy-lambo run_itir_mcp_daemon.sh[3398]:                              8830
+Dec 30 01:23:09.647371 cachy-lambo run_itir_mcp_daemon.sh[3398]: INFO:     127.0.0.1:40920 - "DELETE /mcp HTTP/1.1" 200 OK
+Dec 30 01:23:11.745011 cachy-lambo warp-svc[872]: 2026-12-29T15:23:11.744Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=34.99µs
+Dec 30 01:23:12.180507 cachy-lambo warp-svc[872]: 2026-12-29T15:23:12.180Z DEBUG route-change: Routes changed:
+Dec 30 01:23:12.180507 cachy-lambo warp-svc[872]: NewNeighbour; Destination: fe80::12bf:48ff:fe7f:32c5;
+Dec 30 01:23:12.187437 cachy-lambo warp-svc[872]: 2026-12-29T15:23:12.187Z DEBUG route-change: Routes changed:
+Dec 30 01:23:12.187437 cachy-lambo warp-svc[872]: NewNeighbour; Destination: fe80::12bf:48ff:fe7f:32c5;
+Dec 30 01:23:14.746260 cachy-lambo warp-svc[872]: 2026-12-29T15:23:14.746Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=1.588624ms
+Dec 30 01:23:15.409681 cachy-lambo foreground_booster[3074]: Checking active tasks
+Dec 30 01:23:15.410455 cachy-lambo foreground_booster[3074]: No active task found
+Dec 30 01:23:15.411292 cachy-lambo foreground_booster[3074]: Checking active tasks
+Dec 30 01:23:15.411416 cachy-lambo foreground_booster[3074]: No active task found
+Dec 30 01:23:15.411479 cachy-lambo foreground_booster[3074]: Checking active tasks
+Dec 30 01:23:15.411493 cachy-lambo foreground_booster[3074]: Switching from "t3code" to "Alacritty"
+Dec 30 01:23:15.411505 cachy-lambo foreground_booster[3074]: Previous  systemd  app focused: "app-Alacritty@ece89c06e5444e9f97f88467185dea19.service" , appid = "Alacritty" , pid = 3449044
+Dec 30 01:23:15.411513 cachy-lambo foreground_booster[3074]: resetting "app-com.t3tools.T3Code-1715694.scope" weight to default
+Dec 30 01:23:15.412095 cachy-lambo foreground_booster[3074]: setting "app-Alacritty@ece89c06e5444e9f97f88467185dea19.service" weight to 100 times normal weight
+Dec 30 01:23:15.412171 cachy-lambo foreground_booster[3074]: Checking active tasks
+Dec 30 01:23:15.412187 cachy-lambo foreground_booster[3074]: SAME PID "Alacritty"
+Dec 30 01:23:17.744601 cachy-lambo warp-svc[872]: 2026-12-29T15:23:17.744Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=25.521µs
+Dec 30 01:23:17.995469 cachy-lambo foreground_booster[3074]: Checking active tasks
+Dec 30 01:23:17.995576 cachy-lambo foreground_booster[3074]: No active task found
+Dec 30 01:23:17.995583 cachy-lambo foreground_booster[3074]: Checking active tasks
+Dec 30 01:23:17.995596 cachy-lambo foreground_booster[3074]: No active task found
+Dec 30 01:23:17.995665 cachy-lambo foreground_booster[3074]: Checking active tasks
+Dec 30 01:23:17.995680 cachy-lambo foreground_booster[3074]: Switching from "Alacritty" to "com.mitchellh.ghostty"
+Dec 30 01:23:17.995691 cachy-lambo foreground_booster[3074]: Previous  systemd  app focused: "app-com.mitchellh.ghostty.service" , appid = "com.mitchellh.ghostty" , pid = 3380
+Dec 30 01:23:17.995699 cachy-lambo foreground_booster[3074]: resetting "app-Alacritty@ece89c06e5444e9f97f88467185dea19.service" weight to default
+Dec 30 01:23:17.996951 cachy-lambo foreground_booster[3074]: setting "app-com.mitchellh.ghostty.service" weight to 100 times normal weight
+Dec 30 01:23:17.997098 cachy-lambo foreground_booster[3074]: Checking active tasks
+Dec 30 01:23:17.997123 cachy-lambo foreground_booster[3074]: SAME PID "com.mitchellh.ghostty"
+Dec 30 01:23:20.744839 cachy-lambo warp-svc[872]: 2026-12-29T15:23:20.744Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=30.304µs
+Dec 30 01:23:21.046831 cachy-lambo ghostty[3380]: warning(gtk_ghostty_application): unimplemented action=.color_change
+Dec 30 01:23:21.110628 cachy-lambo run_colab_mcp_daemon.sh[2998]: INFO:     127.0.0.1:39394 - "POST /mcp HTTP/1.1" 200 OK
+Dec 30 01:23:21.122672 cachy-lambo run_colab_mcp_daemon.sh[2998]: INFO:     127.0.0.1:39396 - "POST /mcp HTTP/1.1" 200 OK
+Dec 30 01:23:21.126729 cachy-lambo run_itir_mcp_daemon.sh[3398]: INFO:     127.0.0.1:36274 - "POST /mcp HTTP/1.1" 200 OK
+Dec 30 01:23:21.136284 cachy-lambo run_itir_mcp_daemon.sh[3398]: INFO:     127.0.0.1:36276 - "POST /mcp HTTP/1.1" 200 OK
+Dec 30 01:23:21.142136 cachy-lambo run_itir_mcp_daemon.sh[3398]: [12/30/26 01:23:21] INFO     Processing request of type            server.py:720
+Dec 30 01:23:21.142136 cachy-lambo run_itir_mcp_daemon.sh[3398]:                              ListResourcesRequest
+Dec 30 01:23:21.146060 cachy-lambo run_itir_mcp_daemon.sh[3398]:                     INFO     Processing request of type            server.py:720
+Dec 30 01:23:21.146060 cachy-lambo run_itir_mcp_daemon.sh[3398]:                              ListResourceTemplatesRequest
+Dec 30 01:23:23.745051 cachy-lambo warp-svc[872]: 2026-12-29T15:23:23.745Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=39.18µs
+Dec 30 01:23:25.493971 cachy-lambo warp-svc[872]: 2026-12-29T15:23:25.493Z DEBUG route-change: Routes changed:
+Dec 30 01:23:25.493971 cachy-lambo warp-svc[872]: NewNeighbour; Destination: fdaa:56ae:cb6d:1:12bf:48ff:fe7f:32c5;
+Dec 30 01:23:26.744908 cachy-lambo warp-svc[872]: 2026-12-29T15:23:26.744Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=22.389µs
+Dec 30 01:23:28.416138 cachy-lambo ghostty[3380]: warning(gtk_ghostty_application): unimplemented action=.color_change
+Dec 30 01:23:29.745833 cachy-lambo warp-svc[872]: 2026-12-29T15:23:29.745Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=510.301µs
+Dec 30 01:23:31.734744 cachy-lambo warp-svc[872]: 2026-12-29T15:23:31.734Z DEBUG actor_connectivity::connectivity: Routes changed: 7 in the last 30 seconds
+Dec 30 01:23:32.148614 cachy-lambo warp-svc[872]: 2026-12-29T15:23:32.148Z DEBUG route-change: Routes changed:
+Dec 30 01:23:32.148614 cachy-lambo warp-svc[872]: NewNeighbour; Destination: fdaa:56ae:cb6d:1:12bf:48ff:fe7f:32c5;
+Dec 30 01:23:32.163601 cachy-lambo warp-svc[872]: 2026-12-29T15:23:32.163Z DEBUG route-change: Routes changed:
+Dec 30 01:23:32.163601 cachy-lambo warp-svc[872]: NewNeighbour; Destination: fdaa:56ae:cb6d:1:12bf:48ff:fe7f:32c5;
+Dec 30 01:23:32.744755 cachy-lambo warp-svc[872]: 2026-12-29T15:23:32.744Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=38.729µs
+Dec 30 01:23:33.180943 cachy-lambo warp-svc[872]: 2026-12-29T15:23:33.180Z DEBUG route-change: Routes changed:
+Dec 30 01:23:33.180943 cachy-lambo warp-svc[872]: NewNeighbour; Destination: fdaa:56ae:cb6d:1::1;
+Dec 30 01:23:35.733714 cachy-lambo warp-svc[872]: 2026-12-29T15:23:35.733Z DEBUG route-change: Routes changed:
+Dec 30 01:23:35.733714 cachy-lambo warp-svc[872]: NewNeighbour; Destination: fe80::12bf:48ff:fe7f:32c5;
+Dec 30 01:23:35.746164 cachy-lambo warp-svc[872]: 2026-12-29T15:23:35.746Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=48.896µs
+Dec 30 01:23:38.744943 cachy-lambo warp-svc[872]: 2026-12-29T15:23:38.744Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=64.065µs
+Dec 30 01:23:41.744724 cachy-lambo warp-svc[872]: 2026-12-29T15:23:41.744Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=41.296µs
+Dec 30 01:23:42.271225 cachy-lambo foreground_booster[3074]: Checking active tasks
+Dec 30 01:23:42.271399 cachy-lambo foreground_booster[3074]: No active task found
+Dec 30 01:23:42.271406 cachy-lambo foreground_booster[3074]: Checking active tasks
+Dec 30 01:23:42.271431 cachy-lambo foreground_booster[3074]: No active task found
+Dec 30 01:23:42.272127 cachy-lambo foreground_booster[3074]: Checking active tasks
+Dec 30 01:23:42.272149 cachy-lambo foreground_booster[3074]: Switching from "com.mitchellh.ghostty" to "Alacritty"
+Dec 30 01:23:42.272163 cachy-lambo foreground_booster[3074]: Previous  systemd  app focused: "app-Alacritty@ece89c06e5444e9f97f88467185dea19.service" , appid = "Alacritty" , pid = 3449044
+Dec 30 01:23:42.272171 cachy-lambo foreground_booster[3074]: resetting "app-com.mitchellh.ghostty.service" weight to default
+Dec 30 01:23:42.274130 cachy-lambo foreground_booster[3074]: setting "app-Alacritty@ece89c06e5444e9f97f88467185dea19.service" weight to 100 times normal weight
+Dec 30 01:23:42.274578 cachy-lambo foreground_booster[3074]: Checking active tasks
+Dec 30 01:23:42.274649 cachy-lambo foreground_booster[3074]: SAME PID "Alacritty"
+Dec 30 01:23:44.745197 cachy-lambo warp-svc[872]: 2026-12-29T15:23:44.745Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=30.76µs
+Dec 30 01:23:44.948685 cachy-lambo warp-svc[872]: 2026-12-29T15:23:44.948Z DEBUG route-change: Routes changed:
+Dec 30 01:23:44.948685 cachy-lambo warp-svc[872]: NewNeighbour; Destination: fdaa:56ae:cb6d:1::1;
+Dec 30 01:23:44.956879 cachy-lambo warp-svc[872]: 2026-12-29T15:23:44.956Z DEBUG route-change: Routes changed:
+Dec 30 01:23:44.956879 cachy-lambo warp-svc[872]: NewNeighbour; Destination: fdaa:56ae:cb6d:1::1;
+Dec 30 01:23:45.646483 cachy-lambo foreground_booster[3074]: Checking active tasks
+Dec 30 01:23:45.646507 cachy-lambo foreground_booster[3074]: No active task found
+Dec 30 01:23:45.646514 cachy-lambo foreground_booster[3074]: Checking active tasks
+Dec 30 01:23:45.646526 cachy-lambo foreground_booster[3074]: No active task found
+Dec 30 01:23:45.661092 cachy-lambo foreground_booster[3074]: Checking active tasks
+Dec 30 01:23:45.661108 cachy-lambo foreground_booster[3074]: Switching from "Alacritty" to "Alacritty"
+Dec 30 01:23:45.661119 cachy-lambo foreground_booster[3074]: Previous  systemd  app focused: "app-Alacritty@1702f2983b1142d391330ffd24a6b71c.service" , appid = "Alacritty" , pid = 3216619
+Dec 30 01:23:45.661124 cachy-lambo foreground_booster[3074]: resetting "app-Alacritty@ece89c06e5444e9f97f88467185dea19.service" weight to default
+Dec 30 01:23:45.661440 cachy-lambo foreground_booster[3074]: setting "app-Alacritty@1702f2983b1142d391330ffd24a6b71c.service" weight to 100 times normal weight
+Dec 30 01:23:45.661486 cachy-lambo foreground_booster[3074]: Checking active tasks
+Dec 30 01:23:45.661497 cachy-lambo foreground_booster[3074]: SAME PID "Alacritty"
+Dec 30 01:23:47.745510 cachy-lambo warp-svc[872]: 2026-12-29T15:23:47.745Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=46.725µs
+Dec 30 01:23:50.744664 cachy-lambo warp-svc[872]: 2026-12-29T15:23:50.744Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=49.036µs
+Dec 30 01:23:51.431325 cachy-lambo warp-svc[872]: 2026-12-29T15:23:51.431Z DEBUG actor_api::persistence_manager: Extracted 0 persisted requests. namespace=Unauthenticated
+Dec 30 01:23:51.432900 cachy-lambo warp-svc[872]: 2026-12-29T15:23:51.432Z DEBUG actor_api::persistence_manager: Extracted 0 persisted requests. namespace=Registration(Consumer("ddb76675-c357-42e2-9c94-c1a2ff256ef7"))
+Dec 30 01:23:53.745271 cachy-lambo warp-svc[872]: 2026-12-29T15:23:53.745Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=29.811µs
+Dec 30 01:23:54.326306 cachy-lambo foreground_booster[3074]: Checking active tasks
+Dec 30 01:23:54.326338 cachy-lambo foreground_booster[3074]: No active task found
+Dec 30 01:23:54.326344 cachy-lambo foreground_booster[3074]: Checking active tasks
+Dec 30 01:23:54.329894 cachy-lambo foreground_booster[3074]: No active task found
+Dec 30 01:23:54.330007 cachy-lambo foreground_booster[3074]: Checking active tasks
+Dec 30 01:23:54.330027 cachy-lambo foreground_booster[3074]: Switching from "Alacritty" to "Alacritty"
+Dec 30 01:23:54.330040 cachy-lambo foreground_booster[3074]: Previous  systemd  app focused: "app-Alacritty@ece89c06e5444e9f97f88467185dea19.service" , appid = "Alacritty" , pid = 3449044
+Dec 30 01:23:54.330049 cachy-lambo foreground_booster[3074]: resetting "app-Alacritty@1702f2983b1142d391330ffd24a6b71c.service" weight to default
+Dec 30 01:23:54.332775 cachy-lambo foreground_booster[3074]: setting "app-Alacritty@ece89c06e5444e9f97f88467185dea19.service" weight to 100 times normal weight
+Dec 30 01:23:54.337269 cachy-lambo foreground_booster[3074]: Checking active tasks
+Dec 30 01:23:54.337310 cachy-lambo foreground_booster[3074]: SAME PID "Alacritty"
+Dec 30 01:23:55.700605 cachy-lambo warp-svc[872]: 2026-12-29T15:23:55.700Z DEBUG route-change: Routes changed:
+Dec 30 01:23:55.700605 cachy-lambo warp-svc[872]: NewNeighbour; Destination: fdaa:56ae:cb6d:1:12bf:48ff:fe7f:32c5;
+Dec 30 01:23:56.125697 cachy-lambo foreground_booster[3074]: Checking active tasks
+Dec 30 01:23:56.125722 cachy-lambo foreground_booster[3074]: No active task found
+Dec 30 01:23:56.125728 cachy-lambo foreground_booster[3074]: Checking active tasks
+Dec 30 01:23:56.125741 cachy-lambo foreground_booster[3074]: No active task found
+Dec 30 01:23:56.125805 cachy-lambo foreground_booster[3074]: Checking active tasks
+Dec 30 01:23:56.125820 cachy-lambo foreground_booster[3074]: Switching from "Alacritty" to "com.mitchellh.ghostty"
+Dec 30 01:23:56.125833 cachy-lambo foreground_booster[3074]: Previous  systemd  app focused: "app-com.mitchellh.ghostty.service" , appid = "com.mitchellh.ghostty" , pid = 3380
+Dec 30 01:23:56.125841 cachy-lambo foreground_booster[3074]: resetting "app-Alacritty@ece89c06e5444e9f97f88467185dea19.service" weight to default
+Dec 30 01:23:56.125948 cachy-lambo foreground_booster[3074]: setting "app-com.mitchellh.ghostty.service" weight to 100 times normal weight
+Dec 30 01:23:56.126042 cachy-lambo foreground_booster[3074]: Checking active tasks
+Dec 30 01:23:56.126057 cachy-lambo foreground_booster[3074]: SAME PID "com.mitchellh.ghostty"
+Dec 30 01:23:56.745134 cachy-lambo warp-svc[872]: 2026-12-29T15:23:56.745Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=131.241µs
+Dec 30 01:23:59.746404 cachy-lambo warp-svc[872]: 2026-12-29T15:23:59.745Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=621.671µs
+Dec 30 01:24:01.734875 cachy-lambo warp-svc[872]: 2026-12-29T15:24:01.734Z DEBUG actor_connectivity::connectivity: Routes changed: 7 in the last 30 seconds
+Dec 30 01:24:02.356606 cachy-lambo warp-svc[872]: 2026-12-29T15:24:02.356Z DEBUG route-change: Routes changed:
+Dec 30 01:24:02.356606 cachy-lambo warp-svc[872]: NewNeighbour; Destination: fdaa:56ae:cb6d:1:12bf:48ff:fe7f:32c5;
+Dec 30 01:24:02.368311 cachy-lambo warp-svc[872]: 2026-12-29T15:24:02.368Z DEBUG route-change: Routes changed:
+Dec 30 01:24:02.368311 cachy-lambo warp-svc[872]: NewNeighbour; Destination: fdaa:56ae:cb6d:1:12bf:48ff:fe7f:32c5;
+Dec 30 01:24:02.747159 cachy-lambo warp-svc[872]: 2026-12-29T15:24:02.747Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=48.094µs
+Dec 30 01:24:05.745246 cachy-lambo warp-svc[872]: 2026-12-29T15:24:05.745Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=38.289µs
+Dec 30 01:24:07.076985 cachy-lambo foreground_booster[3074]: Checking active tasks
+Dec 30 01:24:07.077083 cachy-lambo foreground_booster[3074]: No active task found
+Dec 30 01:24:07.077090 cachy-lambo foreground_booster[3074]: Checking active tasks
+Dec 30 01:24:07.077336 cachy-lambo foreground_booster[3074]: No active task found
+Dec 30 01:24:07.077428 cachy-lambo foreground_booster[3074]: Checking active tasks
+Dec 30 01:24:07.077449 cachy-lambo foreground_booster[3074]: Switching from "com.mitchellh.ghostty" to "t3code"
+Dec 30 01:24:07.077464 cachy-lambo foreground_booster[3074]: Previous  systemd  app focused: "app-com.t3tools.T3Code-1715694.scope" , appid = "t3code" , pid = 1715694
+Dec 30 01:24:07.077473 cachy-lambo foreground_booster[3074]: resetting "app-com.mitchellh.ghostty.service" weight to default
+Dec 30 01:24:07.077618 cachy-lambo foreground_booster[3074]: setting "app-com.t3tools.T3Code-1715694.scope" weight to 100 times normal weight
+Dec 30 01:24:07.077689 cachy-lambo foreground_booster[3074]: Checking active tasks
+Dec 30 01:24:07.077708 cachy-lambo foreground_booster[3074]: SAME PID "t3code"
+Dec 30 01:24:08.501634 cachy-lambo warp-svc[872]: 2026-12-29T15:24:08.501Z DEBUG route-change: Routes changed:
+Dec 30 01:24:08.501634 cachy-lambo warp-svc[872]: NewNeighbour; Destination: fdaa:56ae:cb6d:1::1;
+Dec 30 01:24:08.745836 cachy-lambo warp-svc[872]: 2026-12-29T15:24:08.745Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=541.27µs
+Dec 30 01:24:11.744614 cachy-lambo warp-svc[872]: 2026-12-29T15:24:11.744Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=24.794µs
+Dec 30 01:24:12.598191 cachy-lambo warp-svc[872]: 2026-12-29T15:24:12.598Z DEBUG route-change: Routes changed:
+Dec 30 01:24:12.598191 cachy-lambo warp-svc[872]: NewNeighbour; Destination: fe80::12bf:48ff:fe7f:32c5;
+Dec 30 01:24:12.598191 cachy-lambo warp-svc[872]: NewNeighbour; Destination: fe80::12bf:48ff:fe7f:32c5;
+Dec 30 01:24:14.744500 cachy-lambo warp-svc[872]: 2026-12-29T15:24:14.744Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=30.508µs
+Dec 30 01:24:16.693439 cachy-lambo warp-svc[872]: 2026-12-29T15:24:16.692Z DEBUG route-change: Routes changed:
+Dec 30 01:24:16.693439 cachy-lambo warp-svc[872]: NewNeighbour; Destination: fdaa:56ae:cb6d:1::1;
+Dec 30 01:24:16.702926 cachy-lambo warp-svc[872]: 2026-12-29T15:24:16.702Z DEBUG route-change: Routes changed:
+Dec 30 01:24:16.702926 cachy-lambo warp-svc[872]: NewNeighbour; Destination: fdaa:56ae:cb6d:1::1;
+Dec 30 01:24:17.744895 cachy-lambo warp-svc[872]: 2026-12-29T15:24:17.744Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=48.917µs
+Dec 30 01:24:18.596680 cachy-lambo run_colab_mcp_daemon.sh[2998]: INFO:     127.0.0.1:52392 - "POST /mcp HTTP/1.1" 200 OK
+Dec 30 01:24:18.646042 cachy-lambo run_colab_mcp_daemon.sh[2998]: INFO:     127.0.0.1:52392 - "POST /mcp HTTP/1.1" 202 Accepted
+Dec 30 01:24:18.676163 cachy-lambo run_colab_mcp_daemon.sh[2998]: INFO:     127.0.0.1:52392 - "GET /mcp HTTP/1.1" 200 OK
+Dec 30 01:24:18.681542 cachy-lambo run_colab_mcp_daemon.sh[2998]: INFO:     127.0.0.1:52400 - "POST /mcp HTTP/1.1" 200 OK
+Dec 30 01:24:20.582541 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x200 failed: response is 65535
+Dec 30 01:24:20.594275 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x201 failed: response is 65535
+Dec 30 01:24:20.624365 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x282 failed: response is 65535
+Dec 30 01:24:20.625762 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x170 failed: response is 65535
+Dec 30 01:24:20.745503 cachy-lambo warp-svc[872]: 2026-12-29T15:24:20.745Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=80.376µs
+Dec 30 01:24:21.125416 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x171 failed: response is 65535
+Dec 30 01:24:21.129031 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x200 failed: response is 65535
+Dec 30 01:24:21.130838 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x200 failed: response is 65535
+Dec 30 01:24:21.132209 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x201 failed: response is 65535
+Dec 30 01:24:21.133355 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x200 failed: response is 65535
+Dec 30 01:24:21.134806 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x201 failed: response is 65535
+Dec 30 01:24:21.136426 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x201 failed: response is 65535
+Dec 30 01:24:21.137228 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x282 failed: response is 65535
+Dec 30 01:24:21.139782 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x170 failed: response is 65535
+Dec 30 01:24:21.637359 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x171 failed: response is 65535
+Dec 30 01:24:21.687252 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x200 failed: response is 65535
+Dec 30 01:24:21.928397 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x282 failed: response is 65535
+Dec 30 01:24:21.931589 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x170 failed: response is 65535
+Dec 30 01:24:22.141359 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x171 failed: response is 65535
+Dec 30 01:24:22.221511 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x201 failed: response is 65535
+Dec 30 01:24:22.225242 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x200 failed: response is 65535
+Dec 30 01:24:22.226280 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x201 failed: response is 65535
+Dec 30 01:24:22.226620 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x200 failed: response is 65535
+Dec 30 01:24:22.227317 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x201 failed: response is 65535
+Dec 30 01:24:22.231838 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x282 failed: response is 65535
+Dec 30 01:24:22.232512 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x170 failed: response is 65535
+Dec 30 01:24:22.441232 cachy-lambo run_colab_mcp_daemon.sh[2998]: INFO:     127.0.0.1:52400 - "DELETE /mcp HTTP/1.1" 200 OK
+Dec 30 01:24:22.645367 cachy-lambo kernel: amdgpu 0000:01:00.0: Dumping IP State
+Dec 30 01:24:22.666481 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x171 failed: response is 65535
+Dec 30 01:24:22.667825 cachy-lambo kernel: amdgpu 0000:01:00.0: Dumping IP State Completed
+Dec 30 01:24:22.668623 cachy-lambo kernel: amdgpu 0000:01:00.0: [drm] AMDGPU device coredump file has been created
+Dec 30 01:24:22.672040 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x200 failed: response is 65535
+Dec 30 01:24:22.670299 cachy-lambo kwin_wayland[1960]: Pageflip timed out! This is a bug in the amdgpu kernel driver
+Dec 30 01:24:22.687475 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x201 failed: response is 65535
+Dec 30 01:24:22.670309 cachy-lambo kwin_wayland[1960]: Please report this at https://gitlab.freedesktop.org/drm/amd/-/issues
+Dec 30 01:24:22.823915 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x282 failed: response is 65535
+Dec 30 01:24:22.670314 cachy-lambo kwin_wayland[1960]: With the output of 'sudo dmesg' and 'journalctl --user-unit plasma-kwin_wayland --boot 0'
+Dec 30 01:24:22.851522 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x170 failed: response is 65535
+Dec 30 01:24:22.890297 cachy-lambo kernel: amdgpu 0000:01:00.0: [drm] Check your /sys/class/drm/card1/device/devcoredump/data
+Dec 30 01:24:22.893858 cachy-lambo kernel: amdgpu 0000:01:00.0: ring gfx timeout, signaled seq=169325797, emitted seq=169325800
+Dec 30 01:24:22.895448 cachy-lambo kernel: amdgpu 0000:01:00.0:  Process plasmashell pid 2033 thread plasmashel:cs0 pid 3220
+Dec 30 01:24:22.896150 cachy-lambo kernel: amdgpu 0000:01:00.0: Starting gfx_v8_0 IP block soft reset
+Dec 30 01:24:23.041765 cachy-lambo coolercontrold[1033579]: Custom Sensor sensor1 entering failsafe (100°C): source missing: amdgpu | GPU Temp Edge (temp1)
+Dec 30 01:24:23.046152 cachy-lambo coolercontrold[1033579]: Temperature Sensor: bf64bce150daaa898a5a3a89642a172577fd522c3caedfa31a58d3f377d169f7 - temp1 is missing for Profile: My Profile, using emergency default temp: 100C
+Dec 30 01:24:23.149445 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x171 failed: response is 65535
+Dec 30 01:24:23.152586 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x200 failed: response is 65535
+Dec 30 01:24:23.155770 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x201 failed: response is 65535
+Dec 30 01:24:23.693366 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x261 failed: response is 65535
+Dec 30 01:24:23.697960 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x261 failed: response is 65535
+Dec 30 01:24:23.695580 cachy-lambo kwin_wayland[1960]: Pageflip timed out! This is a bug in the amdgpu kernel driver
+Dec 30 01:24:23.704962 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x261 failed: response is 65535
+Dec 30 01:24:23.695589 cachy-lambo kwin_wayland[1960]: Please report this at https://gitlab.freedesktop.org/drm/amd/-/issues
+Dec 30 01:24:23.710429 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x261 failed: response is 65535
+Dec 30 01:24:23.695594 cachy-lambo kwin_wayland[1960]: With the output of 'sudo dmesg' and 'journalctl --user-unit plasma-kwin_wayland --boot 0'
+Dec 30 01:24:23.775809 cachy-lambo warp-svc[872]: 2026-12-29T15:24:23.744Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=28.168µs
+Dec 30 01:24:23.780906 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x261 failed: response is 65535
+Dec 30 01:24:23.830371 cachy-lambo kernel: amdgpu 0000:01:00.0: [drm:amdgpu_ring_test_helper [amdgpu]] *ERROR* ring kiq_0.2.1.0 test failed (-110)
+Dec 30 01:24:23.830781 cachy-lambo kernel: [drm:gfx_v8_0_hw_fini [amdgpu]] *ERROR* KCQ disable failed
+Dec 30 01:24:24.012121 cachy-lambo coolercontrold[1033579]: Temperature Sensor: bf64bce150daaa898a5a3a89642a172577fd522c3caedfa31a58d3f377d169f7 - temp1 is missing for Profile: My Profile, using emergency default temp: 100C
+Dec 30 01:24:24.029501 cachy-lambo coolercontrold[1033579]: Error applying Graph/Mix Profile calculated duty of 64% to amdgpu | GPU FAN (fan1) - Device or resource busy (os error 16). Further failures for this channel are suppressed until it recovers.
+Dec 30 01:24:24.083388 cachy-lambo kernel: amdgpu 0000:01:00.0: [drm] Timeout wait for RLC serdes 0,0
+Dec 30 01:24:24.207367 cachy-lambo kernel: amdgpu 0000:01:00.0: GRBM_SOFT_RESET=0xFFFFFFFF
+Dec 30 01:24:24.207779 cachy-lambo kernel: amdgpu 0000:01:00.0: SRBM_SOFT_RESET=0xFFFFFFFF
+Dec 30 01:24:24.325413 cachy-lambo kernel: amdgpu 0000:01:00.0: [drm] Timeout wait for RLC serdes 0,0
+Dec 30 01:24:24.442361 cachy-lambo kernel: amdgpu 0000:01:00.0: [drm:amdgpu_ring_test_helper [amdgpu]] *ERROR* ring gfx test failed (-110)
+Dec 30 01:24:24.443310 cachy-lambo kernel: amdgpu 0000:01:00.0: Failed gfx_v8_0 IP block soft reset: -110
+Dec 30 01:24:24.445956 cachy-lambo kernel: amdgpu 0000:01:00.0: GPU reset begin!. Source:  1
+Dec 30 01:24:24.446671 cachy-lambo kernel: amdgpu 0000:01:00.0: device lost from bus!
+Dec 30 01:24:24.447774 cachy-lambo kernel: amdgpu 0000:01:00.0: GPU reset end with ret = -19
+Dec 30 01:24:24.448444 cachy-lambo kernel: amdgpu 0000:01:00.0: GPU Recovery Failed: -19
+Dec 30 01:24:24.449835 cachy-lambo kernel: amdgpu 0000:01:00.0: Dumping IP State
+Dec 30 01:24:24.450139 cachy-lambo kernel: amdgpu 0000:01:00.0: Dumping IP State Completed
+Dec 30 01:24:24.450410 cachy-lambo kernel: amdgpu 0000:01:00.0: [drm] AMDGPU device coredump file has been created
+Dec 30 01:24:24.450978 cachy-lambo kernel: amdgpu 0000:01:00.0: [drm] Check your /sys/class/drm/card1/device/devcoredump/data
+Dec 30 01:24:24.452363 cachy-lambo kernel: amdgpu 0000:01:00.0: ring comp_1.2.0 timeout, signaled seq=140440, emitted seq=140441
+Dec 30 01:24:24.453016 cachy-lambo kernel: amdgpu 0000:01:00.0:  Process llama-server pid 3434476 thread llama-server pid 3434476
+Dec 30 01:24:24.453321 cachy-lambo kernel: amdgpu 0000:01:00.0: Starting gfx_v8_0 IP block soft reset
+Dec 30 01:24:24.695685 cachy-lambo kwin_wayland[1960]: Pageflip timed out! This is a bug in the amdgpu kernel driver
+Dec 30 01:24:24.695696 cachy-lambo kwin_wayland[1960]: Please report this at https://gitlab.freedesktop.org/drm/amd/-/issues
+Dec 30 01:24:24.695701 cachy-lambo kwin_wayland[1960]: With the output of 'sudo dmesg' and 'journalctl --user-unit plasma-kwin_wayland --boot 0'
+Dec 30 01:24:25.013033 cachy-lambo coolercontrold[1033579]: Temperature Sensor: bf64bce150daaa898a5a3a89642a172577fd522c3caedfa31a58d3f377d169f7 - temp1 is missing for Profile: My Profile, using emergency default temp: 100C
+Dec 30 01:24:25.450422 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x261 failed: response is 65535
+Dec 30 01:24:25.451121 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x261 failed: response is 65535
+Dec 30 01:24:25.451409 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x261 failed: response is 65535
+Dec 30 01:24:25.452011 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x261 failed: response is 65535
+Dec 30 01:24:25.452931 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x261 failed: response is 65535
+Dec 30 01:24:25.561363 cachy-lambo kernel: amdgpu 0000:01:00.0: [drm:amdgpu_ring_test_helper [amdgpu]] *ERROR* ring kiq_0.2.1.0 test failed (-110)
+Dec 30 01:24:25.562095 cachy-lambo kernel: [drm:gfx_v8_0_hw_fini [amdgpu]] *ERROR* KCQ disable failed
+Dec 30 01:24:25.695814 cachy-lambo kwin_wayland[1960]: Pageflip timed out! This is a bug in the amdgpu kernel driver
+Dec 30 01:24:25.695827 cachy-lambo kwin_wayland[1960]: Please report this at https://gitlab.freedesktop.org/drm/amd/-/issues
+Dec 30 01:24:25.695831 cachy-lambo kwin_wayland[1960]: With the output of 'sudo dmesg' and 'journalctl --user-unit plasma-kwin_wayland --boot 0'
+Dec 30 01:24:25.782389 cachy-lambo kernel: amdgpu 0000:01:00.0: [drm] Timeout wait for RLC serdes 0,0
+Dec 30 01:24:25.892362 cachy-lambo kernel: amdgpu 0000:01:00.0: GRBM_SOFT_RESET=0xFFFFFFFF
+Dec 30 01:24:25.892722 cachy-lambo kernel: amdgpu 0000:01:00.0: SRBM_SOFT_RESET=0xFFFFFFFF
+Dec 30 01:24:26.003355 cachy-lambo kernel: amdgpu 0000:01:00.0: [drm] Timeout wait for RLC serdes 0,0
+Dec 30 01:24:26.012989 cachy-lambo coolercontrold[1033579]: Temperature Sensor: bf64bce150daaa898a5a3a89642a172577fd522c3caedfa31a58d3f377d169f7 - temp1 is missing for Profile: My Profile, using emergency default temp: 100C
+Dec 30 01:24:26.115418 cachy-lambo kernel: amdgpu 0000:01:00.0: [drm:amdgpu_ring_test_helper [amdgpu]] *ERROR* ring gfx test failed (-110)
+Dec 30 01:24:26.115777 cachy-lambo kernel: amdgpu 0000:01:00.0: Failed gfx_v8_0 IP block soft reset: -110
+Dec 30 01:24:26.116037 cachy-lambo kernel: amdgpu 0000:01:00.0: GPU reset begin!. Source:  1
+Dec 30 01:24:26.116641 cachy-lambo kernel: amdgpu 0000:01:00.0: device lost from bus!
+Dec 30 01:24:26.117561 cachy-lambo kernel: amdgpu 0000:01:00.0: GPU reset end with ret = -19
+Dec 30 01:24:26.117835 cachy-lambo kernel: amdgpu 0000:01:00.0: GPU Recovery Failed: -19
+Dec 30 01:24:26.118088 cachy-lambo kernel: amdgpu 0000:01:00.0: Dumping IP State
+Dec 30 01:24:26.118337 cachy-lambo kernel: amdgpu 0000:01:00.0: Dumping IP State Completed
+Dec 30 01:24:26.118591 cachy-lambo kernel: amdgpu 0000:01:00.0: [drm] AMDGPU device coredump file has been created
+Dec 30 01:24:26.120001 cachy-lambo kernel: amdgpu 0000:01:00.0: [drm] Check your /sys/class/drm/card1/device/devcoredump/data
+Dec 30 01:24:26.120279 cachy-lambo kernel: amdgpu 0000:01:00.0: ring sdma0 timeout, signaled seq=3572549, emitted seq=3572551
+Dec 30 01:24:26.120538 cachy-lambo kernel: amdgpu 0000:01:00.0: GPU reset begin!. Source:  1
+Dec 30 01:24:26.120780 cachy-lambo kernel: amdgpu 0000:01:00.0: device lost from bus!
+Dec 30 01:24:26.121288 cachy-lambo kernel: amdgpu 0000:01:00.0: GPU reset end with ret = -19
+Dec 30 01:24:26.121527 cachy-lambo kernel: amdgpu 0000:01:00.0: GPU Recovery Failed: -19
+Dec 30 01:24:26.181363 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x200 failed: response is 65535
+Dec 30 01:24:26.181700 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x201 failed: response is 65535
+Dec 30 01:24:26.216390 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x282 failed: response is 65535
+Dec 30 01:24:26.216667 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x170 failed: response is 65535
+Dec 30 01:24:26.229359 cachy-lambo kernel: amdgpu 0000:01:00.0: Dumping IP State
+Dec 30 01:24:26.230068 cachy-lambo kernel: amdgpu 0000:01:00.0: Dumping IP State Completed
+Dec 30 01:24:26.231109 cachy-lambo kernel: amdgpu 0000:01:00.0: [drm] AMDGPU device coredump file has been created
+Dec 30 01:24:26.231428 cachy-lambo kernel: amdgpu 0000:01:00.0: [drm] Check your /sys/class/drm/card1/device/devcoredump/data
+Dec 30 01:24:26.231691 cachy-lambo kernel: amdgpu 0000:01:00.0: ring sdma1 timeout, signaled seq=1312524, emitted seq=1312526
+Dec 30 01:24:26.232658 cachy-lambo kernel: amdgpu 0000:01:00.0: GPU reset begin!. Source:  1
+Dec 30 01:24:26.232968 cachy-lambo kernel: amdgpu 0000:01:00.0: device lost from bus!
+Dec 30 01:24:26.233204 cachy-lambo kernel: amdgpu 0000:01:00.0: GPU reset end with ret = -19
+Dec 30 01:24:26.233526 cachy-lambo kernel: amdgpu 0000:01:00.0: GPU Recovery Failed: -19
+Dec 30 01:24:26.485414 cachy-lambo kernel: amdgpu 0000:01:00.0: Dumping IP State
+Dec 30 01:24:26.485697 cachy-lambo kernel: amdgpu 0000:01:00.0: Dumping IP State Completed
+Dec 30 01:24:26.577582 cachy-lambo kernel: amdgpu 0000:01:00.0: [drm] AMDGPU device coredump file has been created
+Dec 30 01:24:26.649952 cachy-lambo kernel: amdgpu 0000:01:00.0: [drm] Check your /sys/class/drm/card1/device/devcoredump/data
+Dec 30 01:24:26.650205 cachy-lambo kernel: amdgpu 0000:01:00.0: ring gfx timeout, signaled seq=169325797, emitted seq=169325800
+Dec 30 01:24:26.650429 cachy-lambo kernel: amdgpu 0000:01:00.0:  Process plasmashell pid 2033 thread plasmashel:cs0 pid 3220
+Dec 30 01:24:26.650732 cachy-lambo kernel: amdgpu 0000:01:00.0: Starting gfx_v8_0 IP block soft reset
+Dec 30 01:24:26.717364 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x171 failed: response is 65535
+Dec 30 01:24:26.763235 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x200 failed: response is 65535
+Dec 30 01:24:26.763486 cachy-lambo warp-svc[872]: 2026-12-29T15:24:26.744Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=36.915µs
+Dec 30 01:24:26.798898 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x201 failed: response is 65535
+Dec 30 01:24:27.067665 cachy-lambo coolercontrold[1033579]: Temperature Sensor: bf64bce150daaa898a5a3a89642a172577fd522c3caedfa31a58d3f377d169f7 - temp1 is missing for Profile: My Profile, using emergency default temp: 100C
+Dec 30 01:24:27.482405 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x261 failed: response is 65535
+Dec 30 01:24:27.482758 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x261 failed: response is 65535
+Dec 30 01:24:27.482990 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x261 failed: response is 65535
+Dec 30 01:24:27.483211 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x261 failed: response is 65535
+Dec 30 01:24:27.483458 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x261 failed: response is 65535
+Dec 30 01:24:27.593539 cachy-lambo kernel: amdgpu 0000:01:00.0: [drm:amdgpu_ring_test_helper [amdgpu]] *ERROR* ring kiq_0.2.1.0 test failed (-110)
+Dec 30 01:24:27.593898 cachy-lambo kernel: [drm:gfx_v8_0_hw_fini [amdgpu]] *ERROR* KCQ disable failed
+Dec 30 01:24:27.816390 cachy-lambo kernel: amdgpu 0000:01:00.0: [drm] Timeout wait for RLC serdes 0,0
+Dec 30 01:24:27.927363 cachy-lambo kernel: amdgpu 0000:01:00.0: GRBM_SOFT_RESET=0xFFFFFFFF
+Dec 30 01:24:27.927730 cachy-lambo kernel: amdgpu 0000:01:00.0: SRBM_SOFT_RESET=0xFFFFFFFF
+Dec 30 01:24:28.012651 cachy-lambo coolercontrold[1033579]: Temperature Sensor: bf64bce150daaa898a5a3a89642a172577fd522c3caedfa31a58d3f377d169f7 - temp1 is missing for Profile: My Profile, using emergency default temp: 100C
+Dec 30 01:24:28.016606 cachy-lambo kwin_wayland[1960]: Pageflip timed out! This is a bug in the amdgpu kernel driver
+Dec 30 01:24:28.016615 cachy-lambo kwin_wayland[1960]: Please report this at https://gitlab.freedesktop.org/drm/amd/-/issues
+Dec 30 01:24:28.016620 cachy-lambo kwin_wayland[1960]: With the output of 'sudo dmesg' and 'journalctl --user-unit plasma-kwin_wayland --boot 0'
+Dec 30 01:24:28.090996 cachy-lambo kernel: amdgpu 0000:01:00.0: [drm] Timeout wait for RLC serdes 0,0
+Dec 30 01:24:28.215587 cachy-lambo kernel: amdgpu 0000:01:00.0: [drm:amdgpu_ring_test_helper [amdgpu]] *ERROR* ring gfx test failed (-110)
+Dec 30 01:24:28.216390 cachy-lambo kernel: amdgpu 0000:01:00.0: Failed gfx_v8_0 IP block soft reset: -110
+Dec 30 01:24:28.216649 cachy-lambo kernel: amdgpu 0000:01:00.0: GPU reset begin!. Source:  1
+Dec 30 01:24:28.216884 cachy-lambo kernel: amdgpu 0000:01:00.0: device lost from bus!
+Dec 30 01:24:28.217457 cachy-lambo kernel: amdgpu 0000:01:00.0: GPU reset end with ret = -19
+Dec 30 01:24:28.217735 cachy-lambo kernel: amdgpu 0000:01:00.0: GPU Recovery Failed: -19
+Dec 30 01:24:28.219173 cachy-lambo kernel: amdgpu 0000:01:00.0: Dumping IP State
+Dec 30 01:24:28.219458 cachy-lambo kernel: amdgpu 0000:01:00.0: Dumping IP State Completed
+Dec 30 01:24:28.220329 cachy-lambo kernel: amdgpu 0000:01:00.0: [drm] AMDGPU device coredump file has been created
+Dec 30 01:24:28.220592 cachy-lambo kernel: amdgpu 0000:01:00.0: [drm] Check your /sys/class/drm/card1/device/devcoredump/data
+Dec 30 01:24:28.221309 cachy-lambo kernel: amdgpu 0000:01:00.0: ring sdma0 timeout, signaled seq=3572549, emitted seq=3572551
+Dec 30 01:24:28.221789 cachy-lambo kernel: amdgpu 0000:01:00.0: GPU reset begin!. Source:  1
+Dec 30 01:24:28.222304 cachy-lambo kernel: amdgpu 0000:01:00.0: device lost from bus!
+Dec 30 01:24:28.222670 cachy-lambo kernel: amdgpu 0000:01:00.0: GPU reset end with ret = -19
+Dec 30 01:24:28.222902 cachy-lambo kernel: amdgpu 0000:01:00.0: GPU Recovery Failed: -19
+Dec 30 01:24:28.223916 cachy-lambo kernel: amdgpu 0000:01:00.0: Dumping IP State
+Dec 30 01:24:28.224590 cachy-lambo kernel: amdgpu 0000:01:00.0: Dumping IP State Completed
+Dec 30 01:24:28.225224 cachy-lambo kernel: amdgpu 0000:01:00.0: ring comp_1.2.0 timeout, signaled seq=140440, emitted seq=140441
+Dec 30 01:24:28.225504 cachy-lambo kernel: amdgpu 0000:01:00.0:  Process llama-server pid 3434476 thread llama-server pid 3434476
+Dec 30 01:24:28.226050 cachy-lambo kernel: amdgpu 0000:01:00.0: Starting gfx_v8_0 IP block soft reset
+Dec 30 01:24:29.014411 cachy-lambo coolercontrold[1033579]: Temperature Sensor: bf64bce150daaa898a5a3a89642a172577fd522c3caedfa31a58d3f377d169f7 - temp1 is missing for Profile: My Profile, using emergency default temp: 100C
+Dec 30 01:24:29.016724 cachy-lambo kwin_wayland[1960]: Pageflip timed out! This is a bug in the amdgpu kernel driver
+Dec 30 01:24:29.016734 cachy-lambo kwin_wayland[1960]: Please report this at https://gitlab.freedesktop.org/drm/amd/-/issues
+Dec 30 01:24:29.016739 cachy-lambo kwin_wayland[1960]: With the output of 'sudo dmesg' and 'journalctl --user-unit plasma-kwin_wayland --boot 0'
+Dec 30 01:24:29.147357 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x261 failed: response is 65535
+Dec 30 01:24:29.162079 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x261 failed: response is 65535
+Dec 30 01:24:29.162514 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x261 failed: response is 65535
+Dec 30 01:24:29.162692 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x261 failed: response is 65535
+Dec 30 01:24:29.190510 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x261 failed: response is 65535
+Dec 30 01:24:29.258598 cachy-lambo kernel: amdgpu 0000:01:00.0: [drm:amdgpu_ring_test_helper [amdgpu]] *ERROR* ring kiq_0.2.1.0 test failed (-110)
+Dec 30 01:24:29.258955 cachy-lambo kernel: [drm:gfx_v8_0_hw_fini [amdgpu]] *ERROR* KCQ disable failed
+Dec 30 01:24:29.480422 cachy-lambo kernel: amdgpu 0000:01:00.0: [drm] Timeout wait for RLC serdes 0,0
+Dec 30 01:24:29.592360 cachy-lambo kernel: amdgpu 0000:01:00.0: GRBM_SOFT_RESET=0xFFFFFFFF
+Dec 30 01:24:29.592697 cachy-lambo kernel: amdgpu 0000:01:00.0: SRBM_SOFT_RESET=0xFFFFFFFF
+Dec 30 01:24:29.704385 cachy-lambo kernel: amdgpu 0000:01:00.0: [drm] Timeout wait for RLC serdes 0,0
+Dec 30 01:24:29.744658 cachy-lambo warp-svc[872]: 2026-12-29T15:24:29.744Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=24.566µs
+Dec 30 01:24:29.817378 cachy-lambo kernel: amdgpu 0000:01:00.0: [drm:amdgpu_ring_test_helper [amdgpu]] *ERROR* ring gfx test failed (-110)
+Dec 30 01:24:29.817725 cachy-lambo kernel: amdgpu 0000:01:00.0: Failed gfx_v8_0 IP block soft reset: -110
+Dec 30 01:24:29.817939 cachy-lambo kernel: amdgpu 0000:01:00.0: GPU reset begin!. Source:  1
+Dec 30 01:24:29.818265 cachy-lambo kernel: amdgpu 0000:01:00.0: device lost from bus!
+Dec 30 01:24:29.818479 cachy-lambo kernel: amdgpu 0000:01:00.0: GPU reset end with ret = -19
+Dec 30 01:24:29.818948 cachy-lambo kernel: amdgpu 0000:01:00.0: GPU Recovery Failed: -19
+Dec 30 01:24:29.819440 cachy-lambo kernel: amdgpu 0000:01:00.0: Dumping IP State
+Dec 30 01:24:29.819713 cachy-lambo kernel: amdgpu 0000:01:00.0: Dumping IP State Completed
+Dec 30 01:24:29.820257 cachy-lambo kernel: amdgpu 0000:01:00.0: [drm] AMDGPU device coredump file has been created
+Dec 30 01:24:29.820549 cachy-lambo kernel: amdgpu 0000:01:00.0: [drm] Check your /sys/class/drm/card1/device/devcoredump/data
+Dec 30 01:24:29.820990 cachy-lambo kernel: amdgpu 0000:01:00.0: ring sdma1 timeout, signaled seq=1312524, emitted seq=1312526
+Dec 30 01:24:29.821880 cachy-lambo kernel: amdgpu 0000:01:00.0: GPU reset begin!. Source:  1
+Dec 30 01:24:29.822114 cachy-lambo kernel: amdgpu 0000:01:00.0: device lost from bus!
+Dec 30 01:24:29.822626 cachy-lambo kernel: amdgpu 0000:01:00.0: GPU reset end with ret = -19
+Dec 30 01:24:29.822822 cachy-lambo kernel: amdgpu 0000:01:00.0: GPU Recovery Failed: -19
+Dec 30 01:24:29.915365 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x282 failed: response is 65535
+Dec 30 01:24:29.915745 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x170 failed: response is 65535
+Dec 30 01:24:30.016910 cachy-lambo kwin_wayland[1960]: Pageflip timed out! This is a bug in the amdgpu kernel driver
+Dec 30 01:24:30.016916 cachy-lambo kwin_wayland[1960]: Please report this at https://gitlab.freedesktop.org/drm/amd/-/issues
+Dec 30 01:24:30.016920 cachy-lambo kwin_wayland[1960]: With the output of 'sudo dmesg' and 'journalctl --user-unit plasma-kwin_wayland --boot 0'
+Dec 30 01:24:30.197360 cachy-lambo kernel: amdgpu 0000:01:00.0: Dumping IP State
+Dec 30 01:24:30.202197 cachy-lambo kernel: amdgpu 0000:01:00.0: Dumping IP State Completed
+Dec 30 01:24:30.202479 cachy-lambo kernel: amdgpu 0000:01:00.0: [drm] AMDGPU device coredump file has been created
+Dec 30 01:24:30.203387 cachy-lambo kernel: amdgpu 0000:01:00.0: [drm] Check your /sys/class/drm/card1/device/devcoredump/data
+Dec 30 01:24:30.203615 cachy-lambo kernel: amdgpu 0000:01:00.0: ring sdma0 timeout, signaled seq=3572549, emitted seq=3572551
+Dec 30 01:24:30.204206 cachy-lambo kernel: amdgpu 0000:01:00.0: GPU reset begin!. Source:  1
+Dec 30 01:24:30.204410 cachy-lambo kernel: amdgpu 0000:01:00.0: device lost from bus!
+Dec 30 01:24:30.205234 cachy-lambo kernel: amdgpu 0000:01:00.0: GPU reset end with ret = -19
+Dec 30 01:24:30.205473 cachy-lambo kernel: amdgpu 0000:01:00.0: GPU Recovery Failed: -19
+Dec 30 01:24:30.205817 cachy-lambo kernel: amdgpu 0000:01:00.0: Dumping IP State
+Dec 30 01:24:30.206336 cachy-lambo kernel: amdgpu 0000:01:00.0: Dumping IP State Completed
+Dec 30 01:24:30.206639 cachy-lambo kernel: amdgpu 0000:01:00.0: ring gfx timeout, signaled seq=169325797, emitted seq=169325800
+Dec 30 01:24:30.206875 cachy-lambo kernel: amdgpu 0000:01:00.0:  Process plasmashell pid 2033 thread plasmashel:cs0 pid 3220
+Dec 30 01:24:30.207806 cachy-lambo kernel: amdgpu 0000:01:00.0: Starting gfx_v8_0 IP block soft reset
+Dec 30 01:24:30.400460 cachy-lambo coolercontrold[1033579]: Temperature Sensor: bf64bce150daaa898a5a3a89642a172577fd522c3caedfa31a58d3f377d169f7 - temp1 is missing for Profile: My Profile, using emergency default temp: 100C
+Dec 30 01:24:30.422366 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x171 failed: response is 65535
+Dec 30 01:24:30.422738 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x200 failed: response is 65535
+Dec 30 01:24:30.436221 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x201 failed: response is 65535
+Dec 30 01:24:31.005171 cachy-lambo coolercontrold[1033579]: Temperature Sensor: bf64bce150daaa898a5a3a89642a172577fd522c3caedfa31a58d3f377d169f7 - temp1 is missing for Profile: My Profile, using emergency default temp: 100C
+Dec 30 01:24:31.017046 cachy-lambo kwin_wayland[1960]: Pageflip timed out! This is a bug in the amdgpu kernel driver
+Dec 30 01:24:31.017055 cachy-lambo kwin_wayland[1960]: Please report this at https://gitlab.freedesktop.org/drm/amd/-/issues
+Dec 30 01:24:31.017060 cachy-lambo kwin_wayland[1960]: With the output of 'sudo dmesg' and 'journalctl --user-unit plasma-kwin_wayland --boot 0'
+Dec 30 01:24:31.199359 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x261 failed: response is 65535
+Dec 30 01:24:31.204009 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x261 failed: response is 65535
+Dec 30 01:24:31.204343 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x261 failed: response is 65535
+Dec 30 01:24:31.204607 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x261 failed: response is 65535
+Dec 30 01:24:31.204856 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x261 failed: response is 65535
+Dec 30 01:24:31.309621 cachy-lambo kernel: amdgpu 0000:01:00.0: [drm:amdgpu_ring_test_helper [amdgpu]] *ERROR* ring kiq_0.2.1.0 test failed (-110)
+Dec 30 01:24:31.310748 cachy-lambo kernel: [drm:gfx_v8_0_hw_fini [amdgpu]] *ERROR* KCQ disable failed
+Dec 30 01:24:31.532401 cachy-lambo kernel: amdgpu 0000:01:00.0: [drm] Timeout wait for RLC serdes 0,0
+Dec 30 01:24:31.642406 cachy-lambo kernel: amdgpu 0000:01:00.0: GRBM_SOFT_RESET=0xFFFFFFFF
+Dec 30 01:24:31.642842 cachy-lambo kernel: amdgpu 0000:01:00.0: SRBM_SOFT_RESET=0xFFFFFFFF
+Dec 30 01:24:31.735351 cachy-lambo warp-svc[872]: 2026-12-29T15:24:31.735Z DEBUG actor_connectivity::connectivity: Routes changed: 7 in the last 30 seconds
+Dec 30 01:24:31.754383 cachy-lambo kernel: amdgpu 0000:01:00.0: [drm] Timeout wait for RLC serdes 0,0
+Dec 30 01:24:31.866362 cachy-lambo kernel: amdgpu 0000:01:00.0: [drm:amdgpu_ring_test_helper [amdgpu]] *ERROR* ring gfx test failed (-110)
+Dec 30 01:24:31.866721 cachy-lambo kernel: amdgpu 0000:01:00.0: Failed gfx_v8_0 IP block soft reset: -110
+Dec 30 01:24:31.866976 cachy-lambo kernel: amdgpu 0000:01:00.0: GPU reset begin!. Source:  1
+Dec 30 01:24:31.867242 cachy-lambo kernel: amdgpu 0000:01:00.0: device lost from bus!
+Dec 30 01:24:31.867534 cachy-lambo kernel: amdgpu 0000:01:00.0: GPU reset end with ret = -19
+Dec 30 01:24:31.867843 cachy-lambo kernel: amdgpu 0000:01:00.0: GPU Recovery Failed: -19
+Dec 30 01:24:31.876234 cachy-lambo kernel: amdgpu 0000:01:00.0: Dumping IP State
+Dec 30 01:24:31.909877 cachy-lambo kernel: amdgpu 0000:01:00.0: Dumping IP State Completed
+Dec 30 01:24:31.940651 cachy-lambo kernel: amdgpu 0000:01:00.0: [drm] AMDGPU device coredump file has been created
+Dec 30 01:24:31.940969 cachy-lambo kernel: amdgpu 0000:01:00.0: [drm] Check your /sys/class/drm/card1/device/devcoredump/data
+Dec 30 01:24:31.941365 cachy-lambo kernel: amdgpu 0000:01:00.0: ring sdma1 timeout, signaled seq=1312524, emitted seq=1312526
+Dec 30 01:24:32.003355 cachy-lambo kernel: amdgpu 0000:01:00.0: GPU reset begin!. Source:  1
+Dec 30 01:24:32.003734 cachy-lambo kernel: amdgpu 0000:01:00.0: device lost from bus!
+Dec 30 01:24:32.004047 cachy-lambo kernel: amdgpu 0000:01:00.0: GPU reset end with ret = -19
+Dec 30 01:24:32.082965 cachy-lambo kernel: amdgpu 0000:01:00.0: GPU Recovery Failed: -19
+Dec 30 01:24:32.017189 cachy-lambo kwin_wayland[1960]: Pageflip timed out! This is a bug in the amdgpu kernel driver
+Dec 30 01:24:32.147392 cachy-lambo kernel: amdgpu 0000:01:00.0: Dumping IP State
+Dec 30 01:24:32.017194 cachy-lambo kwin_wayland[1960]: Please report this at https://gitlab.freedesktop.org/drm/amd/-/issues
+Dec 30 01:24:32.399796 cachy-lambo kernel: amdgpu 0000:01:00.0: Dumping IP State Completed
+Dec 30 01:24:32.017197 cachy-lambo kwin_wayland[1960]: With the output of 'sudo dmesg' and 'journalctl --user-unit plasma-kwin_wayland --boot 0'
+Dec 30 01:24:32.496710 cachy-lambo kernel: amdgpu 0000:01:00.0: ring comp_1.2.0 timeout, signaled seq=140440, emitted seq=140441
+Dec 30 01:24:32.051476 cachy-lambo coolercontrold[1033579]: Temperature Sensor: bf64bce150daaa898a5a3a89642a172577fd522c3caedfa31a58d3f377d169f7 - temp1 is missing for Profile: My Profile, using emergency default temp: 100C
+Dec 30 01:24:32.590128 cachy-lambo kernel: amdgpu 0000:01:00.0:  Process llama-server pid 3434476 thread llama-server pid 3434476
+Dec 30 01:24:32.590408 cachy-lambo kernel: amdgpu 0000:01:00.0: Starting gfx_v8_0 IP block soft reset
+Dec 30 01:24:32.745465 cachy-lambo warp-svc[872]: 2026-12-29T15:24:32.745Z DEBUG utilities::tokio::select_watcher: Exiting: [connection actor] arm="message" elapsed=22.649µs
+Dec 30 01:24:32.862384 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x261 failed: response is 65535
+Dec 30 01:24:32.862646 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x261 failed: response is 65535
+Dec 30 01:24:32.862819 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x261 failed: response is 65535
+Dec 30 01:24:32.862984 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x261 failed: response is 65535
+Dec 30 01:24:32.883372 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x261 failed: response is 65535
+Dec 30 01:24:32.973398 cachy-lambo kernel: amdgpu 0000:01:00.0: [drm:amdgpu_ring_test_helper [amdgpu]] *ERROR* ring kiq_0.2.1.0 test failed (-110)
+Dec 30 01:24:32.973823 cachy-lambo kernel: [drm:gfx_v8_0_hw_fini [amdgpu]] *ERROR* KCQ disable failed
+Dec 30 01:24:33.017269 cachy-lambo kwin_wayland[1960]: Pageflip timed out! This is a bug in the amdgpu kernel driver
+Dec 30 01:24:33.017276 cachy-lambo kwin_wayland[1960]: Please report this at https://gitlab.freedesktop.org/drm/amd/-/issues
+Dec 30 01:24:33.176271 cachy-lambo kernel: amdgpu 0000:01:00.0: [drm] *ERROR* [CRTC:86:crtc-0] flip_done timed out
+Dec 30 01:24:33.017280 cachy-lambo kwin_wayland[1960]: With the output of 'sudo dmesg' and 'journalctl --user-unit plasma-kwin_wayland --boot 0'
+Dec 30 01:24:33.045314 cachy-lambo coolercontrold[1033579]: Temperature Sensor: bf64bce150daaa898a5a3a89642a172577fd522c3caedfa31a58d3f377d169f7 - temp1 is missing for Profile: My Profile, using emergency default temp: 100C
+Dec 30 01:24:33.212644 cachy-lambo kernel: amdgpu 0000:01:00.0: [drm] Timeout wait for RLC serdes 0,0
+Dec 30 01:24:33.309421 cachy-lambo kernel: amdgpu 0000:01:00.0: GRBM_SOFT_RESET=0xFFFFFFFF
+Dec 30 01:24:33.310060 cachy-lambo kernel: amdgpu 0000:01:00.0: SRBM_SOFT_RESET=0xFFFFFFFF
+Dec 30 01:24:33.421369 cachy-lambo kernel: amdgpu 0000:01:00.0: [drm] Timeout wait for RLC serdes 0,0
+Dec 30 01:24:33.535363 cachy-lambo kernel: amdgpu 0000:01:00.0: [drm:amdgpu_ring_test_helper [amdgpu]] *ERROR* ring gfx test failed (-110)
+Dec 30 01:24:33.536502 cachy-lambo kernel: amdgpu 0000:01:00.0: Failed gfx_v8_0 IP block soft reset: -110
+Dec 30 01:24:33.536689 cachy-lambo kernel: amdgpu 0000:01:00.0: GPU reset begin!. Source:  1
+Dec 30 01:24:33.537017 cachy-lambo kernel: amdgpu 0000:01:00.0: device lost from bus!
+Dec 30 01:24:33.537297 cachy-lambo kernel: amdgpu 0000:01:00.0: GPU reset end with ret = -19
+Dec 30 01:24:33.537479 cachy-lambo kernel: amdgpu 0000:01:00.0: GPU Recovery Failed: -19
+Dec 30 01:24:33.537634 cachy-lambo kernel: amdgpu 0000:01:00.0: Dumping IP State
+Dec 30 01:24:33.538141 cachy-lambo kernel: amdgpu 0000:01:00.0: Dumping IP State Completed
+Dec 30 01:24:33.538647 cachy-lambo kernel: amdgpu 0000:01:00.0: [drm] AMDGPU device coredump file has been created
+Dec 30 01:24:33.538903 cachy-lambo kernel: amdgpu 0000:01:00.0: [drm] Check your /sys/class/drm/card1/device/devcoredump/data
+Dec 30 01:24:33.539398 cachy-lambo kernel: amdgpu 0000:01:00.0: ring sdma0 timeout, signaled seq=3572549, emitted seq=3572551
+Dec 30 01:24:33.539731 cachy-lambo kernel: amdgpu 0000:01:00.0: GPU reset begin!. Source:  1
+Dec 30 01:24:33.540199 cachy-lambo kernel: amdgpu 0000:01:00.0: device lost from bus!
+Dec 30 01:24:33.540731 cachy-lambo kernel: amdgpu 0000:01:00.0: GPU reset end with ret = -19
+Dec 30 01:24:33.541302 cachy-lambo kernel: amdgpu 0000:01:00.0: GPU Recovery Failed: -19
+Dec 30 01:24:33.633360 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x282 failed: response is 65535
+Dec 30 01:24:33.633744 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x170 failed: response is 65535
+Dec 30 01:24:33.909397 cachy-lambo kernel: amdgpu 0000:01:00.0: Dumping IP State
+Dec 30 01:24:33.909771 cachy-lambo kernel: amdgpu 0000:01:00.0: Dumping IP State Completed
+Dec 30 01:24:33.910298 cachy-lambo kernel: amdgpu 0000:01:00.0: [drm] AMDGPU device coredump file has been created
+Dec 30 01:24:33.910490 cachy-lambo kernel: amdgpu 0000:01:00.0: [drm] Check your /sys/class/drm/card1/device/devcoredump/data
+Dec 30 01:24:33.910648 cachy-lambo kernel: amdgpu 0000:01:00.0: ring sdma1 timeout, signaled seq=1312524, emitted seq=1312526
+Dec 30 01:24:33.910833 cachy-lambo kernel: amdgpu 0000:01:00.0: GPU reset begin!. Source:  1
+Dec 30 01:24:33.911015 cachy-lambo kernel: amdgpu 0000:01:00.0: device lost from bus!
+Dec 30 01:24:33.911465 cachy-lambo kernel: amdgpu 0000:01:00.0: GPU reset end with ret = -19
+Dec 30 01:24:33.911651 cachy-lambo kernel: amdgpu 0000:01:00.0: GPU Recovery Failed: -19
+Dec 30 01:24:33.912185 cachy-lambo kernel: amdgpu 0000:01:00.0: Dumping IP State
+Dec 30 01:24:33.912635 cachy-lambo kernel: amdgpu 0000:01:00.0: Dumping IP State Completed
+Dec 30 01:24:33.919382 cachy-lambo kernel: amdgpu 0000:01:00.0: ring gfx timeout, signaled seq=169325797, emitted seq=169325800
+Dec 30 01:24:33.919625 cachy-lambo kernel: amdgpu 0000:01:00.0:  Process plasmashell pid 2033 thread plasmashel:cs0 pid 3220
+Dec 30 01:24:33.919799 cachy-lambo kernel: amdgpu 0000:01:00.0: Starting gfx_v8_0 IP block soft reset
+Dec 30 01:24:34.011745 cachy-lambo coolercontrold[1033579]: Temperature Sensor: bf64bce150daaa898a5a3a89642a172577fd522c3caedfa31a58d3f377d169f7 - temp1 is missing for Profile: My Profile, using emergency default temp: 100C
+Dec 30 01:24:34.017380 cachy-lambo kwin_wayland[1960]: Pageflip timed out! This is a bug in the amdgpu kernel driver
+Dec 30 01:24:34.017389 cachy-lambo kwin_wayland[1960]: Please report this at https://gitlab.freedesktop.org/drm/amd/-/issues
+Dec 30 01:24:34.017394 cachy-lambo kwin_wayland[1960]: With the output of 'sudo dmesg' and 'journalctl --user-unit plasma-kwin_wayland --boot 0'
+Dec 30 01:24:34.162671 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x171 failed: response is 65535
+Dec 30 01:24:34.202764 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x200 failed: response is 65535
+Dec 30 01:24:34.203388 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x201 failed: response is 65535
+Dec 30 01:24:34.290204 cachy-lambo systemd[1584]: Reached target Sound Card.
+Dec 30 01:24:34.299109 cachy-lambo systemd[1]: Started Getty on tty2.
+Dec 30 01:24:34.303524 cachy-lambo org_kde_powerdevil[3071]: [  3263][1000548.489337] (dw_udev_watch                 ) udev event detected
+Dec 30 01:24:34.303757 cachy-lambo org_kde_powerdevil[3071]: [  3263][1000548.490712] Udev_Event_Detail
+Dec 30 01:24:34.303760 cachy-lambo org_kde_powerdevil[3071]: [  3263][1000548.490712]    prop_subsystem:  i2c-dev
+Dec 30 01:24:34.303764 cachy-lambo org_kde_powerdevil[3071]: [  3263][1000548.490712]    prop_action:     change
+Dec 30 01:24:34.303767 cachy-lambo org_kde_powerdevil[3071]: [  3263][1000548.490712]    prop_connector:  (null)
+Dec 30 01:24:34.303770 cachy-lambo org_kde_powerdevil[3071]: [  3263][1000548.490712]    prop_devname:    /dev/i2c-3
+Dec 30 01:24:34.303773 cachy-lambo org_kde_powerdevil[3071]: [  3263][1000548.490712]    prop_devmode:    (null)
+Dec 30 01:24:34.303776 cachy-lambo org_kde_powerdevil[3071]: [  3263][1000548.490712]    prop_hotplug:    (null)
+Dec 30 01:24:34.303780 cachy-lambo org_kde_powerdevil[3071]: [  3263][1000548.490712]    prop_major:      89
+Dec 30 01:24:34.303782 cachy-lambo org_kde_powerdevil[3071]: [  3263][1000548.490712]    prop_minor:      3
+Dec 30 01:24:34.303789 cachy-lambo org_kde_powerdevil[3071]: [  3263][1000548.490712]    sysname:         i2c-3
+Dec 30 01:24:34.303792 cachy-lambo org_kde_powerdevil[3071]: [  3263][1000548.490712]    syspath:         /sys/devices/pci0000:00/0000:00:01.0/0000:01:00.0/i2c-3/i2c-dev/i2c-3
+Dec 30 01:24:34.303796 cachy-lambo org_kde_powerdevil[3071]: [  3263][1000548.490712]    attr_name:       AMDGPU DM i2c hw bus 2
+Dec 30 01:24:34.331804 cachy-lambo org_kde_powerdevil[3071]: [  3263][1000548.518750] (dw_pause_retaking_if_suspended) Allowing time for events to coalesce: Sleeping for 100 milliseconds
+Dec 30 01:24:34.350241 cachy-lambo coolercontrol[1035298]: There are no outputs - creating placeholder screen
+Dec 30 01:24:34.350241 cachy-lambo xdg-desktop-portal-kde[3496]: There are no outputs - creating placeholder screen
+Dec 30 01:24:34.351800 cachy-lambo ksecretd[3610]: There are no outputs - creating placeholder screen
+Dec 30 01:24:34.352182 cachy-lambo foreground_booster[3074]: There are no outputs - creating placeholder screen
+Dec 30 01:24:34.352738 cachy-lambo polkit-kde-authentication-agent-1[3046]: There are no outputs - creating placeholder screen
+Dec 30 01:24:34.353657 cachy-lambo kactivitymanagerd[3034]: There are no outputs - creating placeholder screen
+Dec 30 01:24:34.354655 cachy-lambo Telegram[3385]: There are no outputs - creating placeholder screen
+Dec 30 01:24:34.358404 cachy-lambo krunner[2466782]: There are no outputs - creating placeholder screen
+Dec 30 01:24:34.358662 cachy-lambo systemd[1]: Starting Capture AMDGPU devcoredump...
+Dec 30 01:24:34.358679 cachy-lambo baloorunner[20813]: There are no outputs - creating placeholder screen
+Dec 30 01:24:34.358982 cachy-lambo kded6[1974]: There are no outputs - creating placeholder screen
+Dec 30 01:24:34.359144 cachy-lambo kwalletd6[85288]: There are no outputs - creating placeholder screen
+Dec 30 01:24:34.359233 cachy-lambo kate[3383]: There are no outputs - creating placeholder screen
+Dec 30 01:24:34.362223 cachy-lambo kdeconnectd[3321]: There are no outputs - creating placeholder screen
+Dec 30 01:24:34.394873 cachy-lambo firefox[3694889]: [Parent 3694889, Main Thread] WARNING: Couldn't map window 0x7f942d6daaa0 as subsurface because its parent is not mapped.: 'glib warning', file toolkit/xre/nsSigHandlers.cpp:244
+Dec 30 01:24:34.396853 cachy-lambo kernel: fbcon: Taking over console
+Dec 30 01:24:34.396568 cachy-lambo firefox[3694889]: Couldn't map window 0x7f942d6daaa0 as subsurface because its parent is not mapped.
+Dec 30 01:24:34.411815 cachy-lambo systemd[1]: systemd-vconsole-setup.service: Deactivated successfully.
+Dec 30 01:24:34.412223 cachy-lambo systemd[1]: Stopped Virtual Console Setup.
+Dec 30 01:24:34.412595 cachy-lambo systemd[1]: Stopping Virtual Console Setup...
+Dec 30 01:24:34.414676 cachy-lambo systemd[1]: Starting Virtual Console Setup...
+Dec 30 01:24:34.424786 cachy-lambo org_kde_powerdevil[3071]: There are no outputs - creating placeholder screen
+Dec 30 01:24:34.459001 cachy-lambo org_kde_powerdevil[3071]: [  3263][1000548.645945] (dw_udev_drain                 ) Drained 6 additional queued udev event(s)

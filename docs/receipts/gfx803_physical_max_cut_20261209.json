@@ -1,0 +1,64 @@
+{
+  "schema": "gfx803.physical-max-cut-source-receipt.v1",
+  "source_head": "d5eec6563b00ab06cb1d6cbb9d88b612c8407aef",
+  "source_reference": "torvalds/linux:v7.3",
+  "patch_commits": {
+    "hmm_escrow": "554748b056ca69387f01e0a142c64084f8c1ba13",
+    "vtd_checked_stages": "870fc07388ce7968b30305fb57b067bd51b6247f",
+    "assembly_model": "d5eec6563b00ab06cb1d6cbb9d88b612c8407aef"
+  },
+  "isolated_cpu_controls": [
+    {
+      "name": "hmm_pin_escrow_helpers",
+      "cases": 8,
+      "result": "pass",
+      "execution": "local cc -std=c11 -O1 -Wall -Wextra -Werror; stub kernel primitives"
+    },
+    {
+      "name": "terminal_vtd_helpers",
+      "cases": 17,
+      "result": "pass",
+      "execution": "local cc -std=gnu11 -O1 -Wall -Wextra -Werror; stub kernel primitives"
+    },
+    {
+      "name": "physical_cut_matches_and_terminal",
+      "cases": 288,
+      "complete_accepted": 4,
+      "result": "pass",
+      "execution": "local Python helper combinations"
+    }
+  ],
+  "source_context_replay": [
+    {
+      "path": "drivers/gpu/drm/amd/amdgpu/amdgpu_hmm.c",
+      "matched": 2
+    },
+    {
+      "path": "drivers/gpu/drm/amd/amdgpu/amdgpu_hmm.h",
+      "matched": 1
+    },
+    {
+      "path": "drivers/iommu/intel/iommu.c",
+      "matched": 2
+    },
+    {
+      "path": "drivers/iommu/iommu.c",
+      "matched": 6
+    },
+    {
+      "path": "include/linux/iommu.h",
+      "matched": 3
+    }
+  ],
+  "drm_qualification_patch_count": 29,
+  "excluded_qualification_patch_count": 7,
+  "full_repo_tests_executed": false,
+  "full_donor_stage": false,
+  "kernel_build": false,
+  "gpu_executed": false,
+  "physical_retirement_certified": false,
+  "live_inventory_authenticated": false,
+  "deployment_authorized": false,
+  "same_boot_admitted": false,
+  "lease_modified": false
+}

@@ -1,0 +1,211 @@
+Subject: [RFC CANDIDATE, NOT FOR DEPLOYMENT] VI: preserve reset failure before scheduler and PCI resume
+
+After the existing KFD reset-return RFC. Retain failed VI preparation
+across the native reset attempt, refuse scheduler restart on known VI
+reset error, and consume both resume results at the void PCI callback.
+Do not claim hardware exclusion or complete restore. Scheduler startup
+still precedes KFD post-reset because that dependency needs native
+qualification. No new release or readmission authority.
+
+diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_device.c b/drivers/gpu/drm/amd/amdgpu/amdgpu_device.c
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu_device.c
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_device.c
+@@ -3433,12 +3433,11 @@
+ 	if (r)
+ 		return r;
+ 
+-	r = amdgpu_device_ip_resume_phase2(adev);
+-
+-	amdgpu_ttm_enable_buffer_funcs(adev);
+-
+-	if (r)
+-		return r;
++	r = amdgpu_device_ip_resume_phase2(adev);
++	if (r)
++		return r;
++
++	amdgpu_ttm_enable_buffer_funcs(adev);
+ 
+ 	amdgpu_fence_driver_hw_init(adev);
+ 
+@@ -4697,8 +4696,11 @@
+ 	/* post card */
+ 	if (amdgpu_device_need_post(adev)) {
+ 		r = amdgpu_device_asic_init(adev);
+-		if (r)
+-			dev_err(adev->dev, "amdgpu asic init failed\n");
++		if (r) {
++			dev_err(adev->dev, "amdgpu asic init failed\n");
++			if (adev->family == AMDGPU_FAMILY_VI && !amdgpu_sriov_vf(adev))
++				goto exit;
++		}
+ 	}
+ 
+ 	r = amdgpu_device_ip_resume(adev);
+@@ -5565,21 +5567,24 @@
+ 			      struct amdgpu_reset_context *reset_context)
+ {
+ 	struct amdgpu_device *tmp_adev = NULL;
+-	int retry_limit = AMDGPU_MAX_RETRY_LIMIT;
+-	int r = 0;
+-
+-retry:	/* Rest of adevs pre asic reset from XGMI hive. */
++	int retry_limit = AMDGPU_MAX_RETRY_LIMIT;
++	int r = 0, vi_pre_error = 0;
++
++retry:	/* Rest of adevs pre asic reset from XGMI hive. */
+ 	list_for_each_entry(tmp_adev, device_list, reset_list) {
+ 		r = amdgpu_device_pre_asic_reset(tmp_adev, reset_context);
+ 		/*TODO Should we stop ?*/
+ 		if (r) {
+ 			dev_err(tmp_adev->dev, "GPU pre asic reset failed with err, %d for drm dev, %s ",
+ 				  r, adev_to_drm(tmp_adev)->unique);
+-			tmp_adev->asic_reset_res = r;
+-		}
+-	}
+-
+-	/* Actual ASIC resets if needed.*/
++			tmp_adev->asic_reset_res = r;
++			if (!vi_pre_error && tmp_adev->family == AMDGPU_FAMILY_VI &&
++			    !amdgpu_sriov_vf(tmp_adev))
++				vi_pre_error = r;
++		}
++	}
++
++	/* Actual ASIC resets if needed.*/
+ 	/* Host driver will handle XGMI hive reset for SRIOV */
+ 	if (amdgpu_sriov_vf(adev)) {
+ 
+@@ -5601,9 +5606,13 @@
+ 		if (r)
+ 			adev->asic_reset_res = r;
+ 	} else {
+-		r = amdgpu_do_asic_reset(device_list, reset_context);
+-		if (r && r == -EAGAIN)
+-			goto retry;
++		r = amdgpu_do_asic_reset(device_list, reset_context);
++		/* Keep the original isolation/reset attempt, but never turn
++		 * a failed VI preparation into a successful restoration. */
++		if (vi_pre_error)
++			r = vi_pre_error;
++		else if (r == -EAGAIN)
++			goto retry;
+ 	}
+ 
+ 	list_for_each_entry(tmp_adev, device_list, reset_list) {
+@@ -5619,14 +5628,35 @@
+ 	return r;
+ }
+ 
+-static int amdgpu_device_sched_resume(struct list_head *device_list,
++/* Status-only preflight: do not restart covered schedulers when a VI
++ * reset stage has already failed. This is not physical retirement. */
++static int amdgpu_vi_reset_resume_status(struct list_head *device_list)
++{
++	struct amdgpu_device *adev;
++
++	list_for_each_entry(adev, device_list, reset_list) {
++		if (adev->family == AMDGPU_FAMILY_VI && !amdgpu_sriov_vf(adev)) {
++			int r = READ_ONCE(adev->asic_reset_res);
++
++			if (r)
++				return r;
++		}
++	}
++	return 0;
++}
++
++static int amdgpu_device_sched_resume(struct list_head *device_list,
+ 			      struct amdgpu_reset_context *reset_context,
+ 			      bool   job_signaled)
+ {
+ 	struct amdgpu_device *tmp_adev = NULL;
+-	int i, r = 0;
+-
+-	/* Post ASIC reset for all devs .*/
++	int i, r = 0;
++
++	r = amdgpu_vi_reset_resume_status(device_list);
++	if (r)
++		return r;
++
++	/* Post ASIC reset for all devs .*/
+ 	list_for_each_entry(tmp_adev, device_list, reset_list) {
+ 
+ 		for (i = 0; i < AMDGPU_MAX_RINGS; ++i) {
+@@ -5646,8 +5676,8 @@
+ 			 * for ras error, we should report GPU bad status instead of
+ 			 * reset failure
+ 			 */
+-			if (reset_context->src != AMDGPU_RESET_SRC_RAS ||
+-			    !amdgpu_ras_eeprom_check_err_threshold(tmp_adev))
++			if (!reset_context || reset_context->src != AMDGPU_RESET_SRC_RAS ||
++			    !amdgpu_ras_eeprom_check_err_threshold(tmp_adev))
+ 				dev_info(
+ 					tmp_adev->dev,
+ 					"GPU reset(%d) failed with error %d\n",
+@@ -5691,21 +5721,22 @@
+ 			}
+ 		}
+ 
+-		/* kfd_post_reset will do nothing if kfd device is not initialized,
+-		 * need to bring up kfd here if it's not be initialized before
+-		 */
+-		if (!adev->kfd.init_complete)
+-			amdgpu_amdkfd_device_init(adev);
++		/* Do not start another VI KFD initialization on a failed
++		 * post-reset result. Keep cleanup below on either outcome. */
++		if (!(r && tmp_adev->family == AMDGPU_FAMILY_VI) &&
++		    !adev->kfd.init_complete)
++			amdgpu_amdkfd_device_init(adev);
+ 
+ 		if (tmp_adev->pcie_reset_ctx.audio_suspended)
+ 			amdgpu_device_resume_display_audio(tmp_adev);
+ 
+ 		amdgpu_device_unset_mp1_state(tmp_adev);
+ 
+-		amdgpu_ras_set_error_query_ready(tmp_adev, true);
+-
+-	}
+-	return r;
++		amdgpu_ras_set_error_query_ready(tmp_adev,
++			!(r && tmp_adev->family == AMDGPU_FAMILY_VI));
++
++	}
++	return r;
+ }
+ 
+ 
+@@ -6390,9 +6421,10 @@
+ 	struct amdgpu_device *adev = drm_to_adev(dev);
+ 	struct list_head device_list;
+ 	struct amdgpu_hive_info *hive = NULL;
+-	struct amdgpu_device *tmp_adev = NULL;
+-
+-	dev_info(adev->dev, "PCI error: resume callback!!\n");
++	struct amdgpu_device *tmp_adev = NULL;
++	int r;
++
++	dev_info(adev->dev, "PCI error: resume callback!!\n");
+ 
+ 	/* Only continue execution for the case of pci_channel_io_frozen */
+ 	if (adev->pci_channel_state != pci_channel_io_frozen)
+@@ -6411,9 +6443,15 @@
+ 		adev->pcie_reset_ctx.in_link_reset = false;
+ 		list_add_tail(&adev->reset_list, &device_list);
+ 	}
+-	amdgpu_device_sched_resume(&device_list, NULL, NULL);
+-	amdgpu_device_gpu_resume(adev, &device_list, false);
+-	amdgpu_device_recovery_put_reset_lock(adev, &device_list);
++	r = amdgpu_device_sched_resume(&device_list, NULL, false);
++	if (!r)
++		r = amdgpu_device_gpu_resume(adev, &device_list, false);
++	/* PCI resume is void. Preserve the failed disposition before
++	 * dropping reset exclusion; it cannot be reported as recovery. */
++	atomic_set(&adev->reset_domain->reset_res, r);
++	if (r)
++		dev_err(adev->dev, "PCI resume failed: %d\n", r);
++	amdgpu_device_recovery_put_reset_lock(adev, &device_list);
+ 
+ 	if (hive) {
+ 		mutex_unlock(&hive->hive_lock);

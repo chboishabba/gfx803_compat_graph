@@ -1,0 +1,71 @@
+{
+  "schema": 1,
+  "kind": "operator_reported_correlated_local_journal_summary",
+  "date": "2026-12-05",
+  "boot_id": "c8aac9e2-f33f-4771-850b-b8d88f9df998",
+  "source": "local c3_fourier_and_369_crosslane_report.md section 67, operator-provided transcript; raw system journal not fetched",
+  "episodes": [
+    {
+      "id": "A",
+      "initial_timeout": "2026-12-04T18:34:01.533+10:00",
+      "reset_success": "2026-12-04T18:34:03.982+10:00",
+      "restart": "2026-12-05T09:02:54.120+10:00",
+      "old": {
+        "session": 1,
+        "kwin": 1828,
+        "plasmashell": 4132966
+      },
+      "new": {
+        "session": 6,
+        "kwin": 2493835,
+        "plasmashell": 2493846
+      },
+      "graphics_timeout_free_until": "2026-12-05T10:15:11+10:00",
+      "additional_reset_before_next_fault": 0,
+      "next_reported_rocm": {
+        "pid": 2555379,
+        "time": "2026-12-05T10:15:11.732+10:00",
+        "result": "QCM fence timeout, failed quiescence, BACO reset",
+        "exposure": "ROCr executable freeze internal compute blit"
+      }
+    },
+    {
+      "id": "B",
+      "initial_timeout": "2026-12-05T10:15:11.732+10:00",
+      "context_lost": "2026-12-05T10:15:12.481+10:00",
+      "first_restart": "2026-12-05T10:15:23+10:00",
+      "failed_sessions": [
+        8,
+        9,
+        10
+      ],
+      "old_plasmashell": 2493846,
+      "old_kwin": 2493835,
+      "plasmashell_sigkill": "2026-12-05T10:16:03.293+10:00",
+      "kwin_stopped": "2026-12-05T10:16:03.481+10:00",
+      "firefox_content_segfault": {
+        "pid": 2495820,
+        "thread": 2495871,
+        "parent": 2494310,
+        "time": "2026-12-05T10:15:40.181+10:00"
+      },
+      "firefox_exit": "2026-12-05T10:16:08.053+10:00",
+      "last_fault": "2026-12-05T10:16:11.641+10:00",
+      "second_restart": "2026-12-05T10:17:30.229+10:00",
+      "new": {
+        "session": 11,
+        "kwin": 2558560,
+        "plasmashell": 2558571
+      },
+      "fault_free_until": "2026-12-05T13:32:53+10:00",
+      "additional_reset": 0,
+      "rocm_tested": false
+    }
+  ],
+  "limits": [
+    "Summary from operator's local journal inspection, not independently fetched raw system log bytes.",
+    "Episode A next reported ROCm attempt failed; no proof it was the first GPU child of every kind. Episode B no compute submission.",
+    "Context-loss and stalled teardown observed; exact submission origin and physical retirement not established.",
+    "Earlier successful relogin compute testimony remains conditional. No clearance, no root cause proof."
+  ]
+}

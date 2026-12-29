@@ -1,0 +1,62 @@
+Subject: [RFC ONLY] ROCr: preserve terminal explicit AQL inactivation disposition
+
+Reference ROCm/rocm-systems 7da43026e4f2ef7600433c38c820732f7a205d22.
+Explicit inactivation status only. Does not authorize physical retirement,
+fix destructor cleanup, preserve global runtime resources, or repair MMU exit.
+Do not deploy as a complete recovery fix. Review asynchronous callback and
+runtime teardown lock ordering before promotion.
+
+diff --git a/projects/rocr-runtime/runtime/hsa-runtime/core/inc/amd_aql_queue.h b/projects/rocr-runtime/runtime/hsa-runtime/core/inc/amd_aql_queue.h
+--- a/projects/rocr-runtime/runtime/hsa-runtime/core/inc/amd_aql_queue.h
++++ b/projects/rocr-runtime/runtime/hsa-runtime/core/inc/amd_aql_queue.h
+@@ -333,5 +333,9 @@
+ 
+   // Indicates if queue is active
+-  std::atomic<bool> active_;
++  std::atomic<bool> active_;
++  // Serialize explicit inactivation and retain its terminal disposition.
++  // An error does not tell us whether KFD consumed the queue identifier.
++  std::mutex inactivate_mutex_;
++  hsa_status_t inactivate_status_ = HSA_STATUS_SUCCESS;
+ 
+   // Handle of agent, which queue is attached to
+diff --git a/projects/rocr-runtime/runtime/hsa-runtime/core/runtime/amd_aql_queue.cpp b/projects/rocr-runtime/runtime/hsa-runtime/core/runtime/amd_aql_queue.cpp
+--- a/projects/rocr-runtime/runtime/hsa-runtime/core/runtime/amd_aql_queue.cpp
++++ b/projects/rocr-runtime/runtime/hsa-runtime/core/runtime/amd_aql_queue.cpp
+@@ -735,14 +735,15 @@
+ }
+ 
+-hsa_status_t AqlQueue::Inactivate() {
+-  bool active = active_.exchange(false, std::memory_order_relaxed);
+-  if (active) {
+-    auto err = agent_->driver().DestroyQueue(queue_id_);
+-    assert(err == HSA_STATUS_SUCCESS && "Destroy queue failed.");
+-    (void)err;
+-    atomic::Fence(std::memory_order_acquire);
+-  }
+-  return HSA_STATUS_SUCCESS;
+-}
++hsa_status_t AqlQueue::Inactivate() {
++  std::lock_guard<std::mutex> lock(inactivate_mutex_);
++  bool active = active_.exchange(false, std::memory_order_relaxed);
++  if (active) {
++    inactivate_status_ = agent_->driver().DestroyQueue(queue_id_);
++    atomic::Fence(std::memory_order_acquire);
++  }
++  // Never retry an ambiguous destroy: the kernel may already have consumed
++  // the logical queue ID. A second caller must see the first outcome.
++  return inactivate_status_;
++}
+ 
+ hsa_status_t AqlQueue::SetPriority(HSA::hsa_amd_queue_priority_internal_t priority) {
+diff --git a/projects/rocr-runtime/runtime/hsa-runtime/core/runtime/hsa.cpp b/projects/rocr-runtime/runtime/hsa-runtime/core/runtime/hsa.cpp
+--- a/projects/rocr-runtime/runtime/hsa-runtime/core/runtime/hsa.cpp
++++ b/projects/rocr-runtime/runtime/hsa-runtime/core/runtime/hsa.cpp
+@@ -810,6 +810,5 @@
+   core::Queue* cmd_queue = core::Queue::Convert(queue);
+   IS_VALID(cmd_queue);
+-  cmd_queue->Inactivate();
+-  return HSA_STATUS_SUCCESS;
++  return cmd_queue->Inactivate();
+   CATCH;
+ }

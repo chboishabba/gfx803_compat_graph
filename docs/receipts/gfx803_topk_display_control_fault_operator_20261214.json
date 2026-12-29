@@ -1,0 +1,70 @@
+{
+  "schema": "gfx803.topk-display-control-fault-operator-report.v1",
+  "evidence_class": "operator-reported; original raw plan, CSV, kernel journal, coredump and lease bytes not independently retrieved",
+  "execution_head": "88093814be52c6dce2a5d091240d714db730b1a1",
+  "candidate_receipt": "docs/receipts/gfx803_topk_display_candidate_operator_20261214.json",
+  "control_plan_sha256": "978ae57e591e37d30bc4f1a03e498b8d3d8e8efa519ab07e16e47f247a46d240",
+  "control_libtorch_hip_sha256": "41fa40318cd691357df2b956421e37f42588372b75f133ed64312121204ada36",
+  "reported_same_boot_rocm_shim_environment": true,
+  "control_pythonpath": null,
+  "control_execute_exit": 1,
+  "case3": {
+    "shape": [
+      1,
+      151936
+    ],
+    "k": 50,
+    "dtype": "float32",
+    "median_ms": 0.407,
+    "min_ms": 0.3962,
+    "values_ok": true,
+    "indices_ok": true,
+    "candidate_median_ms": 0.4301,
+    "change_percent": 5.675675675675684
+  },
+  "case5": {
+    "shape": [
+      32,
+      151936
+    ],
+    "k": 50,
+    "dtype": "float16",
+    "status": "gpu-vm-fault",
+    "exit_returncode": -6,
+    "reported_userspace": "Memory access fault by GPU node-1 (Agent handle: 0x487d1010) on address (nil). Reason: Page not present or supervisor privilege.",
+    "reported_kernel_lines": [
+      "amdgpu 0000:01:00.0: GPU fault detected: 146 0x0000480c",
+      "amdgpu 0000:01:00.0: VM fault (0x0c, vmid 8, pasid 102) at page 0, read from 'TC4' (0x54433400) (72)"
+    ],
+    "reported_stack": "at::native::sortCommon<at::native::WarpMergeSort<128, 64>> called from wrapper_CUDA_topk",
+    "reported_offsets": [
+      "0x27b89d0",
+      "0x27d8cc0"
+    ],
+    "candidate_median_ms": 3.1797,
+    "device_faulting_dispatch_proven": false
+  },
+  "unreached": [
+    6,
+    7,
+    8,
+    2
+  ],
+  "historically_withheld": [
+    0,
+    1,
+    4
+  ],
+  "reported_lease": {
+    "status": "blocked",
+    "pid": 988320,
+    "case": 5,
+    "exit_returncode": -6
+  },
+  "control_accepted": false,
+  "full_pair_accepted": false,
+  "reviewed_source_proven": false,
+  "physical_retirement_certified": false,
+  "complete_schaka_benchmark": false,
+  "disposition": "Stop all GPU work on affected boot; preserve original artifacts. No display-active control retries; known fault cases require independently recoverable hardware. No new GPU admission."
+}

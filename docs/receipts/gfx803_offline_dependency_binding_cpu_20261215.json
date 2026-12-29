@@ -1,0 +1,28 @@
+{
+  "date": "2026-12-15",
+  "scope": "local CPU synthetic dependency binding and recipe relocation fixtures",
+  "unit_test_methods": 3,
+  "unit_test_passed": 3,
+  "local_elapsed_seconds": 0.01,
+  "git_blobs": {
+    "scripts/gfx803_cget_closure.py": "dbe0267e35e164dd10d371fb69f78a72891ade3b",
+    "tests/test_gfx803_cget_closure.py": "6b3afa8aafeb1b8eb4b4c27d556fd87cce521670"
+  },
+  "relocation_leaf": {
+    "bytes": 3133,
+    "fnv1a": "cdf9175",
+    "components": [
+      "miopen",
+      "rocsolver"
+    ],
+    "shell_syntax_controls_passed": 4,
+    "refusal_controls_passed": 6,
+    "scope": "synthetic input shapes; exact function region compared with connector source, not full donor replay"
+  },
+  "limitations": [
+    "Nix unavailable; direct clone DNS failure",
+    "No Nix fetch hash, evaluation, native compilation, library import or physical qualification performed",
+    "Full preexisting test suite not run"
+  ],
+  "release_admitted": false
+}

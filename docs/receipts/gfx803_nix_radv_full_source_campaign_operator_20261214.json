@@ -1,0 +1,79 @@
+{
+  "schema": "x369.nix-radv.full-source-campaign.operator.v1",
+  "evidence_class": "operator report; raw local files not independently retrieved; hashes only where reported",
+  "execution": {
+    "gfx803": "501da429080f29a40bd122051e36d83064d8d315",
+    "lila": "393f5c420bfe1ce16ab259bb93b469470c53efff",
+    "core": "0a89656d52f440f2afa4b08d5dbfb1b5c013562e",
+    "mesa": "26.0.2",
+    "llvm": "21.1",
+    "closure": "/nix/store/gcsd5if1qbzlwq477ya4hpi5qwxv7vc6-gfx803-radv-nix-closure",
+    "boot_id_reported_in_predecessor": "bb27d9b1-729c-466c-8d97-a66d619811a7",
+    "kernel_gpu_faults_reported": 0,
+    "desktop_active_reported": true
+  },
+  "initial_generation": {
+    "exit": 0,
+    "native_device_execution": true,
+    "checkpoint": "credit_00000256.x369",
+    "generated_tokens": 6,
+    "invalid_readout_stop": true,
+    "submit_to_fence_ms": 0.719,
+    "wall_ms": 0.954
+  },
+  "campaign": {
+    "exit": 0,
+    "requested_minutes": 5,
+    "duration_completed": false,
+    "stop_reason": "source_prefix_limit",
+    "prior_windows": 256,
+    "new_windows": 130816,
+    "disjoint_ranges": 511,
+    "windows": 131072,
+    "total_train_windows": 131072,
+    "tokens": 258048,
+    "active_seconds": 248.63,
+    "active_transitions_per_second": 1051.03,
+    "end_to_end_transitions_per_second": 1035.84,
+    "native_device_execution": true,
+    "full_table_parity": true,
+    "device_submit_to_fence_ms": 127.76,
+    "trit_loss": 960637,
+    "exact": 1139,
+    "invalid": 0,
+    "checkpoint": "credit_00131072.x369",
+    "checkpoint_sha256": "7e7f5550e5e7a3d3069dbe701683db45639d1a65415dc739c1b9bac6b29c2899"
+  },
+  "post_generation": {
+    "exit": 0,
+    "native_device_execution": true,
+    "output_parity": true,
+    "history_parity": true,
+    "generated": [
+      15,
+      1698,
+      1656,
+      298,
+      54,
+      259
+    ],
+    "generated_tokens": 6,
+    "invalid_readout_stop": true,
+    "device_tokens_per_second": 9585.89,
+    "resident_wall_tokens_per_second": 7287.51,
+    "submit_to_fence_ms": 0.626
+  },
+  "longer_campaigns": {
+    "requested_minutes": [
+      10,
+      30
+    ],
+    "executed": false,
+    "reason": "no additional disjoint windows; predecessor duration not completed"
+  },
+  "physical_retirement_certified": false,
+  "whole_stack_release_admitted": false,
+  "original_lila_900_token_contract_accepted": false,
+  "schaka_reviewed_wheel_built": false,
+  "lila_ledger_commit": "8be83a2bce5922935184f942db564e267e809c05"
+}

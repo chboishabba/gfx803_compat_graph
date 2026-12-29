@@ -1,0 +1,192 @@
+Subject: [RFC] TTM USERPTR DMA identity independent of GART binding
+
+Track live DMA SG mapping separately from bound, refuse mismatched page identity on repeat bind, validate exact DMA extent before returning, and unwind only the unpublished new mapping on conversion failure. Retains the original unbind caller contract; does not qualify physical retirement or change GART unbind order.
+
+diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_ttm.c b/drivers/gpu/drm/amd/amdgpu/amdgpu_ttm.c
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu_ttm.c
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_ttm.c
+@@ -735,7 +735,9 @@
+ 	uint64_t		userptr;
+ 	struct task_struct	*usertask;
+ 	uint32_t		userflags;
+-	bool			bound;
++	bool			bound;
++	/* DMA mapping can exist with no GART address and bound == false. */
++	bool			userptr_dma_mapped;
+ 	int32_t			pool_id;
+ };
+ 
+@@ -825,32 +827,82 @@
+ 	int write = !(gtt->userflags & AMDGPU_GEM_USERPTR_READONLY);
+ 	enum dma_data_direction direction = write ?
+ 		DMA_BIDIRECTIONAL : DMA_TO_DEVICE;
+-	int r;
+-
+-	/* Allocate an SG array and squash pages into it */
+-	r = sg_alloc_table_from_pages(ttm->sg, ttm->pages, ttm->num_pages, 0,
+-				      (u64)ttm->num_pages << PAGE_SHIFT,
+-				      GFP_KERNEL);
+-	if (r)
+-		goto release_sg;
+-
+-	/* Map SG to device */
+-	r = dma_map_sgtable(adev->dev, ttm->sg, direction, 0);
+-	if (r)
+-		goto release_sg_table;
+-
+-	/* convert SG to linear array of pages and dma addresses */
+-	drm_prime_sg_to_dma_addr_array(ttm->sg, gtt->ttm.dma_address,
+-				       ttm->num_pages);
+-
+-	return 0;
+-
+-release_sg_table:
+-	sg_free_table(ttm->sg);
+-release_sg:
+-	kfree(ttm->sg);
+-	ttm->sg = NULL;
+-	return r;
++	struct sg_page_iter page_iter;
++	struct sg_dma_page_iter dma_iter;
++	unsigned long i = 0;
++	int r;
++
++	if (!ttm->num_pages || !ttm->pages || !ttm->dma_address)
++		return -EINVAL;
++
++	/* No second dma_map_sgtable on an existing live SG.  In particular,
++	 * the GPUVM-only placement need not have a GART address.
++	 */
++	if (gtt->userptr_dma_mapped) {
++		if (!ttm->sg || !ttm->sg->sgl)
++			return -EIO;
++		for_each_sgtable_page(ttm->sg, &page_iter, 0) {
++			if (i >= ttm->num_pages ||
++			    sg_page_iter_page(&page_iter) != ttm->pages[i++])
++				return -EAGAIN;
++		}
++		return i == ttm->num_pages ? 0 : -EIO;
++	}
++
++	/* A failed earlier bind may have discarded the table while the
++	 * external TTM remained populated. Allocate a fresh empty table.
++	 */
++	if (!ttm->sg) {
++		ttm->sg = kzalloc_obj(struct sg_table);
++		if (!ttm->sg)
++			return -ENOMEM;
++	}
++	if (WARN_ON_ONCE(ttm->sg->sgl))
++		return -EIO;
++	for (i = 0; i < ttm->num_pages; i++)
++		if (!ttm->pages[i])
++			return -EFAULT;
++
++	/* Allocate an SG array and squash pages into it. */
++	r = sg_alloc_table_from_pages(ttm->sg, ttm->pages, ttm->num_pages, 0,
++				      (u64)ttm->num_pages << PAGE_SHIFT,
++				      GFP_KERNEL);
++	if (r)
++		goto release_sg;
++
++	r = dma_map_sgtable(adev->dev, ttm->sg, direction, 0);
++	if (r)
++		goto release_sg_table;
++
++	/* Check exact DMA extent before publishing the linear address
++	 * array to the caller. Neither short nor excess SG is admissible.
++	 */
++	i = 0;
++	for_each_sgtable_dma_page(ttm->sg, &dma_iter, 0) {
++		if (i >= ttm->num_pages) {
++			r = -EIO;
++			goto release_unpublished_dma;
++		}
++		ttm->dma_address[i++] = sg_page_iter_dma_address(&dma_iter);
++	}
++	if (i != ttm->num_pages) {
++		r = -EIO;
++		goto release_unpublished_dma;
++	}
++	gtt->userptr_dma_mapped = true;
++	return 0;
++
++release_unpublished_dma:
++	/* No GART/PTE publication has occurred on this bind attempt. */
++	dma_unmap_sgtable(adev->dev, ttm->sg, direction, 0);
++	memset(ttm->dma_address, 0,
++	       ttm->num_pages * sizeof(*ttm->dma_address));
++release_sg_table:
++	sg_free_table(ttm->sg);
++release_sg:
++	kfree(ttm->sg);
++	ttm->sg = NULL;
++	return r;
+ }
+ 
+ /*
+@@ -865,13 +917,21 @@
+ 	enum dma_data_direction direction = write ?
+ 		DMA_BIDIRECTIONAL : DMA_TO_DEVICE;
+ 
+-	/* double check that we don't free the table twice */
+-	if (!ttm->sg || !ttm->sg->sgl)
+-		return;
+-
+-	/* unmap the pages mapped to the device */
+-	dma_unmap_sgtable(adev->dev, ttm->sg, direction, 0);
+-	sg_free_table(ttm->sg);
++	/* Mapping existence is independent of GART binding. */
++	if (!gtt->userptr_dma_mapped)
++		return;
++	if (WARN_ON_ONCE(!ttm->sg || !ttm->sg->sgl))
++		return;
++
++	/* Original caller retirement contract: this records the DMA API
++	 * disposition, not physical isolation on a wedged device.
++	 */
++	dma_unmap_sgtable(adev->dev, ttm->sg, direction, 0);
++	gtt->userptr_dma_mapped = false;
++	sg_free_table(ttm->sg);
++	memset(ttm->sg, 0, sizeof(*ttm->sg));
++	memset(ttm->dma_address, 0,
++	       ttm->num_pages * sizeof(*ttm->dma_address));
+ }
+ 
+ /*
+@@ -939,11 +999,15 @@
+ 	if (!bo_mem)
+ 		return -EINVAL;
+ 
+-	if (gtt->bound)
+-		return 0;
+-
+-	if (gtt->userptr) {
+-		r = amdgpu_ttm_tt_pin_userptr(bdev, ttm);
++	if (gtt->bound) {
++		if (gtt->userptr)
++			return gtt->userptr_dma_mapped ?
++				amdgpu_ttm_tt_pin_userptr(bdev, ttm) : -EIO;
++		return 0;
++	}
++
++	if (gtt->userptr) {
++		r = amdgpu_ttm_tt_pin_userptr(bdev, ttm);
+ 		if (r) {
+ 			dev_err(adev->dev, "failed to pin userptr\n");
+ 			return r;
+@@ -1348,9 +1412,11 @@
+ 	/* Set TTM_TT_FLAG_EXTERNAL before populate but after create. */
+ 	bo->ttm->page_flags |= TTM_TT_FLAG_EXTERNAL;
+ 
+-	gtt = ttm_to_amdgpu_ttm_tt(bo->ttm);
+-	gtt->userptr = addr;
+-	gtt->userflags = flags;
++	gtt = ttm_to_amdgpu_ttm_tt(bo->ttm);
++	if (gtt->userptr_dma_mapped)
++		return -EBUSY;
++	gtt->userptr = addr;
++	gtt->userflags = flags;
+ 
+ 	if (gtt->usertask)
+ 		put_task_struct(gtt->usertask);

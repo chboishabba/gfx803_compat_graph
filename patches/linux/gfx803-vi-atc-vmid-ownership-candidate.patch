@@ -1,0 +1,171 @@
+Subject: [EXCLUDED RFC] VI: bound ATC mapping and retain failed VMID identity
+
+Based on Linux v7.3, with existing integrated KFD GTT retirement latch
+as prerequisite. Apply independently of overlapping qualification hunks
+until explicitly reconciled. No positive physical release authority.
+CPU-side serialization only; firmware exclusion and fresh GPU TLB
+completion are separate. Void VMID deallocation still has upstream
+process cleanup callers, so backing ownership is NOT closed.
+
+diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_gmc.h b/drivers/gpu/drm/amd/amdgpu/amdgpu_gmc.h
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu_gmc.h
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_gmc.h
+@@ -294,7 +294,10 @@
+ 	u64			private_aperture_start;
+ 	u64			private_aperture_end;
+ 	/* protects concurrent invalidation */
+-	spinlock_t		invalidate_lock;
++	spinlock_t		invalidate_lock;
++	/* VI ATC command serialization; never clear uncertain ownership on reset. */
++	struct mutex		vi_atc_lock;
++	u32			vi_atc_uncertain;
+ 	bool			translate_further;
+ 	struct kfd_vm_fault_info *vm_fault_info;
+ 	atomic_t		vm_fault_info_updated;
+diff --git a/drivers/gpu/drm/amd/amdgpu/gmc_v8_0.c b/drivers/gpu/drm/amd/amdgpu/gmc_v8_0.c
+--- a/drivers/gpu/drm/amd/amdgpu/gmc_v8_0.c
++++ b/drivers/gpu/drm/amd/amdgpu/gmc_v8_0.c
+@@ -1002,8 +1002,9 @@
+ {
+ 	struct amdgpu_device *adev = ip_block->adev;
+ 
+-	gmc_v8_0_set_gmc_funcs(adev);
+-	gmc_v8_0_set_irq_funcs(adev);
++	mutex_init(&adev->gmc.vi_atc_lock);
++	gmc_v8_0_set_gmc_funcs(adev);
++	gmc_v8_0_set_irq_funcs(adev);
+ 
+ 	adev->gmc.shared_aperture_start = 0x2000000000000000ULL;
+ 	adev->gmc.shared_aperture_end =
+diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gfx_v8.c b/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gfx_v8.c
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gfx_v8.c
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gfx_v8.c
+@@ -84,30 +84,56 @@
+ 	unlock_srbm(adev);
+ }
+ 
+-static int kgd_set_pasid_vmid_mapping(struct amdgpu_device *adev, u32 pasid,
+-					unsigned int vmid, uint32_t inst)
+-{
+-	/*
+-	 * We have to assume that there is no outstanding mapping.
+-	 * The ATC_VMID_PASID_MAPPING_UPDATE_STATUS bit could be 0 because
+-	 * a mapping is in progress or because a mapping finished
+-	 * and the SW cleared it.
+-	 * So the protocol is to always wait & clear.
+-	 */
+-	uint32_t pasid_mapping = (pasid == 0) ? 0 : (uint32_t)pasid |
+-			ATC_VMID0_PASID_MAPPING__VALID_MASK;
+-
+-	WREG32(mmATC_VMID0_PASID_MAPPING + vmid, pasid_mapping);
+-
+-	while (!(RREG32(mmATC_VMID_PASID_MAPPING_UPDATE_STATUS) & (1U << vmid)))
+-		cpu_relax();
+-	WREG32(mmATC_VMID_PASID_MAPPING_UPDATE_STATUS, 1U << vmid);
+-
+-	/* Mapping vmid to pasid also for IH block */
+-	WREG32(mmIH_VMID_0_LUT + vmid, pasid_mapping);
+-
+-	return 0;
+-}
++static int kgd_set_pasid_vmid_mapping(struct amdgpu_device *adev, u32 pasid,
++					unsigned int vmid, uint32_t inst)
++{
++	u32 mapping, bit, status, i;
++	int ret = -EIO;
++
++	if (vmid >= 16)
++		return -EINVAL;
++	bit = 1U << vmid;
++	mapping = pasid ? pasid | ATC_VMID0_PASID_MAPPING__VALID_MASK : 0;
++
++	mutex_lock(&adev->gmc.vi_atc_lock);
++	if (adev->gmc.vi_atc_uncertain & bit)
++		goto out;
++
++	/* Original protocol is wait-and-clear. An old set bit or an
++	 * invalid observation cannot be attributed to this command.
++	 * A zero is not proof that firmware has no command in flight.
++	 */
++	status = RREG32(mmATC_VMID_PASID_MAPPING_UPDATE_STATUS);
++	if (status == U32_MAX || (status & bit))
++		goto uncertain;
++	WREG32(mmATC_VMID0_PASID_MAPPING + vmid, mapping);
++	for (i = 0; i < adev->usec_timeout; i++) {
++		status = RREG32(mmATC_VMID_PASID_MAPPING_UPDATE_STATUS);
++		if (status == U32_MAX)
++			goto uncertain;
++		if (status & bit)
++			break;
++		udelay(1);
++	}
++	if (i == adev->usec_timeout) {
++		ret = -ETIMEDOUT;
++		goto uncertain;
++	}
++	WREG32(mmATC_VMID_PASID_MAPPING_UPDATE_STATUS, bit);
++	status = RREG32(mmATC_VMID_PASID_MAPPING_UPDATE_STATUS);
++	if (status == U32_MAX || (status & bit))
++		goto uncertain;
++
++	/* Keep the original IH update after ATC acknowledgement. */
++	WREG32(mmIH_VMID_0_LUT + vmid, mapping);
++	ret = 0;
++	goto out;
++uncertain:
++	adev->gmc.vi_atc_uncertain |= bit;
++out:
++	mutex_unlock(&adev->gmc.vi_atc_lock);
++	return ret;
++}
+ 
+ static int kgd_init_interrupts(struct amdgpu_device *adev, uint32_t pipe_id,
+ 				uint32_t inst)
+diff --git a/drivers/gpu/drm/amd/amdkfd/kfd_device_queue_manager.c b/drivers/gpu/drm/amd/amdkfd/kfd_device_queue_manager.c
+--- a/drivers/gpu/drm/amd/amdkfd/kfd_device_queue_manager.c
++++ b/drivers/gpu/drm/amd/amdkfd/kfd_device_queue_manager.c
+@@ -669,7 +669,7 @@
+ {
+ 	struct kfd_process_device *pdd = qpd_to_pdd(qpd);
+ 	struct device *dev = dqm->dev->adev->dev;
+-	int allocated_vmid = -1, i;
++	int allocated_vmid = -1, i, ret;
+ 
+ 	for (i = dqm->dev->vm_info.first_vmid_kfd;
+ 			i <= dqm->dev->vm_info.last_vmid_kfd; i++) {
+@@ -688,9 +688,15 @@
+ 
+ 	dqm->vmid_pasid[allocated_vmid] = pdd->pasid;
+ 
+-	set_pasid_vmid_mapping(dqm, pdd->pasid, allocated_vmid);
+-
+-	qpd->vmid = allocated_vmid;
++	ret = set_pasid_vmid_mapping(dqm, pdd->pasid, allocated_vmid);
++	if (ret && dqm->dev->adev->family == AMDGPU_FAMILY_VI) {
++		/* Keep the original VMID reservation, but do not publish it
++		 * to the queue. The existing GTT debt gate refuses reuse. */
++		kfd_gtt_sa_retirement_uncertain(dqm->dev, ret);
++		return ret;
++	}
++
++	qpd->vmid = allocated_vmid;
+ 	q->properties.vmid = allocated_vmid;
+ 
+ 	program_sh_mem_settings(dqm, qpd);
+@@ -745,9 +751,13 @@
+ 
+ 	kfd_flush_tlb(qpd_to_pdd(qpd));
+ 
+-	/* Release the vmid mapping */
+-	set_pasid_vmid_mapping(dqm, 0, qpd->vmid);
+-	dqm->vmid_pasid[qpd->vmid] = 0;
++	/* Release the vmid mapping only on acknowledged detach. */
++	if (set_pasid_vmid_mapping(dqm, 0, qpd->vmid) &&
++	    dqm->dev->adev->family == AMDGPU_FAMILY_VI) {
++		kfd_gtt_sa_retirement_uncertain(dqm->dev, -EIO);
++		return;
++	}
++	dqm->vmid_pasid[qpd->vmid] = 0;
+ 
+ 	qpd->vmid = 0;
+ 	q->properties.vmid = 0;

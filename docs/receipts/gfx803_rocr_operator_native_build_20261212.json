@@ -1,0 +1,53 @@
+{
+  "schema": "gfx803.rocr.operator-build-report.v1",
+  "evidence_class": "operator-reported local execution; raw native-build-receipt.json and ROCr diff not retrieved",
+  "runner_pin": "4194aa690df73a2fa4cc184cf1b7398365fce45b",
+  "output": "/var/tmp/gfx803_rocr_qual_20261212_134108",
+  "donor": {
+    "path": "/var/tmp/rocm_systems_donor",
+    "upstream": "ROCm/rocm-systems:2b22ab0195cc1461cd9abf3b969e9dd7c10af350",
+    "schaka": "8fdcf7b1305d0cfc6fc8c1fc7b1bfb5f73494e78",
+    "prerequisites": [
+      "rocm7.14/patches/rocm-systems/hsa-agent-rejects-legacy-doorbell.patch",
+      "rocm7.14/patches/rocm-systems/aql-ring-queue-full-workaround.patch"
+    ]
+  },
+  "local_context_repairs": [
+    "gfx803-schaka-aql-explicit-retirement-rfc.patch",
+    "gfx803-schaka-constructor-publication-owner-rfc.patch",
+    "gfx803-schaka-ambiguous-create-retention-rfc.patch",
+    "gfx803-public-status-api-rundown-rfc.patch"
+  ],
+  "patches_passed": 15,
+  "phases": [
+    {
+      "phase": "rocr-config",
+      "status": "pass",
+      "seconds": 2.82
+    },
+    {
+      "phase": "rocr-build",
+      "status": "pass",
+      "seconds": 44.036
+    }
+  ],
+  "build_pass": true,
+  "rocr_build_pass": true,
+  "profile": "rocr-qualification-only",
+  "full_tree": {
+    "files": 775,
+    "sha256": "d02b077961c67258aac435f78590379cf8f346ebbef14231a425e1b9df286de8"
+  },
+  "artifacts": {
+    "rocr-build/libhsakmt/archive/libhsakmt.a": "0701f1102e085579010b9e686af464232bac32fdd759aaf5641f3077b57f49f4",
+    "rocr-build/rocr/lib/libhsa-runtime64.so.1": "76f4b9ed582403bfd5f4be2c667a8944e6db61d3267aa2b8e94f10d317cc33d2",
+    "rocr-build/rocr/lib/libhsa-runtime64.so.1.21.0": "76f4b9ed582403bfd5f4be2c667a8944e6db61d3267aa2b8e94f10d317cc33d2"
+  },
+  "raw_receipt_sha256": null,
+  "rocr_diff_retrieved": false,
+  "kunit_executed": false,
+  "gpu_executed": false,
+  "deployment_authorized": false,
+  "physical_retirement_certified": false,
+  "same_boot_admitted": false
+}

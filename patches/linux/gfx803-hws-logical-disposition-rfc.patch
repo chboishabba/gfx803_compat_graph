@@ -1,0 +1,43 @@
+Subject: [RFC ONLY] KFD: retain logical HWS destruction disposition independently of errno
+
+Apply after the three native retention RFCs. A failed pre-detach operation
+keeps the PQM record and references; a failed post-detach operation takes
+the retained cleanup route. Not physical retirement. No deployment.
+
+diff --git a/drivers/gpu/drm/amd/amdkfd/kfd_priv.h b/drivers/gpu/drm/amd/amdkfd/kfd_priv.h
+--- a/drivers/gpu/drm/amd/amdkfd/kfd_priv.h
++++ b/drivers/gpu/drm/amd/amdkfd/kfd_priv.h
+@@ -645,4 +645,6 @@
+ 
+-struct queue {
+-	struct list_head list;
++struct queue {
++	struct list_head list;
++	/* Logical HWS detach only; not physical retirement. */
++	bool retirement_detached;
+ 	void *mqd;
+diff --git a/drivers/gpu/drm/amd/amdkfd/kfd_device_queue_manager.c b/drivers/gpu/drm/amd/amdkfd/kfd_device_queue_manager.c
+--- a/drivers/gpu/drm/amd/amdkfd/kfd_device_queue_manager.c
++++ b/drivers/gpu/drm/amd/amdkfd/kfd_device_queue_manager.c
+@@ -2903,3 +2903,5 @@
+ 	}
+-	/* Release SDMA slot only after the HWS outcome is known. */
++	/* Logical removal is a separate disposition from hardware status. */
++	q->retirement_detached = true;
++	/* Release SDMA slot only after the HWS outcome is known. */
+ 	if (q->properties.type == KFD_QUEUE_TYPE_SDMA ||
+diff --git a/drivers/gpu/drm/amd/amdkfd/kfd_process_queue_manager.c b/drivers/gpu/drm/amd/amdkfd/kfd_process_queue_manager.c
+--- a/drivers/gpu/drm/amd/amdkfd/kfd_process_queue_manager.c
++++ b/drivers/gpu/drm/amd/amdkfd/kfd_process_queue_manager.c
+@@ -578,4 +578,9 @@
+ 				pqn->q->properties.queue_id, retval);
+-			if (retval != -ETIME && retval != -EIO)
+-				goto err_destroy_queue;
++			if (pqn->q->properties.retirement &&
++			    dqm->sched_policy != KFD_SCHED_POLICY_NO_HWS) {
++				if (!pqn->q->retirement_detached)
++					goto err_destroy_queue;
++			} else if (retval != -ETIME && retval != -EIO) {
++				goto err_destroy_queue;
++			}
+ 		}

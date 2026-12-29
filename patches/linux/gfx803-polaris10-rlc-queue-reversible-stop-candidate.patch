@@ -1,0 +1,316 @@
+Subject: [EXCLUDED RFC] Polaris10: reversible KFD MMIO RLC queue stop and reload
+
+Use existing VI MQD IB enable field, keep polling disabled (original
+loader has no polling address producer), restore only the enable bit
+before ring publication, and publish the doorbell last. Do not
+reenable the ring after checked stop. Source candidate only, not
+firmware/HWS or physical writer cessation proof. Initial MQD IB
+enable is zero, consistent with original Polaris10 golden settings
+programming switch-inside-IB but not IB_ENABLE. No raw polling
+address replay. CRIU and firmware publication remain unqualified.
+
+diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gfx_v8.c b/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gfx_v8.c
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gfx_v8.c
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gfx_v8.c
+@@ -260,59 +260,139 @@
+ 	return 0;
+ }
+ 
+-static int kgd_hqd_sdma_load(struct amdgpu_device *adev, void *mqd,
+-			     uint32_t __user *wptr, struct mm_struct *mm)
+-{
+-	struct vi_sdma_mqd *m;
+-	unsigned long end_jiffies;
+-	uint32_t sdma_rlc_reg_offset;
+-	uint32_t data;
+-
+-	m = get_sdma_mqd(mqd);
+-	sdma_rlc_reg_offset = get_sdma_rlc_reg_offset(m);
+-	WREG32(sdma_rlc_reg_offset + mmSDMA0_RLC0_RB_CNTL,
+-		m->sdmax_rlcx_rb_cntl & (~SDMA0_RLC0_RB_CNTL__RB_ENABLE_MASK));
+-
+-	end_jiffies = msecs_to_jiffies(2000) + jiffies;
+-	while (true) {
+-		data = RREG32(sdma_rlc_reg_offset + mmSDMA0_RLC0_CONTEXT_STATUS);
+-		if (data & SDMA0_RLC0_CONTEXT_STATUS__IDLE_MASK)
+-			break;
+-		if (time_after(jiffies, end_jiffies)) {
+-			pr_err("SDMA RLC not idle in %s\n", __func__);
+-			return -ETIME;
+-		}
+-		usleep_range(500, 1000);
+-	}
+-
+-	data = REG_SET_FIELD(m->sdmax_rlcx_doorbell, SDMA0_RLC0_DOORBELL,
+-			     ENABLE, 1);
+-	WREG32(sdma_rlc_reg_offset + mmSDMA0_RLC0_DOORBELL, data);
+-	WREG32(sdma_rlc_reg_offset + mmSDMA0_RLC0_RB_RPTR,
+-				m->sdmax_rlcx_rb_rptr);
+-
+-	if (read_user_wptr(mm, wptr, data))
+-		WREG32(sdma_rlc_reg_offset + mmSDMA0_RLC0_RB_WPTR, data);
+-	else
+-		WREG32(sdma_rlc_reg_offset + mmSDMA0_RLC0_RB_WPTR,
+-		       m->sdmax_rlcx_rb_rptr);
+-
+-	WREG32(sdma_rlc_reg_offset + mmSDMA0_RLC0_VIRTUAL_ADDR,
+-				m->sdmax_rlcx_virtual_addr);
+-	WREG32(sdma_rlc_reg_offset + mmSDMA0_RLC0_RB_BASE, m->sdmax_rlcx_rb_base);
+-	WREG32(sdma_rlc_reg_offset + mmSDMA0_RLC0_RB_BASE_HI,
+-			m->sdmax_rlcx_rb_base_hi);
+-	WREG32(sdma_rlc_reg_offset + mmSDMA0_RLC0_RB_RPTR_ADDR_LO,
+-			m->sdmax_rlcx_rb_rptr_addr_lo);
+-	WREG32(sdma_rlc_reg_offset + mmSDMA0_RLC0_RB_RPTR_ADDR_HI,
+-			m->sdmax_rlcx_rb_rptr_addr_hi);
+-
+-	data = REG_SET_FIELD(m->sdmax_rlcx_rb_cntl, SDMA0_RLC0_RB_CNTL,
+-			     RB_ENABLE, 1);
+-	WREG32(sdma_rlc_reg_offset + mmSDMA0_RLC0_RB_CNTL, data);
+-
+-	return 0;
+-}
++/* Polaris10 KFD MMIO queue path: no saved polling address is replayed.
++ * Existing MQD IB control carries only the enable bit for this path.
++ * DQM owns queue serialization; firmware/global writer exclusion is
++ * still required before using a stop as physical retirement.
++ */
++static int vi_rlc_control(struct amdgpu_device *adev, u32 offset,
++			  u32 reg, u32 mask, u32 bits)
++{
++	u32 v = RREG32(offset + reg);
++
++	if (v == U32_MAX)
++		return -EIO;
++	WREG32(offset + reg, (v & ~mask) | (bits & mask));
++	v = RREG32(offset + reg);
++	return v == U32_MAX || (v & mask) != (bits & mask) ? -EIO : 0;
++}
++
++static bool vi_rlc_checked_queue(struct amdgpu_device *adev)
++{
++	return adev->asic_type == CHIP_POLARIS10 && !amdgpu_sriov_vf(adev);
++}
++
++static int vi_rlc_disable_publication(struct amdgpu_device *adev, u32 offset)
++{
++	int r, ret;
++
++	ret = vi_rlc_control(adev, offset, mmSDMA0_RLC0_DOORBELL,
++			     SDMA0_RLC0_DOORBELL__ENABLE_MASK, 0);
++	r = vi_rlc_control(adev, offset, mmSDMA0_RLC0_RB_WPTR_POLL_CNTL,
++			   SDMA0_RLC0_RB_WPTR_POLL_CNTL__ENABLE_MASK |
++			   SDMA0_RLC0_RB_WPTR_POLL_CNTL__F32_POLL_ENABLE_MASK, 0);
++	if (!ret)
++		ret = r;
++	r = vi_rlc_control(adev, offset, mmSDMA0_RLC0_RB_CNTL,
++			   SDMA0_RLC0_RB_CNTL__RB_ENABLE_MASK, 0);
++	return ret ? ret : r;
++}
++
++static int kgd_hqd_sdma_load(struct amdgpu_device *adev, void *mqd,
++			     uint32_t __user *wptr, struct mm_struct *mm)
++{
++	struct vi_sdma_mqd *m;
++	unsigned long end_jiffies;
++	uint32_t sdma_rlc_reg_offset;
++	uint32_t data;
++	bool checked = vi_rlc_checked_queue(adev);
++	int ret;
++
++	m = get_sdma_mqd(mqd);
++	if (checked && (READ_ONCE(adev->shutdown) ||
++	    m->sdma_engine_id >= 2 || m->sdma_queue_id >= 2))
++		return -EINVAL;
++	sdma_rlc_reg_offset = get_sdma_rlc_reg_offset(m);
++	if (checked) {
++		ret = vi_rlc_disable_publication(adev, sdma_rlc_reg_offset);
++		if (ret)
++			return ret;
++	}
++	WREG32(sdma_rlc_reg_offset + mmSDMA0_RLC0_RB_CNTL,
++		m->sdmax_rlcx_rb_cntl & (~SDMA0_RLC0_RB_CNTL__RB_ENABLE_MASK) &
++		(checked ? ~SDMA0_RLC0_RB_CNTL__RPTR_WRITEBACK_ENABLE_MASK : U32_MAX));
++
++	end_jiffies = msecs_to_jiffies(2000) + jiffies;
++	while (true) {
++		data = RREG32(sdma_rlc_reg_offset + mmSDMA0_RLC0_CONTEXT_STATUS);
++		if (checked && data == U32_MAX)
++			return -EIO;
++		if (data & SDMA0_RLC0_CONTEXT_STATUS__IDLE_MASK)
++			break;
++		if (time_after(jiffies, end_jiffies)) {
++			pr_err("SDMA RLC not idle in %s\n", __func__);
++			return -ETIME;
++		}
++		usleep_range(500, 1000);
++	}
++
++	data = REG_SET_FIELD(m->sdmax_rlcx_doorbell, SDMA0_RLC0_DOORBELL,
++			     ENABLE, 1);
++	if (!checked)
++		WREG32(sdma_rlc_reg_offset + mmSDMA0_RLC0_DOORBELL, data);
++	WREG32(sdma_rlc_reg_offset + mmSDMA0_RLC0_RB_RPTR,
++				m->sdmax_rlcx_rb_rptr);
++
++	if (read_user_wptr(mm, wptr, data))
++		WREG32(sdma_rlc_reg_offset + mmSDMA0_RLC0_RB_WPTR, data);
++	else
++		WREG32(sdma_rlc_reg_offset + mmSDMA0_RLC0_RB_WPTR,
++		       m->sdmax_rlcx_rb_rptr);
++
++	WREG32(sdma_rlc_reg_offset + mmSDMA0_RLC0_VIRTUAL_ADDR,
++				m->sdmax_rlcx_virtual_addr);
++	WREG32(sdma_rlc_reg_offset + mmSDMA0_RLC0_RB_BASE, m->sdmax_rlcx_rb_base);
++	WREG32(sdma_rlc_reg_offset + mmSDMA0_RLC0_RB_BASE_HI,
++			m->sdmax_rlcx_rb_base_hi);
++	WREG32(sdma_rlc_reg_offset + mmSDMA0_RLC0_RB_RPTR_ADDR_LO,
++			m->sdmax_rlcx_rb_rptr_addr_lo);
++	WREG32(sdma_rlc_reg_offset + mmSDMA0_RLC0_RB_RPTR_ADDR_HI,
++			m->sdmax_rlcx_rb_rptr_addr_hi);
++
++	if (checked) {
++		ret = vi_rlc_control(adev, sdma_rlc_reg_offset,
++			mmSDMA0_RLC0_IB_CNTL, SDMA0_RLC0_IB_CNTL__IB_ENABLE_MASK,
++			m->sdmax_rlcx_ib_cntl);
++		if (ret)
++			return ret;
++	}
++	data = REG_SET_FIELD(m->sdmax_rlcx_rb_cntl, SDMA0_RLC0_RB_CNTL,
++			     RB_ENABLE, 1);
++	WREG32(sdma_rlc_reg_offset + mmSDMA0_RLC0_RB_CNTL, data);
++
++	if (checked) {
++		u32 sample = RREG32(sdma_rlc_reg_offset + mmSDMA0_RLC0_RB_CNTL);
++		u32 mask = SDMA0_RLC0_RB_CNTL__RB_ENABLE_MASK |
++			SDMA0_RLC0_RB_CNTL__RPTR_WRITEBACK_ENABLE_MASK |
++			SDMA0_RLC0_RB_CNTL__RB_VMID_MASK;
++
++		if (sample == U32_MAX || (sample & mask) != (data & mask))
++			goto failed;
++		data = REG_SET_FIELD(m->sdmax_rlcx_doorbell,
++				     SDMA0_RLC0_DOORBELL, ENABLE, 1);
++		ret = vi_rlc_control(adev, sdma_rlc_reg_offset,
++			mmSDMA0_RLC0_DOORBELL,
++			SDMA0_RLC0_DOORBELL__OFFSET_MASK | SDMA0_RLC0_DOORBELL__ENABLE_MASK,
++			data);
++		if (ret)
++			goto failed;
++	}
++	return 0;
++failed:
++	/* Do not report success or reuse after partial publication. */
++	vi_rlc_disable_publication(adev, sdma_rlc_reg_offset);
++	return -EIO;
++}
+ 
+ static int kgd_hqd_sdma_dump(struct amdgpu_device *adev,
+ 			     uint32_t engine_id, uint32_t queue_id,
+@@ -492,41 +572,73 @@
+ 	return 0;
+ }
+ 
+-static int kgd_hqd_sdma_destroy(struct amdgpu_device *adev, void *mqd,
+-				unsigned int utimeout)
+-{
+-	struct vi_sdma_mqd *m;
+-	uint32_t sdma_rlc_reg_offset;
+-	uint32_t temp;
+-	unsigned long end_jiffies = (utimeout * HZ / 1000) + jiffies;
+-
+-	m = get_sdma_mqd(mqd);
+-	sdma_rlc_reg_offset = get_sdma_rlc_reg_offset(m);
+-
+-	temp = RREG32(sdma_rlc_reg_offset + mmSDMA0_RLC0_RB_CNTL);
+-	temp = temp & ~SDMA0_RLC0_RB_CNTL__RB_ENABLE_MASK;
+-	WREG32(sdma_rlc_reg_offset + mmSDMA0_RLC0_RB_CNTL, temp);
+-
+-	while (true) {
+-		temp = RREG32(sdma_rlc_reg_offset + mmSDMA0_RLC0_CONTEXT_STATUS);
+-		if (temp & SDMA0_RLC0_CONTEXT_STATUS__IDLE_MASK)
+-			break;
+-		if (time_after(jiffies, end_jiffies)) {
+-			pr_err("SDMA RLC not idle in %s\n", __func__);
+-			return -ETIME;
+-		}
+-		usleep_range(500, 1000);
+-	}
+-
+-	WREG32(sdma_rlc_reg_offset + mmSDMA0_RLC0_DOORBELL, 0);
+-	WREG32(sdma_rlc_reg_offset + mmSDMA0_RLC0_RB_CNTL,
+-		RREG32(sdma_rlc_reg_offset + mmSDMA0_RLC0_RB_CNTL) |
+-		SDMA0_RLC0_RB_CNTL__RB_ENABLE_MASK);
+-
+-	m->sdmax_rlcx_rb_rptr = RREG32(sdma_rlc_reg_offset + mmSDMA0_RLC0_RB_RPTR);
+-
+-	return 0;
+-}
++static int kgd_hqd_sdma_destroy(struct amdgpu_device *adev, void *mqd,
++				unsigned int utimeout)
++{
++	struct vi_sdma_mqd *m;
++	uint32_t sdma_rlc_reg_offset;
++	uint32_t temp;
++	bool checked = vi_rlc_checked_queue(adev);
++	int ret;
++	unsigned long end_jiffies = (utimeout * HZ / 1000) + jiffies;
++
++	m = get_sdma_mqd(mqd);
++	if (checked && (m->sdma_engine_id >= 2 || m->sdma_queue_id >= 2))
++		return -EINVAL;
++	sdma_rlc_reg_offset = get_sdma_rlc_reg_offset(m);
++	if (checked) {
++		ret = vi_rlc_disable_publication(adev, sdma_rlc_reg_offset);
++		if (ret)
++			return ret;
++	}
++
++	temp = RREG32(sdma_rlc_reg_offset + mmSDMA0_RLC0_RB_CNTL);
++	if (checked && temp == U32_MAX)
++		return -EIO;
++	temp = temp & ~SDMA0_RLC0_RB_CNTL__RB_ENABLE_MASK;
++	WREG32(sdma_rlc_reg_offset + mmSDMA0_RLC0_RB_CNTL, temp);
++
++	while (true) {
++		temp = RREG32(sdma_rlc_reg_offset + mmSDMA0_RLC0_CONTEXT_STATUS);
++		if (checked && temp == U32_MAX)
++			return -EIO;
++		if (temp & SDMA0_RLC0_CONTEXT_STATUS__IDLE_MASK)
++			break;
++		if (time_after(jiffies, end_jiffies)) {
++			pr_err("SDMA RLC not idle in %s\n", __func__);
++			return -ETIME;
++		}
++		usleep_range(500, 1000);
++	}
++
++	if (checked) {
++		u32 ib = RREG32(sdma_rlc_reg_offset + mmSDMA0_RLC0_IB_CNTL);
++		u32 rptr = RREG32(sdma_rlc_reg_offset + mmSDMA0_RLC0_RB_RPTR);
++
++		if (ib == U32_MAX || rptr == U32_MAX)
++			return -EIO;
++		m->sdmax_rlcx_ib_cntl = ib & SDMA0_RLC0_IB_CNTL__IB_ENABLE_MASK;
++		m->sdmax_rlcx_rb_rptr = rptr;
++		ret = vi_rlc_control(adev, sdma_rlc_reg_offset,
++			mmSDMA0_RLC0_IB_CNTL, SDMA0_RLC0_IB_CNTL__IB_ENABLE_MASK, 0);
++		if (ret)
++			return ret;
++		/* Never re-enable RB after the stop. */
++		return vi_rlc_control(adev, sdma_rlc_reg_offset,
++			mmSDMA0_RLC0_RB_CNTL,
++			SDMA0_RLC0_RB_CNTL__RB_ENABLE_MASK |
++			SDMA0_RLC0_RB_CNTL__RPTR_WRITEBACK_ENABLE_MASK, 0);
++	}
++
++	WREG32(sdma_rlc_reg_offset + mmSDMA0_RLC0_DOORBELL, 0);
++	WREG32(sdma_rlc_reg_offset + mmSDMA0_RLC0_RB_CNTL,
++		RREG32(sdma_rlc_reg_offset + mmSDMA0_RLC0_RB_CNTL) |
++		SDMA0_RLC0_RB_CNTL__RB_ENABLE_MASK);
++
++	m->sdmax_rlcx_rb_rptr = RREG32(sdma_rlc_reg_offset + mmSDMA0_RLC0_RB_RPTR);
++
++	return 0;
++}
+ 
+ static bool get_atc_vmid_pasid_mapping_info(struct amdgpu_device *adev,
+ 					uint8_t vmid, uint16_t *p_pasid)

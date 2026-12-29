@@ -1,0 +1,155 @@
+{
+  "schema": "gfx803.lila.step63-replay-operator-report.v1",
+  "evidence_class": "operator supplied summaries; raw witness and log remain local",
+  "source_head": "99713001596a4b3826e7b618781f910a2946fa21",
+  "boot_id": "cd8b3386-aedc-4f8b-bbf8-044cf7f61428",
+  "kernel": "7.3.7-2-cachyos-bore",
+  "plan_sha256": "59602816c66cd7ec4234e54638a248bc42d058439b5213d70cb41117393090d6",
+  "archive": {
+    "audit_sha256": "38bf6512b0c039da40e50d32137746fbcd848e35e435e0008a5dfc5614856904",
+    "state_sha256": "133eaceaecfbf6dcd7e31f1d505d0a90d8d513bebe777ce6f42da9a38243e5bd",
+    "supervisor_latch_sha256": "1a725c91a1c853e03b3a1a9e5dcfbeee3e41adb7a0478e327104cac563eb216b"
+  },
+  "prepare": {
+    "task": 10206,
+    "admission_passed": true,
+    "cpu_readiness_passed": true,
+    "gpu_children_started": 0
+  },
+  "run": {
+    "task": 10214,
+    "step": 63,
+    "pid": 9760,
+    "exit_returncode": 1,
+    "lease_status": "blocked",
+    "kernel_fault_lines": []
+  },
+  "witness": {
+    "path": "/var/tmp/persistent-59602816c66cd7ec/uninterrupted.failed-baseline-host.pt",
+    "bytes": 171634415,
+    "sha256": "19ca45161e1d34982f1913ffb10bb224e2c9e34c1f38f79d1be840e8d52eddf0",
+    "model_sha256": "54d1aec680870571dc3c0c48375a3f8603cd23eee2461b19e803eaa41c7a4931",
+    "bank_hashes_exact": true,
+    "cached_host_bank_differences": [],
+    "literal_cpu_bank_differences": [],
+    "source_objective": 4.639681816101074,
+    "native_objective": 4.639627869765732,
+    "source_ce": 4.634023666381836,
+    "native_ce": 4.633969791174408,
+    "source_targets": 4032,
+    "native_targets": 4032,
+    "layer8": {
+      "route_sites": 0,
+      "sign_sites": 2,
+      "aligned_sign_changed_on_same_set": 2,
+      "first": {
+        "row": 30,
+        "site": 20,
+        "ids": [
+          3,
+          0
+        ],
+        "source_signs": [
+          -1,
+          1
+        ],
+        "native_signs": [
+          -1,
+          -1
+        ],
+        "native_router_gap": 0.186798
+      }
+    },
+    "layer9": {
+      "route_sites": 1,
+      "sign_sites": 1,
+      "order_only": 1,
+      "aligned_sign_changed_on_same_set": 1,
+      "first": {
+        "row": 30,
+        "site": 21,
+        "source_ids": [
+          3,
+          0
+        ],
+        "native_ids": [
+          0,
+          3
+        ],
+        "source_signs": [
+          -1,
+          -1
+        ],
+        "native_signs": [
+          -1,
+          -1
+        ],
+        "native_router_gap": 0.011414
+      },
+      "note": "Reported first site's identical signs do not itself explain aggregate sign mismatch; inspect complete arrays."
+    }
+  },
+  "cause_scope": "Earliest observed discrete orientation mismatch layer8; actual upstream recurrent operands and orientation score not captured. Host hash consistency is not physical readback.",
+  "next": {
+    "cpu_orientation_audit_commit": "81d28cc5c3fa3376309a5f9292ba59ef5370dbf5",
+    "executed": false,
+    "gpu_retry_authorized": false,
+    "selective_precision_reference": {
+      "head": "63fad05fbbb2fc3a09886277e1b810c6e5be22bc",
+      "blob": "5f025ef7780581142b94998366151d1cff55a41c",
+      "local_reference_checks": 3131,
+      "normal_and_optimized_passed": true,
+      "integrated_runtime_tested": false
+    }
+  },
+  "physical_retirement_certified": false,
+  "cpu_orientation_audit": {
+    "evidence_class": "operator-reported CPU audit, actual local tensors/receipt not independently retrieved",
+    "task": 10226,
+    "source_head": "81d28cc5c3fa3376309a5f9292ba59ef5370dbf5",
+    "passed": true,
+    "cpu_hip_ids_exact_all_12_layers": true,
+    "cpu_hip_signs_exact_all_12_layers": true,
+    "cpu_objective": 4.639681816101074,
+    "cpu_ce": 4.634023666381836,
+    "first_observed_discrepancy": {
+      "layer": 8,
+      "row": 30,
+      "site": 20,
+      "expert": 0,
+      "cpu_score": 1.1920928955078125e-7,
+      "cpu_exact_dot": 1.3472557496268384e-7,
+      "sum_abs_products": 4.701479,
+      "conditional_roundoff_bound": 0.00043047,
+      "strict_sign_margin": false
+    },
+    "subsequent_observations": [
+      {
+        "layer": 8,
+        "row": 30,
+        "site": 21,
+        "sign_discrepancy": true,
+        "strict_margin_on_cpu_operands_reported": true
+      },
+      {
+        "layer": 9,
+        "row": 30,
+        "site": 21,
+        "order_transposition": true,
+        "sign_discrepancy": false
+      },
+      {
+        "layer": 9,
+        "row": 30,
+        "site": 22,
+        "sign_discrepancy": true,
+        "strict_margin_on_cpu_operands_reported": true
+      }
+    ],
+    "actual_hip_native_operands_captured": false,
+    "physical_root_cause_proved": false,
+    "gpu_executed": false,
+    "lease_modified": false
+  },
+  "utilization_scope": "Screenshot was taken after execution; no workload utilization inference. Hardware capabilities only."
+}

@@ -1,0 +1,122 @@
+{
+  "schema": "gfx803.lila.stability5m-partial-operator-report.v1",
+  "evidence_class": "operator report; raw local artifacts not independently retrieved",
+  "source_head": "055565a555f4017b0bb6499cecb813707f3a7d1e",
+  "boot_id": "84a41ff2-4eab-4a01-8df0-8360affdc1fc",
+  "plan_sha256": "0d2770e541458e0bacc1df66eda1234c3fd7490fe2e3c1d4af2794c9d2397e69",
+  "prepare": {
+    "task": 10173,
+    "passed": true
+  },
+  "run": {
+    "task": 10177,
+    "planned_updates": 88,
+    "completed_updates": 54,
+    "completed_step_range": [
+      9,
+      62
+    ],
+    "target_tokens": 217728,
+    "vulkan_submissions_reported": 7566,
+    "max_submit_seconds_reported": 0.04945,
+    "hip_peak_mib_range_reported": [
+      349.8,
+      417.6
+    ],
+    "hip_peak_reserved_bytes_reported": 578813952,
+    "first_refusal_step": 63,
+    "first_refusal": "exact registered baseline and committed banks",
+    "failed_predicate": "unknown",
+    "vulkan_handles_close_returned_reported": true,
+    "kernel_fault_lines": [],
+    "kernel_rows": 0,
+    "lease_status": "blocked",
+    "exit_returncode": 1,
+    "error_type": "ValueError",
+    "hip_pid": 519248,
+    "native_pid": 519582,
+    "leader_reaped": true,
+    "group_absent": true,
+    "terminal_checkpoint_published": false,
+    "stability_full_horizon_passed": false,
+    "physical_retirement_certified": false
+  },
+  "next": {
+    "offline_audit_commit": "7c00da154ede38b9888756bd58c344b86085f857",
+    "diagnostic_pr": 13,
+    "diagnostic_head": "99713001596a4b3826e7b618781f910a2946fa21",
+    "source_sealed": true,
+    "integrated_cpu_tests_executed": false,
+    "gpu_retry_authorized": false,
+    "failure_only_cpu_witness": true,
+    "failure_witness_max_bytes": 268435456,
+    "cpu_regression_operator": {
+      "task": 10197,
+      "source_head": "7c4913d242167cdcaf44358c92105355330596d6",
+      "tests": 49,
+      "passed": 49,
+      "seconds": 0.704,
+      "gpu_executed": false,
+      "lease_modified": false
+    },
+    "supervisor_latch": {
+      "present": true,
+      "name": "supervisor-fault-882255f2764c43458b212149b0ed47bb.json",
+      "bytes_independently_retrieved": false
+    },
+    "fresh_cold_boot_required": true
+  },
+  "lease_modified": false,
+  "offline_audit": {
+    "evidence_class": "operator-reported audit output; raw local logs not retrieved",
+    "log_sha256": "c099f09cb30b6c0036034508e4fd79747ada3ab5f2c9694ab0509a680608a326",
+    "lease_sha256": "133eaceaecfbf6dcd7e31f1d505d0a90d8d513bebe777ce6f42da9a38243e5bd",
+    "completed_updates": 54,
+    "prefix_charged_seconds": 198.069,
+    "setup_seconds": 13.667,
+    "active_learning_seconds_rounded": 184.402,
+    "resident_tokens_per_second_derived": 1180.724720990011,
+    "completed_native_evaluations": 112,
+    "incomplete_native_evaluation": false,
+    "max_logged_segment_fence_seconds": 0.049447,
+    "final_evaluation": {
+      "span_id": 8331,
+      "segments": 113,
+      "segment_range": [
+        0,
+        112
+      ],
+      "outcome": "end",
+      "max_segment_fence_seconds": 0.027477
+    },
+    "last_updates": [
+      {
+        "step": 59,
+        "accepted": true,
+        "parameter": "head.weight",
+        "seconds": 3.058
+      },
+      {
+        "step": 60,
+        "accepted": false,
+        "parameter": "blocks.11.moe.c3_residual_weight",
+        "seconds": 3.131
+      },
+      {
+        "step": 61,
+        "accepted": true,
+        "parameter": "head.weight",
+        "seconds": 3.152
+      },
+      {
+        "step": 62,
+        "accepted": false,
+        "parameter": "blocks.11.even_student.final.weight",
+        "seconds": 3.045
+      }
+    ],
+    "failed_conjunct": "unknown",
+    "gpu_executed": false,
+    "lease_modified": false
+  }
+}

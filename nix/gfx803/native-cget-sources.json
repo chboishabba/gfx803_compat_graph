@@ -1,0 +1,108 @@
+{
+  "schema": "gfx803.cget-source-candidate.v1",
+  "scope": "prospective direct input owners, not historical cget resolution or complete transitive closure",
+  "git_sources": {
+    "recipes": {
+      "repo": "ROCm/rocm-recipes",
+      "rev": "d7827046100ac0ed8167e16c53999baa126e760d",
+      "fetchSubmodules": false
+    },
+    "rbuild": {
+      "repo": "ROCm/rbuild",
+      "rev": "ccb5037a5f00bf2382bcb1a92b31cc2a5b82e1ec",
+      "fetchSubmodules": false
+    },
+    "zstd": {
+      "repo": "meta/zstd",
+      "rev": "b706286adbba780006a47ef92df0ad7a785666b6",
+      "fetchSubmodules": false
+    },
+    "miopenJson": {
+      "repo": "nlohmann/json",
+      "rev": "bc889afb4c5bf1c0d8ee29ef35eaaf4c8bef8a5d",
+      "fetchSubmodules": false
+    },
+    "functionalPlus": {
+      "repo": "ROCm/FunctionalPlus",
+      "rev": "f61b4769a7e3a3ac54c123a49fced3405969c72d",
+      "fetchSubmodules": false
+    },
+    "miopenEigen": {
+      "repo": "ROCm/eigen",
+      "rev": "3147391d946bb4b6c68edd901f2add6ac1f31f8c",
+      "fetchSubmodules": false
+    },
+    "frugallyDeep": {
+      "repo": "ROCm/frugally-deep",
+      "rev": "38c52448b1a4996b3e0e435a877d02441098b1dd",
+      "fetchSubmodules": false
+    },
+    "googletest": {
+      "repo": "google/googletest",
+      "rev": "f8d7d77c06936315286eb55f8de22cd23c188571",
+      "fetchSubmodules": false
+    },
+    "abseil": {
+      "repo": "abseil/abseil-cpp",
+      "rev": "bc257a88f7c1939f24e0379f14a3589e926c950c",
+      "fetchSubmodules": false
+    },
+    "protobuf": {
+      "repo": "protocolbuffers/protobuf",
+      "rev": "d295af5c3002c08e1bfd9d7f9e175d0a4d015f1e",
+      "fetchSubmodules": true
+    },
+    "migraphxJson": {
+      "repo": "nlohmann/json",
+      "rev": "e7452d87783fbf6e9d320d515675e26dfd1271c5",
+      "fetchSubmodules": false
+    },
+    "pybind11": {
+      "repo": "pybind/pybind11",
+      "rev": "3e9dfa2866941655c56877882565e7577de6fc7b",
+      "fetchSubmodules": false
+    },
+    "msgpack": {
+      "repo": "msgpack/msgpack-c",
+      "rev": "6e7deb809120881634b3ca895e66b2a946084f34",
+      "fetchSubmodules": false
+    },
+    "migraphxRocmCmake": {
+      "repo": "ROCm/rocm-cmake",
+      "rev": "6a7c5b73b8882c74f8f7060e2633f230dabb7b63",
+      "fetchSubmodules": false
+    }
+  },
+  "source_provenance": {
+    "miopen_requirements": "226e32915316539e0831c8969a62cc6886b130c8",
+    "migraphx_requirements": "341c0339849764637208b6502b594b239132b358",
+    "migraphx_rbuild_ini": "1658a8302cde849b29f3d1f92c3d0df1c042fc0e",
+    "notes": [
+      "MIOpen fixes the recipes revision explicitly; MIGraphX rbuild main uses unpinned ROCm/rocm-recipes; observed catalog tip equals MIOpen pin on 15 December.",
+      "facebook/zstd moved to meta/zstd; google/protobuf moved to protocolbuffers/protobuf. Original requirement spellings retained in the owner inventories.",
+      "rbuild source observed at current master, not inferred historical installation. Its cget>=0.2.0/future constraints remain unresolved. Protobuf recursive submodules are an explicit prospective acquisition choice."
+    ]
+  },
+  "archives": {
+    "bzip2": {
+      "url": "https://sourceware.org/pub/bzip2/bzip2-1.0.8.tar.gz",
+      "sha256": "ab5a03176ee106d3f0fa90e381da478ddae405918153cca248e682cd0c4a2269",
+      "recipe": "recipes/bzip2/1.0.8/build.cmake",
+      "recipe_blob": "7b3f5e2b7ac7a90e765ae64cc120a41fa6cfb65f",
+      "package_blob": "0700df2f1ef2007fff546e406d34c16d89fdccd7"
+    },
+    "sqlite": {
+      "url": "https://www.sqlite.org/2025/sqlite-autoconf-3500400.tar.gz",
+      "sha256": "a3db587a1b92ee5ddac2f66b3edb41b26f9c867275782d46c3a088977d6a5b18",
+      "recipe": "recipes/sqlite3/3.50.4/build.cmake",
+      "recipe_blob": "4fab5a89b2143af9dba8e928e9cc813ed3fd7e6c",
+      "package_blob": "7c23953763789ca2fdfda68cfd62f35f67f2d232"
+    },
+    "migraphxEigen": {
+      "url": "https://gitlab.com/libeigen/eigen/-/archive/5.0.1/eigen-5.0.1.tar.gz",
+      "sha256": null,
+      "reason": "Original requirement has no hash; acquire actual archive bytes before use."
+    }
+  },
+  "acquisition_complete": false
+}

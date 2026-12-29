@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "source_repo": "chboishabba/LeechTransformer",
+  "source_ref": "aa15fe5197c9f6e1056daa57c538b865bddea86b",
+  "source_path": "docs/receipts/x369_gate_f_5012be2a_20261205/",
+  "source_blobs": {
+    "kernel": "9f2d721d9e13a3d37971861cde62b23be190ab39",
+    "stage_trace": "e7aacadd8e32d7871153d2eefddad799ff300802",
+    "core_metadata": "53dc65608e1e40905d9218fbf6fd7cccef185500",
+    "capture_metadata": "a9d185cf56d078caa625a98363e89f567cdf5dde"
+  },
+  "boot_id": "c8aac9e2f33f4771850bb8d88f9df998",
+  "pid": 2555379,
+  "child_identity_ns": 569653525175570,
+  "first_qcm_journal_us": 569671594020,
+  "reset_success_journal_us": 569672230032,
+  "first_postreset_vm_fault_journal_us": 569679090807,
+  "journal_rows": 79,
+  "soft_recovered_gfx_count": 8,
+  "first_logged_failure": "amdgpu 0000:01:00.0: qcm fence wait loop timeout expired",
+  "post_reset_fault": "amdgpu 0000:01:00.0: VM fault (0x04, vmid 6, pasid 1610) at page 0, read from 'TC4' (0x54433400) (72)",
+  "prior_incident_same_boot": true,
+  "full_host_samples_available": false,
+  "root_cause": "unresolved"
+}

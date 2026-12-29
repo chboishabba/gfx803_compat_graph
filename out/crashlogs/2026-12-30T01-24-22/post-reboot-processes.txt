@@ -1,0 +1,553 @@
+USER         PID    PPID     ELAPSED STAT CMD
+root           2       0       08:15 S    [kthreadd]
+root           3       2       08:15 S     \_ [pool_workqueue_release]
+root           4       2       08:15 I<    \_ [kworker/R-rcu_gp]
+root           5       2       08:15 I<    \_ [kworker/R-sync_wq]
+root           6       2       08:15 I<    \_ [kworker/R-kvfree_rcu_reclaim]
+root           7       2       08:15 I<    \_ [kworker/R-slub_flushwq]
+root           8       2       08:15 I<    \_ [kworker/R-netns]
+root           9       2       08:15 I<    \_ [kworker/R-quota_events_unbound]
+root          10       2       08:15 I     \_ [kworker/0:0-events]
+root          11       2       08:15 I     \_ [kworker/0:1-cgroup_release]
+root          12       2       08:15 I<    \_ [kworker/0:0H-kblockd]
+root          13       2       08:15 I     \_ [kworker/u32:0-rpciod]
+root          14       2       08:15 I     \_ [kworker/u32:1-rpciod]
+root          15       2       08:15 I<    \_ [kworker/R-mm_percpu_wq]
+root          16       2       08:15 S     \_ [ksoftirqd/0]
+root          17       2       08:15 I     \_ [rcu_preempt]
+root          18       2       08:15 S     \_ [rcub/0]
+root          19       2       08:15 S     \_ [rcu_exp_par_gp_kthread_worker/0]
+root          20       2       08:15 S     \_ [rcu_exp_gp_kthread_worker]
+root          21       2       08:15 S     \_ [migration/0]
+root          22       2       08:15 S     \_ [kprobe-optimizer]
+root          23       2       08:15 S     \_ [idle_inject/0]
+root          24       2       08:15 S     \_ [cpuhp/0]
+root          25       2       08:15 S     \_ [cpuhp/1]
+root          26       2       08:15 S     \_ [idle_inject/1]
+root          27       2       08:15 S     \_ [migration/1]
+root          28       2       08:15 S     \_ [ksoftirqd/1]
+root          29       2       08:15 I     \_ [kworker/1:0-events]
+root          30       2       08:15 I<    \_ [kworker/1:0H-kblockd]
+root          31       2       08:15 S     \_ [cpuhp/2]
+root          32       2       08:15 S     \_ [idle_inject/2]
+root          33       2       08:15 S     \_ [migration/2]
+root          34       2       08:15 S     \_ [ksoftirqd/2]
+root          36       2       08:15 I<    \_ [kworker/2:0H-kblockd]
+root          37       2       08:15 S     \_ [cpuhp/3]
+root          38       2       08:15 S     \_ [idle_inject/3]
+root          39       2       08:15 S     \_ [migration/3]
+root          40       2       08:15 S     \_ [ksoftirqd/3]
+root          41       2       08:15 I     \_ [kworker/3:0-events]
+root          42       2       08:15 I<    \_ [kworker/3:0H-kblockd]
+root          43       2       08:15 S     \_ [cpuhp/4]
+root          44       2       08:15 S     \_ [idle_inject/4]
+root          45       2       08:15 S     \_ [migration/4]
+root          46       2       08:15 S     \_ [ksoftirqd/4]
+root          47       2       08:15 I     \_ [kworker/4:0-events]
+root          48       2       08:15 I<    \_ [kworker/4:0H-kblockd]
+root          49       2       08:15 S     \_ [cpuhp/5]
+root          50       2       08:15 S     \_ [idle_inject/5]
+root          51       2       08:15 S     \_ [migration/5]
+root          52       2       08:15 S     \_ [ksoftirqd/5]
+root          54       2       08:15 I<    \_ [kworker/5:0H-kblockd]
+root          55       2       08:15 S     \_ [cpuhp/6]
+root          56       2       08:15 S     \_ [idle_inject/6]
+root          57       2       08:15 S     \_ [migration/6]
+root          58       2       08:15 S     \_ [ksoftirqd/6]
+root          59       2       08:15 I     \_ [kworker/6:0-events]
+root          60       2       08:15 I<    \_ [kworker/6:0H-kblockd]
+root          61       2       08:15 S     \_ [cpuhp/7]
+root          62       2       08:15 S     \_ [idle_inject/7]
+root          63       2       08:15 S     \_ [migration/7]
+root          64       2       08:15 S     \_ [ksoftirqd/7]
+root          65       2       08:15 I     \_ [kworker/7:0-events]
+root          66       2       08:15 I<    \_ [kworker/7:0H-kblockd]
+root          67       2       08:15 S     \_ [kdevtmpfs]
+root          68       2       08:15 I<    \_ [kworker/R-inet_frag_wq]
+root          69       2       08:15 I     \_ [rcu_tasks_kthread]
+root          70       2       08:15 I     \_ [rcu_tasks_rude_kthread]
+root          71       2       08:15 S     \_ [kauditd]
+root          72       2       08:15 S     \_ [khungtaskd]
+root          73       2       08:15 S     \_ [oom_reaper]
+root          74       2       08:15 I     \_ [kworker/u32:2-rpciod]
+root          75       2       08:15 I<    \_ [kworker/R-writeback]
+root          76       2       08:15 S     \_ [kcompactd0]
+root          77       2       08:15 SN    \_ [ksmd]
+root          78       2       08:15 SN    \_ [khugepaged]
+root          79       2       08:15 I<    \_ [kworker/R-bio_complete]
+root          80       2       08:15 I<    \_ [kworker/R-kblockd]
+root          81       2       08:15 I<    \_ [kworker/R-blkcg_punt_bio]
+root          82       2       08:15 I<    \_ [kworker/R-kintegrityd]
+root          83       2       08:15 S     \_ [irq/9-acpi]
+root          84       2       08:15 I     \_ [kworker/4:1-mm_percpu_wq]
+root          85       2       08:15 I<    \_ [kworker/R-tpm_dev_wq]
+root          86       2       08:15 I<    \_ [kworker/R-ata_sff]
+root          87       2       08:15 I<    \_ [kworker/R-edac-poller]
+root          88       2       08:15 I<    \_ [kworker/R-devfreq_wq]
+root          89       2       08:15 S     \_ [watchdogd]
+root          90       2       08:15 I     \_ [kworker/2:1-events]
+root          91       2       08:15 I     \_ [kworker/3:1-events]
+root          93       2       08:15 S     \_ [kswapd0]
+root          94       2       08:15 I     \_ [kworker/1:1-events]
+root          95       2       08:15 I     \_ [kworker/5:1-events]
+root          96       2       08:15 I<    \_ [kworker/R-kthrotld]
+root          97       2       08:15 I<    \_ [kworker/R-acpi_thermal_pm]
+root         100       2       08:15 S     \_ [scsi_eh_0]
+root         101       2       08:15 I<    \_ [kworker/R-scsi_tmf_0]
+root         102       2       08:15 S     \_ [scsi_eh_1]
+root         103       2       08:15 I<    \_ [kworker/R-scsi_tmf_1]
+root         104       2       08:15 S     \_ [scsi_eh_2]
+root         105       2       08:15 I<    \_ [kworker/R-scsi_tmf_2]
+root         106       2       08:15 S     \_ [scsi_eh_3]
+root         107       2       08:15 I<    \_ [kworker/R-scsi_tmf_3]
+root         108       2       08:15 S     \_ [scsi_eh_4]
+root         109       2       08:15 I<    \_ [kworker/R-scsi_tmf_4]
+root         110       2       08:15 S     \_ [scsi_eh_5]
+root         111       2       08:15 I<    \_ [kworker/R-scsi_tmf_5]
+root         112       2       08:15 I     \_ [kworker/u32:3-rpciod]
+root         113       2       08:15 I     \_ [kworker/u32:4-rpciod]
+root         114       2       08:15 I     \_ [kworker/u32:5-events_unbound]
+root         115       2       08:15 I     \_ [kworker/u32:6-gfx]
+root         116       2       08:15 I     \_ [kworker/u32:7-rpciod]
+root         117       2       08:15 I     \_ [kworker/u32:8-gfx]
+root         118       2       08:15 I     \_ [kworker/u32:9-rpciod]
+root         119       2       08:15 I     \_ [kworker/u32:10-rpciod]
+root         120       2       08:15 I<    \_ [kworker/R-mld]
+root         121       2       08:15 I<    \_ [kworker/R-ipv6_addrconf]
+root         122       2       08:15 I<    \_ [kworker/R-kstrp]
+root         123       2       08:15 I     \_ [kworker/6:1-events]
+root         128       2       08:15 I<    \_ [kworker/R-zswap-shrink]
+root         129       2       08:15 I<    \_ [kworker/u33:0-ttm]
+root         192       2       08:14 I<    \_ [kworker/R-nvme-wq]
+root         193       2       08:14 I<    \_ [kworker/R-nvme-reset-wq]
+root         194       2       08:14 I<    \_ [kworker/R-nvme-delete-wq]
+root         195       2       08:14 I<    \_ [kworker/R-nvme-auth-wq]
+root         197       2       08:14 I<    \_ [kworker/6:1H-kblockd]
+root         203       2       08:14 S<    \_ [spl_system_task]
+root         204       2       08:14 S<    \_ [spl_delay_taskq]
+root         205       2       08:14 S<    \_ [spl_dynamic_tas]
+root         206       2       08:14 S<    \_ [spl_kmem_cache]
+root         207       2       08:14 S<    \_ [zvol_tq-0]
+root         208       2       08:14 S<    \_ [zvol_tq-1]
+root         209       2       08:14 S     \_ [arc_prune]
+root         210       2       08:14 S     \_ [arc_evict]
+root         211       2       08:14 S     \_ [arc_evict]
+root         212       2       08:14 S     \_ [arc_evict]
+root         213       2       08:14 S     \_ [arc_flush]
+root         214       2       08:14 S     \_ [arc_evict]
+root         215       2       08:14 SN    \_ [arc_reap]
+root         216       2       08:14 S     \_ [dbu_evict]
+root         217       2       08:14 SN    \_ [dbuf_evict]
+root         218       2       08:14 SN    \_ [z_vdev_file]
+root         219       2       08:14 S     \_ [l2arc_feed]
+root         221       2       08:10 I<    \_ [kworker/R-amdgpu-reset-dev]
+root         222       2       08:10 I<    \_ [kworker/R-ttm]
+root         223       2       08:10 I     \_ [kworker/5:2-events]
+root         224       2       08:10 I<    \_ [kworker/R-amdgpu_dm_hpd_rx_offload_wq]
+root         225       2       08:10 I<    \_ [kworker/R-amdgpu_dm_hpd_rx_offload_wq]
+root         226       2       08:10 I<    \_ [kworker/R-amdgpu_dm_hpd_rx_offload_wq]
+root         227       2       08:10 I<    \_ [kworker/R-amdgpu_dm_hpd_rx_offload_wq]
+root         228       2       08:10 I<    \_ [kworker/R-amdgpu_dm_hpd_rx_offload_wq]
+root         229       2       08:10 I<    \_ [kworker/R-dm_vblank_control_workqueue]
+root         230       2       08:10 I<    \_ [kworker/R-hdmi_frl_status_polling_wq]
+root         231       2       08:10 S     \_ [card1-crtc0]
+root         232       2       08:10 S     \_ [card1-crtc1]
+root         233       2       08:10 S     \_ [card1-crtc2]
+root         234       2       08:10 S     \_ [card1-crtc3]
+root         235       2       08:10 S     \_ [card1-crtc4]
+root         236       2       08:10 S     \_ [card1-crtc5]
+root         237       2       08:10 I<    \_ [kworker/R-gfx]
+root         238       2       08:10 I<    \_ [kworker/R-comp_1.0.0]
+root         239       2       08:10 I<    \_ [kworker/R-comp_1.1.0]
+root         240       2       08:10 I<    \_ [kworker/R-comp_1.2.0]
+root         241       2       08:10 I<    \_ [kworker/R-comp_1.3.0]
+root         242       2       08:10 I<    \_ [kworker/R-comp_1.0.1]
+root         243       2       08:10 I<    \_ [kworker/R-comp_1.1.1]
+root         244       2       08:10 I<    \_ [kworker/R-comp_1.2.1]
+root         245       2       08:10 I<    \_ [kworker/R-comp_1.3.1]
+root         246       2       08:10 I<    \_ [kworker/R-sdma0]
+root         247       2       08:10 I<    \_ [kworker/R-sdma1]
+root         248       2       08:10 I<    \_ [kworker/R-uvd]
+root         249       2       08:10 I<    \_ [kworker/R-uvd_enc0]
+root         250       2       08:10 I<    \_ [kworker/R-uvd_enc1]
+root         251       2       08:10 I<    \_ [kworker/R-vce0]
+root         252       2       08:10 I<    \_ [kworker/R-vce1]
+root         253       2       08:10 I<    \_ [kworker/R-vce2]
+root         277       2       08:10 I<    \_ [kworker/u33:1-ttm]
+root         293       2       08:10 I<    \_ [kworker/5:1H-kblockd]
+root         350       2       08:09 I<    \_ [kworker/3:1H-kblockd]
+root         389       2       08:09 S<    \_ [z_null_iss]
+root         390       2       08:09 S<    \_ [z_null_int]
+root         391       2       08:09 S<    \_ [z_rd_iss]
+root         392       2       08:09 S<    \_ [z_rd_int_0]
+root         393       2       08:09 S<    \_ [z_rd_int_1]
+root         394       2       08:09 S<    \_ [z_wr_iss]
+root         395       2       08:09 S<    \_ [z_wr_int_0]
+root         396       2       08:09 S<    \_ [z_wr_int_1]
+root         397       2       08:09 S<    \_ [z_fr_iss_0]
+root         398       2       08:09 S<    \_ [z_fr_iss_1]
+root         399       2       08:09 S<    \_ [z_fr_int]
+root         400       2       08:09 S<    \_ [z_cl_iss]
+root         401       2       08:09 S<    \_ [z_cl_int]
+root         402       2       08:09 S<    \_ [z_flush_iss]
+root         403       2       08:09 S<    \_ [z_flush_int]
+root         404       2       08:09 S<    \_ [z_trim_iss]
+root         405       2       08:09 S<    \_ [z_trim_int]
+root         406       2       08:09 S     \_ [z_zvol]
+root         407       2       08:09 S<    \_ [z_metaslab]
+root         408       2       08:09 S     \_ [z_prefetch]
+root         409       2       08:09 S     \_ [z_upgrade]
+root         412       2       08:09 SN    \_ [dp_sync_taskq]
+root         413       2       08:09 SN    \_ [dp_sync_taskq]
+root         414       2       08:09 SN    \_ [dp_zil_clean_ta]
+root         415       2       08:09 SN    \_ [dp_zil_clean_ta]
+root         416       2       08:09 SN    \_ [dp_zil_clean_ta]
+root         417       2       08:09 SN    \_ [dp_zil_clean_ta]
+root         418       2       08:09 SN    \_ [dp_zil_clean_ta]
+root         419       2       08:09 SN    \_ [dp_zil_clean_ta]
+root         420       2       08:09 SN    \_ [dp_zil_clean_ta]
+root         421       2       08:09 SN    \_ [dp_zil_clean_ta]
+root         422       2       08:09 S     \_ [z_zrele]
+root         423       2       08:09 S     \_ [z_unlinked_drai]
+root         443       2       08:09 I<    \_ [kworker/0:1H-kblockd]
+root         448       2       08:09 S     \_ [txg_quiesce]
+root         449       2       08:09 S     \_ [txg_sync]
+root         450       2       08:09 S     \_ [mmp]
+root         453       2       08:09 I<    \_ [kworker/2:1H-kblockd]
+root         461       2       08:09 I<    \_ [kworker/4:1H-kblockd]
+root         462       2       08:09 S     \_ [raidz_expand]
+root         463       2       08:09 SN    \_ [z_indirect_cond]
+root         464       2       08:09 SN    \_ [z_livelist_dest]
+root         465       2       08:09 SN    \_ [z_livelist_cond]
+root         466       2       08:09 SN    \_ [z_checkpoint_di]
+root         467       2       08:09 S<    \_ [vdev_autotrim]
+root         468       2       08:09 I<    \_ [kworker/7:1H-kblockd]
+root         478       2       08:08 S<    \_ [spl_system_task]
+root         541       2       08:08 I<    \_ [kworker/1:1H-kblockd]
+root         542       2       08:08 S     \_ [psimon]
+root         616       2       08:07 S     \_ [psimon]
+root         676       2       08:07 I     \_ [kworker/2:2-cgroup_free]
+root         689       2       08:07 S     \_ [psimon]
+root         764       2       08:07 S     \_ [irq/136-mei_me]
+root         769       2       08:07 I     \_ [kworker/7:3-events]
+root         784       2       08:07 I<    \_ [kworker/R-cfg80211]
+root         827       2       08:06 S     \_ [z_unlinked_drai]
+root         873       2       08:06 S     \_ [irq/140-brcmf_pcie_intr]
+root         875       2       08:06 I<    \_ [kworker/R-msgbuf_txflow]
+root        1188       2       07:59 I<    \_ [kworker/R-iscsi_conn_cleanup]
+root        3555       2       07:44 I<    \_ [kworker/u33:2-ttm]
+root        4023       2       07:41 I<    \_ [kworker/u33:3-ttm]
+root        4110       2       07:41 I<    \_ [kworker/u33:4-ttm]
+root        4111       2       07:41 I<    \_ [kworker/u33:5-ttm]
+root        4112       2       07:41 I<    \_ [kworker/u33:6-ttm]
+root        4113       2       07:41 I<    \_ [kworker/u33:7-ttm]
+root        4114       2       07:41 I<    \_ [kworker/u33:8-ttm]
+root        7810       2       05:32 S<    \_ [z_fr_iss_1]
+root        8396       2       04:41 I<    \_ [kworker/R-rpciod]
+root        8397       2       04:41 I<    \_ [kworker/R-xprtiod]
+root        8403       2       04:41 I<    \_ [kworker/R-nfsiod]
+root        8414       2       04:41 I     \_ [NFSv4 callback]
+root        8753       2       03:54 I<    \_ [kworker/u33:9-ttm]
+root        8754       2       03:54 I<    \_ [kworker/u33:10-ttm]
+root        8755       2       03:54 I<    \_ [kworker/u33:11]
+root        8756       2       03:54 I<    \_ [kworker/u33:12-ttm]
+root        8824       2       03:44 S<    \_ [z_fr_iss_0]
+root        8846       2       03:39 S<    \_ [z_trim_iss]
+root        9094       2       03:14 S<    \_ [z_fr_iss_0]
+root        9674       2       02:52 I     \_ [kworker/u32:11-gfx]
+root        9682       2       02:52 S<    \_ [z_fr_iss_1]
+root        9690       2       02:52 S<    \_ [z_fr_iss_0]
+root       11676       2       02:38 I     \_ [kworker/7:1-events]
+root       11700       2       02:38 I     \_ [kworker/6:2-events]
+root       11717       2       02:38 I     \_ [kworker/3:2-events]
+root       11781       2       02:38 I     \_ [kworker/4:2-events]
+root       12292       2       02:22 I     \_ [kworker/2:0-events]
+root       12306       2       02:21 I     \_ [kworker/0:2-cgroup_free]
+root       12363       2       02:15 S<    \_ [z_fr_iss_0]
+root       12710       2       02:05 S<    \_ [z_wr_iss]
+root       12847       2       02:00 S<    \_ [z_fr_iss_1]
+root       13226       2       01:34 I     \_ [kworker/1:2-inet_frag_wq]
+root       13301       2       01:29 I     \_ [kworker/u32:12-rpciod]
+root       13302       2       01:29 I     \_ [kworker/u32:13-rpciod]
+root       13303       2       01:29 I     \_ [kworker/u32:14-rpciod]
+root       13423       2       01:14 S<    \_ [z_wr_iss]
+root       13467       2       01:13 I     \_ [kworker/5:0-events]
+root       13632       2       01:08 S<    \_ [z_trim_iss]
+root       13878       2       01:03 S<    \_ [z_rd_int_1]
+root       14149       2       00:58 S<    \_ [z_wr_iss]
+root       14186       2       00:57 S<    \_ [z_rd_int_0]
+root       14424       2       00:53 S<    \_ [z_wr_iss]
+root       14430       2       00:53 S<    \_ [z_fr_iss_1]
+root       14438       2       00:50 R<    \_ [z_rd_int_1]
+root       14441       2       00:50 S<    \_ [z_rd_int_0]
+root       14493       2       00:43 S<    \_ [z_fr_iss_0]
+root       14494       2       00:43 S<    \_ [z_fr_iss_0]
+root       14496       2       00:43 S<    \_ [z_fr_iss_0]
+root       14497       2       00:43 S<    \_ [z_fr_iss_1]
+root       14498       2       00:43 S<    \_ [z_fr_iss_1]
+root       14499       2       00:43 S<    \_ [z_fr_iss_1]
+root       14500       2       00:43 S<    \_ [z_fr_iss_1]
+root       14503       2       00:43 S<    \_ [z_trim_iss]
+root       14553       2       00:41 S<    \_ [z_rd_iss]
+root       14574       2       00:39 I     \_ [kworker/u32:15-rpciod]
+root       14575       2       00:39 I     \_ [kworker/u32:16-gfx]
+root       14576       2       00:39 I     \_ [kworker/u32:17-flush-zfs-1]
+root       14578       2       00:39 I     \_ [kworker/u32:18]
+root       14587       2       00:38 S<    \_ [z_wr_iss]
+root       15587       2       00:12 S<    \_ [z_metaslab]
+root       15722       2       00:07 S<    \_ [z_wr_int_0]
+root       15723       2       00:07 S<    \_ [z_wr_int_1]
+root       15724       2       00:07 S<    \_ [z_fr_iss_0]
+root       15725       2       00:07 S<    \_ [z_fr_iss_0]
+root       15726       2       00:07 S<    \_ [z_fr_iss_0]
+root       15727       2       00:07 S<    \_ [z_fr_iss_0]
+root       15728       2       00:07 S<    \_ [z_fr_iss_0]
+root       15729       2       00:07 S<    \_ [z_fr_iss_0]
+root       15730       2       00:07 S<    \_ [z_fr_iss_1]
+root       15731       2       00:07 S<    \_ [z_fr_iss_0]
+root       15732       2       00:07 S<    \_ [z_fr_iss_1]
+root       15733       2       00:07 S<    \_ [z_fr_iss_1]
+root       15734       2       00:07 S<    \_ [z_fr_iss_1]
+root       15735       2       00:07 S<    \_ [z_fr_iss_1]
+root       15737       2       00:07 S<    \_ [z_fr_iss_1]
+root       15864       2       00:02 S<    \_ [z_wr_int_0]
+root       15865       2       00:02 S<    \_ [z_wr_int_1]
+root       15867       2       00:02 S<    \_ [z_fr_iss_1]
+root       15868       2       00:02 S<    \_ [z_metaslab]
+root       15869       2       00:02 S<    \_ [z_metaslab]
+root       15889       2       00:01 S<    \_ [z_rd_iss]
+root           1       0       08:15 Ss   /sbin/init splash
+root         551       1       08:08 Ss    \_ /usr/lib/systemd/systemd-journald
+root         609       1       08:07 Ss    \_ /usr/lib/systemd/systemd-userdbd
+root       13496     609       01:11 S     |   \_ systemd-userwork: waiting...
+root       13497     609       01:11 S     |   \_ systemd-userwork: waiting...
+root       13646     609       01:07 S     |   \_ systemd-userwork: waiting...
+systemd+     640       1       08:07 Ss    \_ /usr/lib/systemd/systemd-resolved
+root         651       1       08:07 Ss    \_ /usr/lib/systemd/systemd-udevd
+systemd+     659       1       08:07 Ss    \_ /usr/lib/systemd/systemd-timesyncd
+dbus         895       1       08:04 SNs   \_ /usr/bin/dbus-broker-launch --scope system --audit
+dbus         896     895       08:04 SN    |   \_ dbus-broker --log 10 --controller 9 --machine-id 8bbb5ebe3dbb4874a07b58475b6a4abe --max-bytes 536870912 --max-fds 4096 --max-matches 131072 --audit
+root         897       1       08:04 S<sl  \_ /usr/bin/ananicy-cpp start
+root         898       1       08:04 SNsl  \_ /usr/bin/NetworkManager --no-daemon
+avahi        900       1       08:04 Ss    \_ avahi-daemon: running [cachy-lambo-4.local]
+avahi        938     900       08:04 S     |   \_ avahi-daemon: chroot helper
+root         902       1       08:04 SNs   \_ /usr/bin/dmemcg-booster --use-system-bus
+root         903       1       08:04 Ssl   \_ /usr/lib/iio-sensor-proxy
+root         905       1       08:04 SNsl  \_ nix-daemon
+root       14156     905       00:58 SNsl  |   \_ nix-daemon.worker-13316 --stdio --force-trusted --log-format raw --process-ops
+root         908       1       08:04 Ss    \_ /usr/lib/systemd/systemd-logind
+root         909       1       08:04 Ssl   \_ /usr/bin/warp-svc
+polkitd      930       1       08:04 Ssl   \_ /usr/lib/polkit-1/polkitd --no-debug --log-level=notice
+root        1028       1       08:04 Ssl   \_ /usr/bin/bpftune
+root        1030       1       08:04 SNsl  \_ /usr/bin/coolercontrold
+root        1031       1       08:04 SNs   \_ /usr/bin/cupsd -l
+root        1032       1       08:04 SNs   \_ sshd: /usr/bin/sshd -D [listener] 0 of 10-100 startups
+root        1033       1       08:04 S<sl  \_ /usr/sbin/tailscaled --state=/var/lib/tailscale/tailscaled.state --socket=/run/tailscale/tailscaled.sock --port=41641
+root        1034       1       08:04 Ssl   \_ /usr/bin/torrserver -d /var/lib/torrserver
+root        1042       1       08:04 Ssl   \_ /usr/bin/containerd
+root        1181       1       07:59 Ssl   \_ /usr/bin/dockerd -H fd:// --containerd=/run/containerd/containerd.sock
+root        1183       1       07:59 S<Ls  \_ /usr/bin//iscsid -f
+node_ex+    1184       1       07:59 Ssl   \_ /usr/bin/prometheus-node-exporter
+root        1572       1       07:53 S<s   \_ nginx: master process /usr/bin/nginx
+http        1573    1572       07:53 S     |   \_ nginx: worker process
+root        1610       1       07:49 SNsl  \_ /usr/bin/sddm
+root        1613    1610       07:48 SN    |   \_ /usr/lib/sddm/sddm-helper --socket /tmp/sddm-auth-c66c904e-878b-4c08-a4e1-47b4e2b1b592 --id 1 --start /usr/lib/plasma-dbus-run-session-if-needed /usr/bin/startplasma-wayland --user c --autologin
+c           1650    1613       07:48 S<sl+  |       \_ /usr/bin/startplasma-wayland
+c           1626       1       07:48 Ss    \_ /usr/lib/systemd/systemd --user
+c           1636    1626       07:48 S     |   \_ (sd-pam)
+c           1647    1626       07:48 Ssl   |   \_ /usr/bin/gamemoded
+c           1657    1626       07:48 SNs   |   \_ /usr/bin/dbus-broker-launch --scope user
+c           1678    1657       07:48 SN    |   |   \_ dbus-broker --log 11 --controller 10 --machine-id 8bbb5ebe3dbb4874a07b58475b6a4abe --max-bytes 100000000000000 --max-fds 25000000000000 --max-matches 5000000000
+c           1680    1626       07:48 Ss    |   \_ /usr/bin/postgres -D /home/c/.local/share/sensiblaw/postgres-18 -p 55432 -h 127.0.0.1 -k /home/c/.local/share/sensiblaw/postgres-18/socket
+c           1768    1680       07:48 Ss    |   |   \_ postgres: io worker 0
+c           1769    1680       07:48 Ss    |   |   \_ postgres: io worker 2
+c           1770    1680       07:48 Ss    |   |   \_ postgres: io worker 1
+c           1771    1680       07:48 Ss    |   |   \_ postgres: checkpointer 
+c           1772    1680       07:48 Ss    |   |   \_ postgres: background writer 
+c           2027    1680       07:48 Ss    |   |   \_ postgres: walwriter 
+c           2028    1680       07:48 Ss    |   |   \_ postgres: autovacuum launcher 
+c           2030    1680       07:48 Ss    |   |   \_ postgres: logical replication launcher 
+c           1927    1626       07:48 SNs   |   \_ /usr/bin/dmemcg-booster
+c           1929    1626       07:48 S<sl  |   \_ /usr/bin/kwin_wayland_wrapper --xwayland
+c           1949    1929       07:48 S<l   |   |   \_ /usr/bin/kwin_wayland --wayland-fd 7 --socket wayland-1 --xwayland-fd 8 --xwayland-fd 9 --xwayland-display :0 --xwayland-initfd 11 --xwayland-init-display :1 --xwayland-xauthority /run/user/1000/xauth_uKZryj --xwayland
+c           3068    1949       07:46 S<l   |   |       \_ /usr/bin/Xwayland :0 -auth /run/user/1000/xauth_uKZryj -listenfd 8 -listenfd 9 -displayfd 88 -wm 90 -initfd 11 -rootless
+c           1954    1626       07:48 SNsl  |   \_ /usr/bin/ksmserver
+c           1959    1626       07:48 SNsl  |   \_ /usr/bin/kded6
+c           2019    1626       07:48 S<sl  |   \_ /usr/bin/plasmashell --no-respawn
+c           3659    2019       07:43 S<    |   |   \_ /usr/lib/qt6/QtWebEngineProcess --type=zygote --no-zygote-sandbox --application-name=plasmashell --webengine-schemes=qrc:lV --webengine-locales-path=/usr/share/qt6/translations/qtwebengine_locales --webengine-resources-path=/usr/share/qt6/resources --lang=en-AU
+c           3660    2019       07:43 S<    |   |   \_ /usr/lib/qt6/QtWebEngineProcess --type=zygote --application-name=plasmashell --webengine-schemes=qrc:lV --webengine-locales-path=/usr/share/qt6/translations/qtwebengine_locales --webengine-resources-path=/usr/share/qt6/resources --lang=en-AU
+c           3668    3660       07:43 S<    |   |       \_ /usr/lib/qt6/QtWebEngineProcess --type=zygote --application-name=plasmashell --webengine-schemes=qrc:lV --webengine-locales-path=/usr/share/qt6/translations/qtwebengine_locales --webengine-resources-path=/usr/share/qt6/resources --lang=en-AU
+c           3890    3668       07:42 S<l   |   |           \_ /usr/lib/qt6/QtWebEngineProcess --type=renderer --webengine-schemes=qrc:lV --webengine-locales-path=/usr/share/qt6/translations/qtwebengine_locales --webengine-resources-path=/usr/share/qt6/resources --disable-speech-api --touch-events=auto --disable-blink-features=EyeDropperAPI,WebOTP,DocumentPictureInPictureAPI --lang=en-AU --num-raster-threads=4 --enable-main-frame-before-activation --renderer-client-id=3 --time-ticks-at-unix-epoch=-1798557912089368 --launch-time-ticks=33424056 --shared-files=v8_context_snapshot_data:100 --field-trial-handle=3,i,6139190214782330203,11400041089594945031,262144 --enable-features=NetworkServiceInProcess2,TracingServiceInProcess --disable-features=BackgroundFetch,EyeDropper,InstalledApp,WebGPUService,WebOTP,WebPayments,WebUSB,kSanitizeOriginalUrlDuringNavigation --variations-seed-version
+c           2595    1626       07:47 S<s   |   \_ fuse-overlayfs -o lowerdir=/home/c/.config/google-chrome-backup,upperdir=/run/user/1000/psd/c-google-chrome-rw,workdir=/run/user/1000/psd/.c-google-chrome /run/user/1000/psd/c-google-chrome
+c           2634    1626       07:47 S<s   |   \_ fuse-overlayfs -o lowerdir=/home/c/.mozilla/firefox/ql0g6fb2.default-backup,upperdir=/run/user/1000/psd/c-firefox-ql0g6fb2.default-rw,workdir=/run/user/1000/psd/.c-firefox-ql0g6fb2.default /run/user/1000/psd/c-firefox-ql0g6fb2.default
+c           2658    1626       07:47 S<s   |   \_ fuse-overlayfs -o lowerdir=/home/c/.mozilla/firefox/x32jmlwn.default-release-backup,upperdir=/run/user/1000/psd/c-firefox-x32jmlwn.default-release-rw,workdir=/run/user/1000/psd/.c-firefox-x32jmlwn.default-release /run/user/1000/psd/c-firefox-x32jmlwn.default-release
+c           3015    1626       07:46 S<sl  |   \_ /usr/bin/pipewire
+c           3016    1626       07:46 S<sl  |   \_ /usr/bin/wireplumber
+c           3017    1626       07:46 SNsl  |   \_ /usr/lib/knighttimed
+c           3044    1626       07:46 Ssl   |   \_ /usr/lib/kactivitymanagerd
+c           3055    1626       07:46 Ssl   |   \_ /usr/bin/gmenudbusmenuproxy
+c           3056    1626       07:46 SNsl  |   \_ /usr/bin/kaccess
+c           3057    1626       07:46 SNsl  |   \_ /usr/lib/polkit-kde-authentication-agent-1
+c           3058    1626       07:46 SNsl  |   \_ /usr/lib/org_kde_powerdevil
+c           3059    1626       07:46 Ssl   |   \_ /usr/bin/xembedsniproxy
+c           3063    1626       07:46 SNsl  |   \_ /usr/bin/foreground_booster
+c           3074    1626       07:46 SNsl  |   \_ /usr/lib/gvfsd
+c           3788    3074       07:43 SNl   |   |   \_ /usr/lib/gvfsd-trash --spawner :1.22 /org/gtk/gvfs/exec_spaw/0
+c           3885    3074       07:42 SNl   |   |   \_ /usr/lib/gvfsd-recent --spawner :1.22 /org/gtk/gvfs/exec_spaw/1
+c           3891    3074       07:42 SNl   |   |   \_ /usr/lib/gvfsd-network --spawner :1.22 /org/gtk/gvfs/exec_spaw/2
+c           3096    1626       07:46 SNl   |   \_ /usr/lib/gvfsd-fuse /run/user/1000/gvfs -f
+c           3109    1626       07:46 SNsl  |   \_ /usr/lib/dconf-service
+c           3149    1626       07:46 SNsl  |   \_ /usr/lib/at-spi-bus-launcher
+c           3157    3149       07:46 SN    |   |   \_ /usr/bin/dbus-broker-launch --config-file=/usr/share/defaults/at-spi2/accessibility.conf --scope user
+c           3158    3157       07:46 SN    |   |       \_ dbus-broker --log 10 --controller 9 --machine-id 8bbb5ebe3dbb4874a07b58475b6a4abe --max-bytes 100000000000000 --max-fds 6400000 --max-matches 5000000000
+c           3230    1626       07:45 S<sl  |   \_ /home/c/Documents/code/colab-mcp/.venv/bin/python3 /home/c/Documents/code/colab-mcp/.venv/bin/colab-mcp --transport streamable-http --host 127.0.0.1 --port 8766 --log /home/c/.local/state/colab-mcp/logs
+c           3257    1626       07:45 SNsl  |   \_ /usr/lib/at-spi2-registryd --use-gnome-session
+c           3265    1626       07:45 Ssl   |   \_ /usr/bin/ksystemstats
+c           3317    1626       07:45 S<Lsl  |   \_ /usr/bin/pipewire-pulse
+c           3358    1626       07:44 SN    |   \_ /usr/bin/xsettingsd
+c           3369    1626       07:44 SNsl  |   \_ /usr/bin/kdeconnectd
+c           3379    1626       07:44 SNsl  |   \_ /usr/lib/xdg-desktop-portal
+c           3400    1626       07:44 Ssl   |   \_ /usr/lib/arch-update/arch-update-tray
+c           3408    1626       07:44 S<sl  |   \_ /usr/lib/firefox/firefox --sm-client-id 10149f013ec9000179746994900000019280003
+c           4094    3408       07:41 S<    |   |   \_ /usr/lib/firefox/firefox -contentproc -ipcHandle 0 -signalPipe 1 -initialChannelId {5722680f-3759-4a85-8927-336aa2f6f745} -parentPid 3408 -greomni /usr/lib/firefox/omni.ja -appomni /usr/lib/firefox/browser/omni.ja -appDir /usr/lib/firefox/browser 1 forkserver
+c           4211    4094       07:40 S<l   |   |       \_ /usr/lib/firefox/firefox -contentproc -isForBrowser -prefsHandle 0:43833 -prefMapHandle 1:307663 -jsInitHandle 2:161360 -parentBuildID 20261201225243 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {44231e2b-d5b3-4a3c-85c5-9210904f70e9} -parentPid 3408 -crashHelperPid 3467 -crashHelper 6 -crashReporter 7 -greomni /usr/lib/firefox/omni.ja -appomni /usr/lib/firefox/browser/omni.ja -appDir /usr/lib/firefox/browser 2 tab
+c           4232    4094       07:40 S<l   |   |       \_ /usr/lib/firefox/firefox -contentproc -parentBuildID 20261201225243 -prefsHandle 0:43833 -prefMapHandle 1:307663 -sandboxReporter 2 -chrootClient 3 -ipcHandle 4 -initialChannelId {71ad2b5e-5c60-41f7-adbf-dc72c9713e8e} -parentPid 3408 -crashHelperPid 3467 -crashHelper 5 -crashReporter 6 -appDir /usr/lib/firefox/browser 3 rdd
+c           4272    4094       07:40 S<l   |   |       \_ /usr/lib/firefox/firefox -contentproc -isForBrowser -prefsHandle 0:43920 -prefMapHandle 1:307663 -jsInitHandle 2:161360 -parentBuildID 20261201225243 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {80303d1e-9318-43ab-b66c-64145dcd28b6} -parentPid 3408 -crashHelperPid 3467 -crashHelper 6 -crashReporter 7 -greomni /usr/lib/firefox/omni.ja -appomni /usr/lib/firefox/browser/omni.ja -appDir /usr/lib/firefox/browser 4 tab
+c           4455    4094       07:39 S<l   |   |       \_ /usr/lib/firefox/firefox -contentproc -isForBrowser -prefsHandle 0:36126 -prefMapHandle 1:307663 -jsInitHandle 2:161360 -parentBuildID 20261201225243 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {91f30d43-32f4-4726-9796-1d750532f4ff} -parentPid 3408 -crashHelperPid 3467 -crashHelper 6 -crashReporter 7 -greomni /usr/lib/firefox/omni.ja -appomni /usr/lib/firefox/browser/omni.ja -appDir /usr/lib/firefox/browser 5 tab
+c           4582    4094       07:38 S<l   |   |       \_ /usr/lib/firefox/firefox -contentproc -parentBuildID 20261201225243 -sandboxingKind 0 -prefsHandle 0:62953 -prefMapHandle 1:307663 -sandboxReporter 2 -chrootClient 3 -ipcHandle 4 -initialChannelId {d41b5fbe-ca51-48f4-9e34-33932d492b5f} -parentPid 3408 -crashHelperPid 3467 -crashHelper 5 -crashReporter 6 -appDir /usr/lib/firefox/browser 6 utility
+c           4590    4094       07:38 S<l   |   |       \_ /usr/lib/firefox/firefox -contentproc -isForBrowser -prefsHandle 0:55077 -prefMapHandle 1:307663 -jsInitHandle 2:161360 -parentBuildID 20261201225243 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {07ab6816-fa0e-4c63-aeba-09ac4d7d6bbb} -parentPid 3408 -crashHelperPid 3467 -crashHelper 6 -crashReporter 7 -greomni /usr/lib/firefox/omni.ja -appomni /usr/lib/firefox/browser/omni.ja -appDir /usr/lib/firefox/browser 7 tab
+c           4610    4094       07:38 S<l   |   |       \_ /usr/lib/firefox/firefox -contentproc -isForBrowser -prefsHandle 0:55077 -prefMapHandle 1:307663 -jsInitHandle 2:161360 -parentBuildID 20261201225243 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {87373617-1578-4f5d-9a88-5392e7b03602} -parentPid 3408 -crashHelperPid 3467 -crashHelper 6 -crashReporter 7 -greomni /usr/lib/firefox/omni.ja -appomni /usr/lib/firefox/browser/omni.ja -appDir /usr/lib/firefox/browser 8 tab
+c           4615    4094       07:38 S<l   |   |       \_ /usr/lib/firefox/firefox -contentproc -isForBrowser -prefsHandle 0:55077 -prefMapHandle 1:307663 -jsInitHandle 2:161360 -parentBuildID 20261201225243 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {6d149c9b-947c-401d-b4a8-d08d559b281b} -parentPid 3408 -crashHelperPid 3467 -crashHelper 6 -crashReporter 7 -greomni /usr/lib/firefox/omni.ja -appomni /usr/lib/firefox/browser/omni.ja -appDir /usr/lib/firefox/browser 9 tab
+c          11833    4094       02:37 S<l   |   |       \_ /usr/lib/firefox/firefox -contentproc -isForBrowser -prefsHandle 0:55236 -prefMapHandle 1:307663 -jsInitHandle 2:161360 -parentBuildID 20261201225243 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {20965c89-0177-4982-b57b-a2301458afa3} -parentPid 3408 -crashHelperPid 3467 -crashHelper 6 -crashReporter 7 -greomni /usr/lib/firefox/omni.ja -appomni /usr/lib/firefox/browser/omni.ja -appDir /usr/lib/firefox/browser 14 tab
+c          11966    4094       02:33 S<l   |   |       \_ /usr/lib/firefox/firefox -contentproc -isForBrowser -prefsHandle 0:55236 -prefMapHandle 1:307663 -jsInitHandle 2:161360 -parentBuildID 20261201225243 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {656c25a2-4b9c-4083-ab6d-4cf315a2dc41} -parentPid 3408 -crashHelperPid 3467 -crashHelper 6 -crashReporter 7 -greomni /usr/lib/firefox/omni.ja -appomni /usr/lib/firefox/browser/omni.ja -appDir /usr/lib/firefox/browser 15 tab
+c          15663    4094       00:10 S<l   |   |       \_ /usr/lib/firefox/firefox -contentproc -isForBrowser -prefsHandle 0:55236 -prefMapHandle 1:307663 -jsInitHandle 2:161360 -parentBuildID 20261201225243 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {1e4d1a08-3761-46fd-9f31-ebfc64b628a3} -parentPid 3408 -crashHelperPid 3467 -crashHelper 6 -crashReporter 7 -greomni /usr/lib/firefox/omni.ja -appomni /usr/lib/firefox/browser/omni.ja -appDir /usr/lib/firefox/browser 16 tab
+c          15821    4094       00:05 S<l   |   |       \_ /usr/lib/firefox/firefox -contentproc -isForBrowser -prefsHandle 0:55236 -prefMapHandle 1:307663 -jsInitHandle 2:161360 -parentBuildID 20261201225243 -sandboxReporter 3 -chrootClient 4 -ipcHandle 5 -initialChannelId {5d482459-6c42-4b14-9147-2df443647e2e} -parentPid 3408 -crashHelperPid 3467 -crashHelper 6 -crashReporter 7 -greomni /usr/lib/firefox/omni.ja -appomni /usr/lib/firefox/browser/omni.ja -appDir /usr/lib/firefox/browser 17 tab
+c           3421    1626       07:44 SNsl  |   \_ /usr/lib/xdg-permission-store
+c           3431    1626       07:44 S<sl  |   \_ /usr/bin/alacritty
+c           3523    3431       07:44 S<s+  |   |   \_ /bin/fish
+c           3432    1626       07:44 S<sl  |   \_ ghostty --gtk-single-instance=true --initial-window=false
+c           3829    3432       07:43 S<s   |   |   \_ /bin/fish
+c           4955    3829       07:28 SNl+  |   |   |   \_ /home/c/.npm-global/lib/node_modules/@openai/codex/node_modules/@openai/codex-linux-x64/vendor/x86_64-unknown-linux-musl/bin/codex
+c           5023    4955       07:25 SNsl  |   |   |       \_ /home/c/.codex/packages/app-server-daemon/releases/local-b570777a285cc3f0fa263d0f72f96429590cc06adc92eead6c9f5afa1cd7389b-x86_64-unknown-linux-gnu/bin/codex app-server --listen unix:// --analytics-default-enabled --managed-daemon
+c           5380    5023       07:22 SNl   |   |   |           \_ npm exec google-health-mcp-unofficial@0.7.6
+c           5513    5380       07:20 SNl   |   |   |           |   \_ node /home/c/.npm/_npx/bb4af3b48c50ef84/node_modules/.bin/google-health-mcp-server
+c           5381    5023       07:22 SNl   |   |   |           \_ /home/c/Documents/code/ITIR-suite/.venv/bin/python -m itir_mcp
+c           5383    5023       07:22 SNl   |   |   |           \_ /home/c/Documents/code/ITIR-suite/.venv/bin/python /home/c/Documents/code/ITIR-suite/.venv/bin/gdb-mcp-server
+c           5389    5023       07:22 SNl   |   |   |           \_ npm exec @playwright/mcp --browser chrome --cdp-endpoint http://127.0.0.1:9222 --shared-browser-context
+c           5485    5389       07:21 SNl   |   |   |           |   \_ node /home/c/.npm/_npx/86170c4cd1c5da32/node_modules/.bin/playwright-mcp --browser chrome --cdp-endpoint http://127.0.0.1:9222 --shared-browser-context
+c           5390    5023       07:22 SNl   |   |   |           \_ /home/c/Documents/code/obscura/target/release/obscura mcp
+c           5391    5023       07:22 SNl   |   |   |           \_ /home/c/.local/bin/mcp-grafana --tls-skip-verify
+c           5874    5023       07:07 SNl   |   |   |           \_ /home/c/Documents/code/ITIR-suite/.venv/bin/python /home/c/Documents/code/ITIR-suite/.venv/bin/gdb-mcp-server
+c           5875    5023       07:07 SNl   |   |   |           \_ /home/c/Documents/code/obscura/target/release/obscura mcp
+c           5876    5023       07:07 SNl   |   |   |           \_ npm exec google-health-mcp-unofficial@0.7.6
+c           6028    5876       07:06 SNl   |   |   |           |   \_ node /home/c/.npm/_npx/bb4af3b48c50ef84/node_modules/.bin/google-health-mcp-server
+c           5879    5023       07:07 SNl   |   |   |           \_ npm exec @playwright/mcp --browser chrome --cdp-endpoint http://127.0.0.1:9222 --shared-browser-context
+c           6030    5879       07:06 SNl   |   |   |           |   \_ node /home/c/.npm/_npx/86170c4cd1c5da32/node_modules/.bin/playwright-mcp --browser chrome --cdp-endpoint http://127.0.0.1:9222 --shared-browser-context
+c           5886    5023       07:07 SNl   |   |   |           \_ /home/c/Documents/code/ITIR-suite/.venv/bin/python -m itir_mcp
+c           5893    5023       07:07 SNl   |   |   |           \_ /home/c/.local/bin/mcp-grafana --tls-skip-verify
+c           6085    5023       07:04 SNl   |   |   |           \_ npm exec @playwright/mcp --browser chrome --cdp-endpoint http://127.0.0.1:9222 --shared-browser-context
+c           6166    6085       07:04 SNl   |   |   |           |   \_ node /home/c/.npm/_npx/86170c4cd1c5da32/node_modules/.bin/playwright-mcp --browser chrome --cdp-endpoint http://127.0.0.1:9222 --shared-browser-context
+c           6086    5023       07:04 SNl   |   |   |           \_ /home/c/Documents/code/ITIR-suite/.venv/bin/python /home/c/Documents/code/ITIR-suite/.venv/bin/gdb-mcp-server
+c           6090    5023       07:04 SNl   |   |   |           \_ /home/c/Documents/code/ITIR-suite/.venv/bin/python -m itir_mcp
+c           6093    5023       07:04 SNl   |   |   |           \_ /home/c/Documents/code/obscura/target/release/obscura mcp
+c           6098    5023       07:04 SNl   |   |   |           \_ /home/c/.local/bin/mcp-grafana --tls-skip-verify
+c           6099    5023       07:04 SNl   |   |   |           \_ npm exec google-health-mcp-unofficial@0.7.6
+c           6195    6099       07:04 SNl   |   |   |           |   \_ node /home/c/.npm/_npx/bb4af3b48c50ef84/node_modules/.bin/google-health-mcp-server
+c           6654    5023       06:26 SNl   |   |   |           \_ /home/c/.codex/packages/app-server-daemon/releases/local-b570777a285cc3f0fa263d0f72f96429590cc06adc92eead6c9f5afa1cd7389b-x86_64-unknown-linux-gnu/bin/codex-code-mode-host
+c           7094    5023       06:03 SNl   |   |   |           \_ npm exec google-health-mcp-unofficial@0.7.6
+c           7164    7094       06:02 SNl   |   |   |           |   \_ node /home/c/.npm/_npx/bb4af3b48c50ef84/node_modules/.bin/google-health-mcp-server
+c           7095    5023       06:03 SNl   |   |   |           \_ /home/c/.local/bin/mcp-grafana --tls-skip-verify
+c           7101    5023       06:03 SNl   |   |   |           \_ /home/c/Documents/code/ITIR-suite/.venv/bin/python -m itir_mcp
+c           7110    5023       06:03 SNl   |   |   |           \_ npm exec @playwright/mcp --browser chrome --cdp-endpoint http://127.0.0.1:9222 --shared-browser-context
+c           7194    7110       06:01 SNl   |   |   |           |   \_ node /home/c/.npm/_npx/86170c4cd1c5da32/node_modules/.bin/playwright-mcp --browser chrome --cdp-endpoint http://127.0.0.1:9222 --shared-browser-context
+c           7113    5023       06:02 SNl   |   |   |           \_ /home/c/Documents/code/ITIR-suite/.venv/bin/python /home/c/Documents/code/ITIR-suite/.venv/bin/gdb-mcp-server
+c           7115    5023       06:02 SNl   |   |   |           \_ /home/c/Documents/code/obscura/target/release/obscura mcp
+c           7328    5023       05:44 SNl   |   |   |           \_ npm exec @playwright/mcp --browser chrome --cdp-endpoint http://127.0.0.1:9222 --shared-browser-context
+c           7477    7328       05:43 SNl   |   |   |           |   \_ node /home/c/.npm/_npx/86170c4cd1c5da32/node_modules/.bin/playwright-mcp --browser chrome --cdp-endpoint http://127.0.0.1:9222 --shared-browser-context
+c           7330    5023       05:44 SNl   |   |   |           \_ /home/c/Documents/code/obscura/target/release/obscura mcp
+c           7336    5023       05:44 SNl   |   |   |           \_ /home/c/Documents/code/ITIR-suite/.venv/bin/python /home/c/Documents/code/ITIR-suite/.venv/bin/gdb-mcp-server
+c           7340    5023       05:44 SNl   |   |   |           \_ npm exec google-health-mcp-unofficial@0.7.6
+c           7507    7340       05:42 SNl   |   |   |           |   \_ node /home/c/.npm/_npx/bb4af3b48c50ef84/node_modules/.bin/google-health-mcp-server
+c           7341    5023       05:44 SNl   |   |   |           \_ /home/c/.local/bin/mcp-grafana --tls-skip-verify
+c           7351    5023       05:44 SNl   |   |   |           \_ /home/c/Documents/code/ITIR-suite/.venv/bin/python -m itir_mcp
+c           7964    5023       05:18 SNl   |   |   |           \_ /home/c/Documents/code/obscura/target/release/obscura mcp
+c           7965    5023       05:18 SNl   |   |   |           \_ /home/c/Documents/code/ITIR-suite/.venv/bin/python /home/c/Documents/code/ITIR-suite/.venv/bin/gdb-mcp-server
+c           7969    5023       05:18 SNl   |   |   |           \_ /home/c/Documents/code/ITIR-suite/.venv/bin/python -m itir_mcp
+c           7970    5023       05:18 SNl   |   |   |           \_ npm exec @playwright/mcp --browser chrome --cdp-endpoint http://127.0.0.1:9222 --shared-browser-context
+c           8145    7970       05:17 SNl   |   |   |           |   \_ node /home/c/.npm/_npx/86170c4cd1c5da32/node_modules/.bin/playwright-mcp --browser chrome --cdp-endpoint http://127.0.0.1:9222 --shared-browser-context
+c           7972    5023       05:18 SNl   |   |   |           \_ /home/c/.local/bin/mcp-grafana --tls-skip-verify
+c           7978    5023       05:18 SNl   |   |   |           \_ npm exec google-health-mcp-unofficial@0.7.6
+c           8117    7978       05:17 SNl   |   |   |           |   \_ node /home/c/.npm/_npx/bb4af3b48c50ef84/node_modules/.bin/google-health-mcp-server
+c          14482    5023       00:44 S<s   |   |   |           \_ /usr/bin/bash -c du -x -h --max-depth=1 /home/c 2>&1 | sort -h | tail -45
+c          14483   14482       00:44 RN    |   |   |           |   \_ du -x -h --max-depth=1 /home/c
+c          14484   14482       00:44 SN    |   |   |           |   \_ sort -h
+c          14485   14482       00:44 SN    |   |   |           |   \_ tail -45
+c          15874    5023       00:01 S<s   |   |   |           \_ /usr/bin/bash -c set -euo pipefail ROOT=/mnt/truenas/comet-net/gfx803_compat_graph STAMP=2026-12-30T01-24-22 OUT="$ROOT/out/crashlogs/$STAMP" mkdir -p "$OUT" journalctl -b -1 -k --no-pager -o short-precise > "$OUT/kernel-journal-prev-boot.txt" journalctl -b -1 --since '2026-12-30 01:15:00' --until '2026-12-30 01:25:00' --no-pager -o short-precise > "$OUT/journal-window.txt" journalctl --list-boots --no-pager > "$OUT/boot-list.txt" ps -eo user,pid,ppid,etime,stat,cmd --forest > "$OUT/post-reboot-processes.txt" {   echo "capture_time=$(date --iso-8601=seconds)"   echo "host=$(hostname)"   echo "current_boot_id=$(cat /proc/sys/kernel/random/boot_id)"   echo "previous_boot_id=$(journalctl -b -1 -o json -n 1 2>/dev/null | sed -n 's/.*"_BOOT_ID":"\([^"]*\)".*/\1/p')"   echo "kernel=$(uname -a)"   echo "repo_head=$(git -C "$ROOT" rev-parse HEAD 2>/dev/null || true)"   echo "repo_branch=$(git -C "$ROOT" branch --show-current 2>/dev/null || true)" } > "$OUT/capture-metadata.txt" if [ -e /sys/class/drm/card1/device/devcoredump/data ]; then   cp /sys/class/drm/card1/device/devcoredump/data "$OUT/devcoredump-card1.data" else   echo 'not-present-after-reboot' > "$OUT/devcoredump-status.txt" fi printf '%s\n' "$OUT" rg -n -i 'amdgpu|kfd|ring|timeout|reset|vram|user_pages|llama-server|plasmashell|kwin|SMU|device lost|GPU Recovery' "$OUT/kernel-journal-prev-boot.txt" > "$OUT/matched-signatures.txt" || true wc -l "$OUT"/*
+c          15907   15874       00:00 R<    |   |   |               \_ ps -eo user,pid,ppid,etime,stat,cmd --forest
+c           5566    3432       07:12 S<s   |   |   \_ /bin/fish
+c           5640    5566       07:08 SNl+  |   |   |   \_ /home/c/.npm-global/lib/node_modules/@openai/codex/node_modules/@openai/codex-linux-x64/vendor/x86_64-unknown-linux-musl/bin/codex
+c           6807    3432       06:04 S<s   |   |   \_ /bin/fish
+c           6854    6807       06:03 SNl+  |   |       \_ /home/c/.npm-global/lib/node_modules/@openai/codex/node_modules/@openai/codex-linux-x64/vendor/x86_64-unknown-linux-musl/bin/codex
+c           3435    1626       07:44 S<sl  |   \_ /usr/bin/kate -b
+c           3436    1626       07:44 S<sl  |   \_ /usr/bin/nautilus --gapplication-service
+c           3437    1626       07:44 S<sl  |   \_ /usr/bin/Telegram
+c           3438    1626       07:44 SNsl  |   \_ /usr/lib/xdg-document-portal
+root        3445    3438       07:44 Ss    |   |   \_ fusermount3 -o rw,nosuid,nodev,fsname=portal,auto_unmount,subtype=portal -- /run/user/1000/doc
+c           3452    1626       07:44 SNsl  |   \_ /usr/lib/xdg-desktop-portal-gtk
+c           3467    1626       07:44 SNl   |   \_ /usr/lib/firefox/crashhelper 3408 9 /tmp/ 11 20261201225243
+c           3517    1626       07:44 SNsl  |   \_ /usr/lib/xdg-desktop-portal-kde
+c           3640    1626       07:43 SNLsl  |   \_ /usr/bin/ksecretd
+c           3698    1626       07:43 SNsl  |   \_ /usr/lib/localsearch-3
+c           3712    1626       07:43 SNsl  |   \_ /usr/lib/gvfs-udisks2-volume-monitor
+c           3749    1626       07:43 SNsl  |   \_ /usr/lib/gvfs-gphoto2-volume-monitor
+c           3862    1626       07:42 SNsl  |   \_ /usr/lib/gvfsd-metadata
+c           3924    1626       07:42 Ss    |   \_ /home/c/Documents/code/ITIR-suite/.venv/bin/python -m itir_mcp --transport streamable-http --host 127.0.0.1 --port 8765
+c           4151    1626       07:40 Ss    |   \_ /usr/lib/gnupg/keyboxd --supervised
+c           4153    1626       07:40 SNLsl  |   \_ /usr/bin/gpg-agent --supervised
+c           4156    4153       07:40 SNLl  |   |   \_ scdaemon --multi-server
+c           9245    1626       02:56 SNsl  |   \_ /usr/lib/baloorunner
+c           9254    1626       02:55 S<sl  |   \_ /opt/t3code-bin/t3code
+c           9265    9254       02:54 S     |   |   \_ /opt/t3code-bin/t3code --type=zygote --no-zygote-sandbox
+c           9767    9265       02:51 S<l   |   |   |   \_ /opt/t3code-bin/t3code --type=gpu-process --ozone-platform=wayland --render-node-override=/dev/dri/renderD128 --enable-crash-reporter=a2b316a1-fe9a-49e9-b905-532498d4450b,no_channel --user-data-dir=/home/c/.config/t3code-v2 --gpu-preferences=YAAAAAAAAAAgAQAEAAAAAAAAAAAAAGAASAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAACAAAAAAAAAAAAAAAAAAAAKAAAAAAAAAAoAAAAAAAAAAAAAAAAAAAACAAAAAAAAAAIAAAAAAAAAAgAAAAAAAAACAAAAAAAAAA= --use-gl=disabled --shared-files --field-trial-handle=3,i,16239595997936803664,3807706950418632094,262144 --enable-features=PdfUseShowSaveFilePicker --disable-features=DropInputEventsWhilePaintHolding,FontDataServiceLinux,LocalNetworkAccessChecks,ScreenAIOCREnabled,SpareRendererForSitePerProcess,TraceSiteInstanceGetProcessCreation --variations-seed-version --pseudonymization-salt-handle=7,i,489207715106607674,16795796874458777125,4 --trace-process-track-uuid=3190708992871164437
+c           9775    9767       02:51 S     |   |   |       \_ /opt/t3code-bin/t3code --type=broker
+c           9266    9254       02:54 S     |   |   \_ /opt/t3code-bin/t3code --type=zygote
+c           9269    9266       02:54 S     |   |   |   \_ /opt/t3code-bin/t3code --type=zygote
+c           9372    9269       02:53 Sl    |   |   |       \_ /opt/t3code-bin/t3code --type=renderer --enable-crash-reporter=a2b316a1-fe9a-49e9-b905-532498d4450b,no_channel --user-data-dir=/home/c/.config/t3code-v2 --standard-schemes=t3code,t3code-dev,t3code --secure-schemes=t3code --cors-schemes=t3code --fetch-schemes=t3code --streaming-schemes=t3code,t3code-dev,t3code --code-cache-schemes=t3code --app-path=/opt/t3code-bin/resources/app.asar --enable-sandbox --ozone-platform=wayland --lang=en-US --num-raster-threads=4 --enable-main-frame-before-activation --renderer-client-id=4 --launch-time-ticks=322049308 --shared-files=v8_context_snapshot_data:100 --field-trial-handle=3,i,16239595997936803664,3807706950418632094,262144 --enable-features=PdfUseShowSaveFilePicker --disable-features=DropInputEventsWhilePaintHolding,FontDataServiceLinux,LocalNetworkAccessChecks,ScreenAIOCREnabled,SpareRendererForSitePerProcess,TraceSiteInstanceGetProcessCreation --variations-seed-version --pseudonymization-salt-handle=7,i,489207715106607674,16795796874458777125,4 --trace-process-track-uuid=3190708990060038890
+c           9330    9254       02:54 Sl    |   |   \_ /opt/t3code-bin/t3code --type=utility --utility-sub-type=network.mojom.NetworkService --lang=en-US --service-sandbox-type=none --render-node-override=/dev/dri/renderD128 --enable-crash-reporter=a2b316a1-fe9a-49e9-b905-532498d4450b,no_channel --user-data-dir=/home/c/.config/t3code-v2 --standard-schemes=t3code,t3code-dev,t3code --secure-schemes=t3code --cors-schemes=t3code --fetch-schemes=t3code --streaming-schemes=t3code,t3code-dev,t3code --code-cache-schemes=t3code --shared-files=v8_context_snapshot_data:100 --field-trial-handle=3,i,16239595997936803664,3807706950418632094,262144 --enable-features=PdfUseShowSaveFilePicker --disable-features=DropInputEventsWhilePaintHolding,FontDataServiceLinux,LocalNetworkAccessChecks,ScreenAIOCREnabled,SpareRendererForSitePerProcess,TraceSiteInstanceGetProcessCreation --variations-seed-version --pseudonymization-salt-handle=7,i,489207715106607674,16795796874458777125,4 --trace-process-track-uuid=3190708989122997041
+c           9411    9254       02:53 S<sl  |   |   \_ /opt/t3code-bin/t3code --require /opt/t3code-bin/resources/app.asar/apps/desktop/dist-electron/compileCache.cjs /opt/t3code-bin/resources/app.asar/apps/server/dist/bin.mjs --bootstrap-fd 3
+c           9502    9411       02:52 S<l   |   |       \_ /opt/t3code-bin/t3code --input-type=module -e /**  * The program of the proxy process. `NodeChildProcessProxy.run` calls  * {@link run} directly, and the default launcher runs it with  * `node --input-type=module -e`, from the source text that  * `scripts/generateProxyProcessSource.ts` generates from this module. So it  * must not import anything but Node.js builtins.  *  * The application sends the socket path and token in its first message, and  * the proxy process answers `Ready`. For each piped fd of a command it  * connects to the application's socket, identifies the socket with a header,  * and hands it to the command as that fd, so no output passes through the  * proxy process.  *  * @internal  */ import * as ChildProcess from "node:child_process" import * as Net from "node:net" import * as Util from "node:util"  /** @internal */ export const tokenLength = 16 /** @internal */ export const headerLength = tokenLength + 8  /** @internal */ export const run = ()       => {   if (typeof process.send !== "function") {     process.stderr.write("The proxy process must be started by NodeChildProcessSpawner.layerProxyProcess\n")     process.exitCode = 1     return   }   const send = (message        ) => {     if (process.connected) process.send?.(message)   }   const serializeError = (error                       ) => ({     message: error.message,     code: error.code,     errno: error.errno,     syscall: error.syscall,     path: error.path   })   const connect = (socketPath        , token        , id        , fd        ) =>     new Promise            ((resolve, reject) => {       const socket = Net.connect(socketPath)       socket.pause()       socket.once("error", reject)       socket.once("connect", () => {         const header = Buffer.alloc(headerLength)         header.write(token, "hex")         header.writeUInt32BE(id, tokenLength)         header.writeUInt32BE(fd, tokenLength + 4)         socket.write(header, (error) => error ? reject(error) : resolve(socket))       })     })   // Each spawned command, with the process or group that kills it   const running = new Map()   const spawn = async (socketPath        , token        , { args, command, id, options }         ) => {     const stdio = await Promise.allSettled(       options.stdio.map((mode, fd) => mode === "pipe" ? connect(socketPath, token, id, fd) : mode)     )     const values = stdio.map((result) => result.status === "fulfilled" ? result.value : undefined)     const sockets = values.filter((value) => value instanceof Net.Socket)     try {       const failure = stdio.find((result) => result.status === "rejected")       if (failure) throw failure.reason       // The command shares the file status flags of each socket, and libuv only       // makes fds 0 to 2 blocking       for (const socket of sockets) {         // A socket that has lost its handle is rejected by `spawn`         const errno = (socket                    )._handle?.setBlocking(true)         if (errno) throw new Error(`setBlocking failed: ${Util.getSystemErrorName(errno)}`)       }       const child = ChildProcess.spawn(command, args, { ...options, stdio: values                                  })       child.on("spawn", () => running.set(child, options.detached ? -child.pid : child.pid))       child.on("exit", () => running.delete(child))       child.on("error", (error) => send({ _tag: "Error", id, error: serializeError(error) }))       child.on("spawn", () => send({ _tag: "Spawned", id, pid: child.pid }))       child.on("exit", (code, signal) => send({ _tag: "Exit", id, code, signal }))     } catch (error) {       send({ _tag: "Error", id, error: serializeError(error                         ) })     } finally {       // The command holds its own copies of the sockets       for (const socket of sockets) socket.destroy()     }   }   // The application decides how to handle these. Once it has disconnected,   // the proxy process exits when its commands have exited.   process.on("SIGINT", () => {})   process.on("SIGTERM", () => {})   // An application that was killed never stops its commands, so they die with its channel.   // A deliberate close leaves them, so an unreferenced command can outlive the application.   let closing = false   process.on("disconnect", () => {     if (closing) return     for (const target of running.values()) {       try {         process.kill(target, "SIGKILL")       } catch {}     }   })   process.once("message", ({ socketPath, token }                                                         ) => {     process.on("message", (request         ) => request._tag === "Close" ? closing = true : spawn(socketPath, token, request))     send({ _tag: "Ready" })   }) }  run() 
+c           9671    9502       02:52 S<sl  |   |           \_ /opt/t3code-bin/resources/resource-monitor/t3-resource-monitor
+c          10049    9502       02:48 S<l   |   |           \_ /home/c/.t3/tools/cloudflared/2026.10.4/linux-x64/cloudflared tunnel --no-autoupdate --loglevel info --output default --metrics 127.0.0.1:0 run
+c          10060    9502       02:48 S<    |   |           \_ systemd-inhibit --what=sleep --who=T3 Code --why=Agents are working --mode=block sh -c echo && while kill -0 "$0" 2>/dev/null; do sleep 5; done 9411
+c          10070   10060       02:48 S<    |   |           |   \_ sh -c echo && while kill -0 "$0" 2>/dev/null; do sleep 5; done 9411
+c          15857   10070       00:03 S<    |   |           |       \_ sleep 5
+c          10295    9502       02:47 SNsl  |   |           \_ /home/c/.npm-global/lib/node_modules/@openai/codex/node_modules/@openai/codex-linux-x64/vendor/x86_64-unknown-linux-musl/bin/codex app-server -c thread_unload_delay_secs=0 -c model_provider="openai_token_sharing" -c model_providers.openai_token_sharing={name="OpenAI Token Sharing",base_url="https://api.openai.com/v1",model_catalog_url="https://api.openai.com/v1/models",wire_api="responses",requires_openai_auth=false,supports_websockets=false,auth={command="/opt/t3code-bin/t3code",args=["/opt/t3code-bin/resources/app.asar/apps/server/dist/bin.mjs","__managed-chatgpt-token","/tmp/t3-token-4AkXs6/s","codex_d3c3e39b-b576-4465-8b7a-2d19402e3a64","4fdf4b78-2545-43fd-8125-c06b85326e17","b8eafe427d121fff9a6fa81afcb575273a08adaf4075eb5e8f3b5125aa253504"],timeout_ms=80000,refresh_interval_ms=30000}} -c features.api_key_model_discovery=true -c features.multi_agent=false -c features.multi_agent_v2=false -c agents.enabled=false
+c          11051   10295       02:44 SNl   |   |           |   \_ /home/c/Documents/code/ITIR-suite/.venv/bin/python /home/c/Documents/code/ITIR-suite/.venv/bin/gdb-mcp-server
+c          11054   10295       02:44 SNl   |   |           |   \_ /home/c/.local/bin/mcp-grafana --tls-skip-verify
+c          11055   10295       02:44 S<l   |   |           |   \_ /home/c/Documents/code/ITIR-suite/.venv/bin/python -m itir_mcp
+c          11056   10295       02:44 SNl   |   |           |   \_ npm exec @playwright/mcp --browser chrome --cdp-endpoint http://127.0.0.1:9222 --shared-browser-context
+c          11341   11056       02:41 SNl   |   |           |   |   \_ node /home/c/.npm/_npx/86170c4cd1c5da32/node_modules/.bin/playwright-mcp --browser chrome --cdp-endpoint http://127.0.0.1:9222 --shared-browser-context
+c          11057   10295       02:44 SNl   |   |           |   \_ npm exec google-health-mcp-unofficial@0.7.6
+c          11443   11057       02:41 SNl   |   |           |   |   \_ node /home/c/.npm/_npx/bb4af3b48c50ef84/node_modules/.bin/google-health-mcp-server
+c          11058   10295       02:44 SNl   |   |           |   \_ /home/c/Documents/code/obscura/target/release/obscura mcp
+c          12007   10295       02:33 SNl   |   |           |   \_ /home/c/.npm-global/lib/node_modules/@openai/codex/node_modules/@openai/codex-linux-x64/vendor/x86_64-unknown-linux-musl/bin/codex-code-mode-host --listen grpc+stdio://
+c          13315   10295       01:27 S<s   |   |           |   \_ /usr/bin/bash -c nix develop /mnt/truenas/comet-net/gfx803_compat_graph#base --command /usr/bin/env | rg 'HSA|ROC|MIOPEN|TORCH|LD_LIBRARY_PATH' || true
+c          13316   13315       01:27 SNl   |   |           |       \_ nix develop /mnt/truenas/comet-net/gfx803_compat_graph#base --command /usr/bin/env
+c          13317   13315       01:27 SN    |   |           |       \_ rg HSA|ROC|MIOPEN|TORCH|LD_LIBRARY_PATH
+c          10305    9502       02:47 S<sl  |   |           \_ /home/c/.t3/tools/antigravity-acp/linux-x64/versions/b14aeb6be86ba4111ed327e18c6b7b624bb17d34dbf9d72b9e3abb77af7caf11/antigravity acp --gemini-dir /home/c/.t3/userdata/providers/antigravity/ac0a3dfd6dddb20962cecff6ee5fe65e19d3923be20e52c5ab52ff877f7e4c32 --app-data-dir antigravity-acp --log-file /home/c/.t3/userdata/providers/antigravity/ac0a3dfd6dddb20962cecff6ee5fe65e19d3923be20e52c5ab52ff877f7e4c32/antigravity-acp/log/acp-server-t3-5ea817a3-39ad-463a-b40f-a3d13dd8db8c.log
+c          11166   10305       02:43 S<l   |   |               \_ /home/c/.local/bin/uv run --directory /home/c/Documents/code/mitmproxy-mcp mitmproxy-mcp
+c          11245   11166       02:43 S<l   |   |               |   \_ /home/c/Documents/code/mitmproxy-mcp/.venv/bin/python /home/c/Documents/code/mitmproxy-mcp/.venv/bin/mitmproxy-mcp
+c          11338   10305       02:41 S<l   |   |               \_ /opt/t3code-bin/t3code /opt/t3code-bin/resources/app.asar/apps/server/dist/bin.mjs acp-mcp-bridge
+c          13739   10305       01:04 S<sl+  |   |               \_ lake env lean -o /tmp/LiteralSU3ExpChartHaarLowerBound.olean YangMills/LiteralSU3ExpChartHaarLowerBound.lean
+c          14703   13739       00:30 S<l+  |   |                   \_ lean -o /tmp/LiteralSU3ExpChartHaarLowerBound.olean YangMills/LiteralSU3ExpChartHaarLowerBound.lean
+c           9482    1626       02:53 SNLsl  |   \_ /usr/bin/kwalletd6
+c          12067    1626       02:27 SNsl  |   \_ /home/c/.opencode/bin/opencode serve --service
+c          12116   12067       02:26 SNsl  |       \_ /home/c/Documents/code/obscura/target/release/obscura mcp
+c          12117   12067       02:26 SNsl  |       \_ npm exec google-health-mcp-unofficial@0.7.6
+c          12213   12117       02:25 SNl   |       |   \_ node /home/c/.npm/_npx/bb4af3b48c50ef84/node_modules/.bin/google-health-mcp-server
+c          12118   12067       02:26 SNsl  |       \_ npm exec @playwright/mcp --browser chrome --cdp-endpoint http://127.0.0.1:9222 --shared-browser-context
+c          12189   12118       02:25 SNl   |           \_ node /home/c/.npm/_npx/86170c4cd1c5da32/node_modules/.bin/playwright-mcp --browser chrome --cdp-endpoint http://127.0.0.1:9222 --shared-browser-context
+root        3130       1       07:46 SNsl  \_ /usr/lib/upowerd
+root        3266       1       07:45 SNsl  \_ /usr/lib/udisks2/udisksd
+root        3353       1       07:44 SNsl  \_ /usr/lib/power-profiles-daemon
+rtkit       3582       1       07:43 SNsl  \_ /usr/lib/rtkit-daemon

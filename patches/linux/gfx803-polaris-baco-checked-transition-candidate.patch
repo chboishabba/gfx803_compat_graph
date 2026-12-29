@@ -1,0 +1,152 @@
+Subject: [RFC CANDIDATE, NOT FOR DEPLOYMENT] Polaris: retain preparatory BACO failures and check transition state
+
+Keep AMD's existing register command tables and ordering. Stop on any failed
+stage and require a valid mode observation. A failed transition remains
+uncertain for the device object's lifetime; this intentionally disallows
+automatic BACO retries and may leave the GPU unavailable. A successful
+software state observation is not a fresh physical retirement receipt.
+No new register writes or hardware execution. Separate excluded profile.
+
+diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu.h b/drivers/gpu/drm/amd/amdgpu/amdgpu.h
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu.h
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu.h
+@@ -691,7 +691,9 @@
+ 	atomic64_t			num_bytes_moved;
+ 	atomic64_t			num_evictions;
+ 	atomic64_t			num_vram_cpu_page_faults;
+ 	atomic_t			gpu_reset_counter;
+ 	atomic_t			vram_lost_counter;
++	/* Sticky uncertain Polaris BACO sequence, not a physical receipt. */
++	int				polaris_baco_error;
+ 
+ 	/* data for buffer migration throttling */
+diff --git a/drivers/gpu/drm/amd/pm/powerplay/hwmgr/polaris_baco.c b/drivers/gpu/drm/amd/pm/powerplay/hwmgr/polaris_baco.c
+--- a/drivers/gpu/drm/amd/pm/powerplay/hwmgr/polaris_baco.c
++++ b/drivers/gpu/drm/amd/pm/powerplay/hwmgr/polaris_baco.c
+@@ -168,45 +168,84 @@
+ 	{ CMD_DELAY_US, 0, 0, 0, 5, 0x0 }
+ };
+ 
+-int polaris_baco_set_state(struct pp_hwmgr *hwmgr, enum BACO_STATE state)
+-{
+-	enum BACO_STATE cur_state;
+-
+-	smu7_baco_get_state(hwmgr, &cur_state);
+-
+-	if (cur_state == state)
+-		/* aisc already in the target state */
+-		return 0;
+-
+-	if (state == BACO_STATE_IN) {
+-		baco_program_registers(hwmgr, gpio_tbl, ARRAY_SIZE(gpio_tbl));
+-		baco_program_registers(hwmgr, enable_fb_req_rej_tbl,
+-				       ARRAY_SIZE(enable_fb_req_rej_tbl));
+-		if (hwmgr->chip_id == CHIP_VEGAM) {
+-			baco_program_registers(hwmgr, use_bclk_tbl_vg, ARRAY_SIZE(use_bclk_tbl_vg));
+-			baco_program_registers(hwmgr, turn_off_plls_tbl_vg,
+-					       ARRAY_SIZE(turn_off_plls_tbl_vg));
+-		} else {
+-			baco_program_registers(hwmgr, use_bclk_tbl, ARRAY_SIZE(use_bclk_tbl));
+-			baco_program_registers(hwmgr, turn_off_plls_tbl,
+-					       ARRAY_SIZE(turn_off_plls_tbl));
+-		}
+-		baco_program_registers(hwmgr, clk_req_b_tbl, ARRAY_SIZE(clk_req_b_tbl));
+-		if (baco_program_registers(hwmgr, enter_baco_tbl,
+-					   ARRAY_SIZE(enter_baco_tbl)))
+-			return 0;
+-
+-	} else if (state == BACO_STATE_OUT) {
+-		/* HW requires at least 20ms between regulator off and on */
+-		msleep(20);
+-		/* Execute Hardware BACO exit sequence */
+-		if (baco_program_registers(hwmgr, exit_baco_tbl,
+-					   ARRAY_SIZE(exit_baco_tbl))) {
+-			if (baco_program_registers(hwmgr, clean_baco_tbl,
+-						   ARRAY_SIZE(clean_baco_tbl)))
+-				return 0;
+-		}
+-	}
+-
+-	return -EINVAL;
+-}
++static int polaris_baco_read_state(struct pp_hwmgr *hwmgr,
++                                  enum BACO_STATE *state)
++{
++	struct amdgpu_device *adev = hwmgr->adev;
++	u32 reg = RREG32(mmBACO_CNTL);
++
++	if (reg == U32_MAX)
++		return -EIO;
++	*state = reg & BACO_CNTL__BACO_MODE_MASK ? BACO_STATE_IN : BACO_STATE_OUT;
++	return 0;
++}
++
++static int polaris_baco_program_state(struct pp_hwmgr *hwmgr,
++                                     enum BACO_STATE state)
++{
++	if (state == BACO_STATE_IN) {
++		if (!baco_program_registers(hwmgr, gpio_tbl, ARRAY_SIZE(gpio_tbl)) ||
++		    !baco_program_registers(hwmgr, enable_fb_req_rej_tbl,
++					    ARRAY_SIZE(enable_fb_req_rej_tbl)))
++			return -EIO;
++		if (hwmgr->chip_id == CHIP_VEGAM) {
++			if (!baco_program_registers(hwmgr, use_bclk_tbl_vg,
++						    ARRAY_SIZE(use_bclk_tbl_vg)) ||
++			    !baco_program_registers(hwmgr, turn_off_plls_tbl_vg,
++						    ARRAY_SIZE(turn_off_plls_tbl_vg)))
++				return -EIO;
++		} else {
++			if (!baco_program_registers(hwmgr, use_bclk_tbl,
++						    ARRAY_SIZE(use_bclk_tbl)) ||
++			    !baco_program_registers(hwmgr, turn_off_plls_tbl,
++						    ARRAY_SIZE(turn_off_plls_tbl)))
++				return -EIO;
++		}
++		if (!baco_program_registers(hwmgr, clk_req_b_tbl,
++					    ARRAY_SIZE(clk_req_b_tbl)) ||
++		    !baco_program_registers(hwmgr, enter_baco_tbl,
++					    ARRAY_SIZE(enter_baco_tbl)))
++			return -EIO;
++	} else {
++		/* HW requires at least 20ms between regulator off and on. */
++		msleep(20);
++		if (!baco_program_registers(hwmgr, exit_baco_tbl,
++					    ARRAY_SIZE(exit_baco_tbl)) ||
++		    !baco_program_registers(hwmgr, clean_baco_tbl,
++					    ARRAY_SIZE(clean_baco_tbl)))
++			return -EIO;
++	}
++	return 0;
++}
++
++int polaris_baco_set_state(struct pp_hwmgr *hwmgr, enum BACO_STATE state)
++{
++	struct amdgpu_device *adev = hwmgr->adev;
++	enum BACO_STATE cur_state;
++	int ret;
++
++	if (state != BACO_STATE_IN && state != BACO_STATE_OUT)
++		return -EINVAL;
++	ret = READ_ONCE(adev->polaris_baco_error);
++	if (ret)
++		return ret;
++	ret = polaris_baco_read_state(hwmgr, &cur_state);
++	if (ret)
++		goto uncertain;
++	/* Idempotence is not a fresh power transition receipt. */
++	if (cur_state == state)
++		return 0;
++	ret = polaris_baco_program_state(hwmgr, state);
++	if (ret)
++		goto uncertain;
++	ret = polaris_baco_read_state(hwmgr, &cur_state);
++	if (!ret && cur_state != state)
++		ret = -EIO;
++	if (!ret)
++		return 0;
++uncertain:
++	/* Qualification only: no retry or success laundering after a
++	 * partial transition. PM mutex serializes the native callers. */
++	WRITE_ONCE(adev->polaris_baco_error, ret);
++	return ret;
++}

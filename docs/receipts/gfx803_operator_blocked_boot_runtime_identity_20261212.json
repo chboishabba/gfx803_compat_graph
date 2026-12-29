@@ -1,0 +1,50 @@
+{
+  "schema": "gfx803.operator-operational-status.v1",
+  "evidence_class": "operator-reported read-only status; raw lease and binary bytes not retrieved",
+  "kernel": "7.3.7-2-cachyos-bore",
+  "boot_id": "c788885e-448f-49f0-83bc-a2349c3a6581",
+  "lease": {
+    "device": "0000:01:00.0",
+    "status": "blocked",
+    "same_incident_boot": true,
+    "pid": 6415,
+    "exit_returncode": -11,
+    "stage": "p9.audio_policy_compare.begin",
+    "source_head": "8ab698030d30c6bef55c63131500c2c4a668d809",
+    "kernel_observation": {
+      "complete": true,
+      "fault_lines": []
+    },
+    "physical_retirement_certified": false
+  },
+  "installed": {
+    "rocr": {
+      "path": "/opt/rocm/lib/libhsa-runtime64.so.1.21.0",
+      "bytes": 5047712,
+      "sha256": "9ec7529c46b3fb4349903a42c98fbd77ec76c800eebdb506a5937552b67e8a22"
+    },
+    "isolated_radv": {
+      "path": "/var/tmp/radv_26_2_5_isolated/usr/lib/libvulkan_radeon.so",
+      "bytes": 22200056,
+      "sha256": "0580ed99c59877b82218f842bbbc3625ee5e3b1230d0290176b016cc51bb445b"
+    },
+    "system_radv": {
+      "path": "/usr/lib/libvulkan_radeon.so",
+      "bytes": 21520240,
+      "sha256": "92bf5276064add5cc0c8202ebae7d894b899bdece95fb8699251b123b9f8016b"
+    }
+  },
+  "source_review": {
+    "lila": "ec5c9037f7150fbb7be63a0ff37ee260d6f19a9c",
+    "same_boot_software_refusal_eligible": false,
+    "reason": "exit -11 not ordinary Python refusal exit 1",
+    "radv_expected_hash_matches": true,
+    "radv_incident_resolver_hash_matches": true,
+    "build_id_verified": false
+  },
+  "gpu_executed": false,
+  "lease_modified": false,
+  "deployment_authorized": false,
+  "same_boot_admitted": false,
+  "physical_retirement_certified": false
+}

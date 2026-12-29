@@ -1,0 +1,40 @@
+Subject: [RFC CANDIDATE, NOT FOR DEPLOYMENT] AMDGPU: preserve exact retained fences during checked clone
+
+The retirement-specific clone must not use the scheduler's coalescing
+insertion helper. Copy each already-retained entry directly into a fresh
+sync object, including signaled errors. Roll back only the private clone
+on allocation failure. Does not recover fences discarded before snapshot,
+prove physical completion, or change ordinary scheduler insertion.
+Apply after gfx803-gpuvm-checked-fence-release-rfc.patch.
+
+diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_sync.c b/drivers/gpu/drm/amd/amdgpu/amdgpu_sync.c
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu_sync.c
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_sync.c
+@@ -475,12 +475,22 @@
+ int amdgpu_sync_clone_checked(struct amdgpu_sync *source, struct amdgpu_sync *clone)
+ {
+-	struct amdgpu_sync_entry *e;
+-	int i, r;
++	struct amdgpu_sync_entry *e, *copy;
++	int i;
++
++	/* The source is serialized by its caller. The destination is private. */
++	if (source == clone || !hash_empty(clone->fences))
++		return -EINVAL;
+ 
+ 	hash_for_each(source->fences, i, e, node) {
+-		r = amdgpu_sync_fence(clone, e->fence, GFP_KERNEL);
+-		if (r)
+-			return r;
++		/* Ordinary sync insertion may replace a signaled entry or
++		 * coalesce by context. Neither is a retirement receipt. */
++		copy = kmem_cache_alloc(amdgpu_sync_slab, GFP_KERNEL);
++		if (!copy) {
++			amdgpu_sync_free(clone);
++			return -ENOMEM;
++		}
++		copy->fence = dma_fence_get(e->fence);
++		hash_add(clone->fences, &copy->node, copy->fence->context);
+ 	}
+ 	return 0;
+ }

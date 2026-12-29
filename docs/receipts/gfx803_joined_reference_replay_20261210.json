@@ -1,0 +1,230 @@
+{
+  "schema": "gfx803.joined-reference-replay.v1",
+  "reference": "torvalds/linux:v7.3",
+  "manifest_commit": "ca776286ca33876a4ea3392b5448a5fedbf12afa",
+  "manifest_git_blob": "a252dc589f13c24a93cd1d061ff3e4e3498b468d",
+  "ordered_patches": [
+    "gfx803-hiq-fed-rollback-rfc.patch",
+    "gfx803-hiq-runlist-unpublished-rfc.patch",
+    "gfx803-integrated-kfd-retirement-rfc.patch",
+    "gfx803-legacy-aql-alias-admission-rfc.patch",
+    "gfx803-hqd-dequeue-safety-rfc.patch",
+    "gfx803-userptr-restore-disposition-rfc.patch",
+    "gfx803-t1-svm-concurrent-eviction-v73-rfc.patch",
+    "gfx803-kfd-reset-return-rfc.patch",
+    "gfx803-queue-update-ring-owner-rfc.patch",
+    "gfx803-memory-retirement-admission-rfc.patch",
+    "gfx803-parent-retirement-userptr-publication-rfc.patch",
+    "gfx803-native-hardware-fini-disposition-rfc.patch",
+    "gfx803-gpuvm-dma-release-disposition-rfc.patch",
+    "gfx803-gpuvm-checked-fence-release-rfc.patch",
+    "gfx803-userptr-identity-and-release-join-rfc.patch",
+    "gfx803-ttm-userptr-dma-identity-rfc.patch",
+    "gfx803-tlb-fence-failure-consumer-rfc.patch",
+    "gfx803-hmm-physical-pin-owner-candidate.patch",
+    "gfx803-process-release-consumer-candidate.patch",
+    "gfx803-hws-physical-pin-release-candidate.patch",
+    "gfx803-hws-physical-retirement-scope-candidate.patch",
+    "gfx803-terminal-vtd-dma-isolation-candidate.patch",
+    "gfx803-terminal-hws-vm-close-candidate.patch",
+    "gfx803-polaris-baco-checked-transition-candidate.patch",
+    "gfx803-vi-reset-resume-disposition-candidate.patch",
+    "gfx803-hws-unqualified-release-refusal-candidate.patch",
+    "gfx803-hmm-mapped-sg-escrow-candidate.patch",
+    "gfx803-kfd-parent-unplug-publication-candidate.patch",
+    "gfx803-native-parent-fini-status-joined-candidate.patch",
+    "gfx803-hws-query-release-separation-candidate.patch"
+  ],
+  "evidence_class": "connector-retrieved reference source; each file replayed with unique exact old-side hunk match in manifest order, in memory in disjoint batches; not native donor git apply",
+  "hunks": 304,
+  "files": [
+    {
+      "path": "drivers/gpu/drm/amd/amdkfd/kfd_packet_manager.c",
+      "hunks": 2,
+      "reference_git_blob": "85bf1790a6c8204481af271fbb324dbefe7e84d8"
+    },
+    {
+      "path": "drivers/gpu/drm/amd/amdkfd/kfd_device_queue_manager.c",
+      "hunks": 40,
+      "reference_git_blob": "4594824985e1eff3cb1cde0726553b25ad1bab3e"
+    },
+    {
+      "path": "drivers/gpu/drm/amd/amdkfd/kfd_kernel_queue.c",
+      "hunks": 1,
+      "reference_git_blob": "3ffa081daaec16b77d9c7fb44866c8cc8a5b5c02"
+    },
+    {
+      "path": "drivers/gpu/drm/amd/amdkfd/kfd_priv.h",
+      "hunks": 13,
+      "reference_git_blob": "435bf26929680c8a6e5e730de45427f377948add"
+    },
+    {
+      "path": "drivers/gpu/drm/amd/amdkfd/kfd_device.c",
+      "hunks": 6,
+      "reference_git_blob": "586e640f13dcec27ed1d8da3ddc19f7fa4875e99"
+    },
+    {
+      "path": "drivers/gpu/drm/amd/amdkfd/kfd_doorbell.c",
+      "hunks": 8,
+      "reference_git_blob": "fdcf7f2d1b5b41002215cdae24c569f549290a11"
+    },
+    {
+      "path": "drivers/gpu/drm/amd/amdkfd/kfd_queue.c",
+      "hunks": 8,
+      "reference_git_blob": "15eeaaebbbcd754acf317dc0833be128ec988839"
+    },
+    {
+      "path": "drivers/gpu/drm/amd/amdkfd/kfd_device_queue_manager.h",
+      "hunks": 1,
+      "reference_git_blob": "c9f9f7a8711175d64dce7c38253d713e469de16a"
+    },
+    {
+      "path": "drivers/gpu/drm/amd/amdkfd/kfd_process_queue_manager.c",
+      "hunks": 11,
+      "reference_git_blob": "4fe40e9fcfc8b3b9d9e655b08ab81300cfcf8a1b"
+    },
+    {
+      "path": "drivers/gpu/drm/amd/amdkfd/kfd_chardev.c",
+      "hunks": 26,
+      "reference_git_blob": "344da6c0e96ad548202a4bb4bcc67d535c61a5de"
+    },
+    {
+      "path": "drivers/gpu/drm/amd/amdkfd/kfd_process.c",
+      "hunks": 7,
+      "reference_git_blob": "0a7c1900da959370b3d0a10e3827a2357d5911fe"
+    },
+    {
+      "path": "drivers/gpu/drm/amd/amdkfd/kfd_svm.c",
+      "hunks": 11,
+      "reference_git_blob": "d7f2ff5c8f024ad71c1fd9b6d074fb548ae078ab"
+    },
+    {
+      "path": "drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.c",
+      "hunks": 65,
+      "reference_git_blob": "d66881684ee56416d1bc1b0d23c9249138032f39"
+    },
+    {
+      "path": "drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd.h",
+      "hunks": 10,
+      "reference_git_blob": "1b7dc0d3963b80f79881bda5a9bc4d387b7b4aef"
+    },
+    {
+      "path": "drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd.c",
+      "hunks": 6,
+      "reference_git_blob": "ca5860e493a605306a7668808a37f22e33196df9"
+    },
+    {
+      "path": "drivers/gpu/drm/amd/amdgpu/amdgpu_sync.h",
+      "hunks": 1,
+      "reference_git_blob": "51eb4382c91ebd216b3be4ae80d8923ff9c5c8db"
+    },
+    {
+      "path": "drivers/gpu/drm/amd/amdgpu/amdgpu_sync.c",
+      "hunks": 1,
+      "reference_git_blob": "d6ae9974c952ee9b8d4fdbbbd78a046b32e4f31a"
+    },
+    {
+      "path": "drivers/gpu/drm/amd/amdgpu/amdgpu_object.c",
+      "hunks": 1,
+      "reference_git_blob": "1b6c32a177fb6a7c4a40f61062c52402bf3072bf"
+    },
+    {
+      "path": "drivers/gpu/drm/amd/amdgpu/amdgpu_ttm.c",
+      "hunks": 20,
+      "reference_git_blob": "83968886c29a644c734f87dcccb6bd2e8b7a94f3"
+    },
+    {
+      "path": "drivers/gpu/drm/amd/amdgpu/amdgpu_ttm.h",
+      "hunks": 2,
+      "reference_git_blob": "af1e7fcc717566585e35e479efe3b9b6e0445f7c"
+    },
+    {
+      "path": "drivers/gpu/drm/amd/amdgpu/amdgpu_hmm.h",
+      "hunks": 3,
+      "reference_git_blob": "140bc9cd57b422a1918e66d5e8c495be9a2df01d"
+    },
+    {
+      "path": "drivers/gpu/drm/amd/amdgpu/amdgpu_hmm.c",
+      "hunks": 4,
+      "reference_git_blob": "a7d13e337d8468796537f7ee68c4d41d7724cf1b"
+    },
+    {
+      "path": "drivers/gpu/drm/amd/amdgpu/amdgpu_vm_tlb_fence.c",
+      "hunks": 2,
+      "reference_git_blob": "82b8badde4530068f0a471ad448933166151304e"
+    },
+    {
+      "path": "drivers/gpu/drm/amd/amdgpu/amdgpu_vm.c",
+      "hunks": 12,
+      "reference_git_blob": "4a63b472f68ec8e6497813bb94baaddc2a37e0cf"
+    },
+    {
+      "path": "drivers/gpu/drm/amd/amdgpu/amdgpu_vm.h",
+      "hunks": 3,
+      "reference_git_blob": "d32183cd9e0fcde6d7392d2bbc9dcbc47c001d54"
+    },
+    {
+      "path": "drivers/gpu/drm/amd/amdgpu/amdgpu_gmc.c",
+      "hunks": 2,
+      "reference_git_blob": "61dc2a6be7e774c2c687501a19ded8407559c3be"
+    },
+    {
+      "path": "drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gfx_v8.c",
+      "hunks": 3,
+      "reference_git_blob": "dc74fa26cf022f2055e0ac6f84209448cc5c5236"
+    },
+    {
+      "path": "drivers/gpu/drm/amd/amdgpu/gfx_v8_0.c",
+      "hunks": 4,
+      "reference_git_blob": "7f91186ef1d1e16135e2fe004f874cdda9d4e911"
+    },
+    {
+      "path": "drivers/gpu/drm/amd/amdgpu/amdgpu_device.c",
+      "hunks": 15,
+      "reference_git_blob": "9269e780feb730d881697b0663318718c777d98a"
+    },
+    {
+      "path": "drivers/gpu/drm/amd/amdgpu/amdgpu_drv.c",
+      "hunks": 3,
+      "reference_git_blob": "d9d794a7db96482e56339b5855b08b02788527a4"
+    },
+    {
+      "path": "drivers/gpu/drm/amd/amdgpu/amdgpu.h",
+      "hunks": 1,
+      "reference_git_blob": "a9c6f5d4a6397c27bcd2e160d1d5f693cd5c0697"
+    },
+    {
+      "path": "include/linux/iommu.h",
+      "hunks": 3,
+      "reference_git_blob": "ac43b8b93f14aa4853e794eec5e6ca39d1eac0f1"
+    },
+    {
+      "path": "drivers/iommu/iommu.c",
+      "hunks": 6,
+      "reference_git_blob": "cd1bca7ede9af63b5817ddf0d666ee138438c836"
+    },
+    {
+      "path": "drivers/iommu/intel/iommu.c",
+      "hunks": 2,
+      "reference_git_blob": "2e3b3ab216f8f51d1dcfc7f24755f76ed300a561"
+    },
+    {
+      "path": "drivers/gpu/drm/amd/pm/powerplay/hwmgr/polaris_baco.c",
+      "hunks": 1,
+      "reference_git_blob": "a6a6d43b09f8f615bdbb1b189c04ac0ce0416d60"
+    }
+  ],
+  "failures": [],
+  "full_donor_git_apply": false,
+  "kernel_build": false,
+  "rocr_build": false,
+  "physical_retirement_certified": false,
+  "deployment_authorized": false,
+  "gpu_executed": false,
+  "same_boot_admitted": false,
+  "limitations": [
+    "A prior oversized connector batch exceeded the tool call limit; successful disjoint batches replace that attempt.",
+    "Only joined Linux reference profile covered; not separate DRM or ROCr profile.",
+    "New leaf cleanup candidate 0d7a6f6886e9b287a733dbfbd8701ab32f5f72c9 is outside this manifest and replay receipt."
+  ]
+}

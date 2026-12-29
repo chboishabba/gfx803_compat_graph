@@ -1,0 +1,11 @@
+diff --git a/drivers/gpu/drm/amd/pm/powerplay/hwmgr/smu7_hwmgr.c b/drivers/gpu/drm/amd/pm/powerplay/hwmgr/smu7_hwmgr.c
+--- a/drivers/gpu/drm/amd/pm/powerplay/hwmgr/smu7_hwmgr.c
++++ b/drivers/gpu/drm/amd/pm/powerplay/hwmgr/smu7_hwmgr.c
+@@ -1499,5 +1499,7 @@ static int smu7_populate_edc_leakage_registers(struct pp_hwmgr *hwmgr)
+ 					   NULL);
+ 	}
++	if (ret)
++		pr_warn_ratelimited("SMU7 EDC controller command failed: %d\n", ret);
+ 
+ 	return ret;
+ }

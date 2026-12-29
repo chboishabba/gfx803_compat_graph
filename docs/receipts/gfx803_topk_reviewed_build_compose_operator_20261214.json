@@ -1,0 +1,25 @@
+{
+  "schema": "gfx803.topk-reviewed-build-compose.operator.v1",
+  "evidence_class": "operator report; raw workstation build and overlay receipts not independently retrieved",
+  "review_head": "31606972555846a3d5ba15fc4abcc1d01cb09ef7",
+  "pytorch_source": "d70fd61bab718a3d49b053efa8058efc0566b2b0",
+  "build_returncode": 0,
+  "compose_returncode": 0,
+  "build_receipt_sha256": "43195a29daa274a0fb8b4f932790101c27c9c0c84cba380e8a915b3f19ecd2eb",
+  "wheel_store": "/nix/store/7grg5pwifpm8a9vh3ssr61r4z8pcn0i3-torch-2.14.0+gitd70fd61-cp312-cp312-linux_x86_64.whl",
+  "wheel_sha256": "d48d38fd700f813b2f3ec74a4ad31b8b985f4fb43f1760dfe7d664ede2560a41",
+  "hip_member_sha256": "f91ca4e1687c39e410ba9f61dd19d90e48493d84387fc6471c48ad5b200330c0",
+  "overlay": "/nix/store/prj453g5jjbhwy2lhs082llf83y82i6p-gfx803-schaka101-torch-candidate-overlay",
+  "overlay_receipt_local": "/var/tmp/topk-reviewed-delivery-b10e59ae/composed/overlay.json",
+  "cpu_import": {
+    "torch": "2.14.0+gitd70fd61",
+    "hip": "7.16.26385",
+    "cuda_initialized": false
+  },
+  "gpu_qualification_complete": false,
+  "cache_published": false,
+  "clean_client_restore_verified": false,
+  "release_admitted": false,
+  "physical_retirement_certified": false,
+  "disposition": "use ordinary current eligible lease candidate qualification; old incident-specific temp files not required; no reboot or unpatched replay"
+}

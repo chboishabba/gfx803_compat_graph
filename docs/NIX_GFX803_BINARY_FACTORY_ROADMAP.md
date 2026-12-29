@@ -1,5 +1,11 @@
 # gfx803 Nix binary factory: build and distribution roadmap (2026-11-04)
 
+> **Latest delivery scope (15 December):** [Schaka reuse-first handoff](GFX803_SCHAKA_REUSE_DELIVERY_20261215.md) and [controlling cut](GFX803_EVIDENCE_FIRST_DELIVERY_CUT_20261215.md) supersede earlier mandatory native-source acquisition/build instructions. The full native factory is deferred; preserve it and its checkpoints. Use the existing published reviewed candidate first. No new admission or kernel hardening.
+
+> **Controlling priority correction (15 December):** [Evidence-first delivery cut](GFX803_EVIDENCE_FIRST_DELIVERY_CUT_20261215.md) supersedes earlier P0 assignments. Comprehensive physical teardown is frozen research, not a compatibility delivery gate. Retain historical receipts and excluded candidates; no new admission.
+
+> **15 December controlling status:** [Re-audited Schaka/Nix delivery cut](GFX803_REUSE_FIRST_NATIVE_CONTINUATION_20261215.md#15-december--native-offline-dependency-producers-and-consumer-binding-current) supersedes stale pending import and TopK case counts below. Phase A is operational at candidate scope; B has a published reviewed wheel/overlay with all nine case IDs reported passing across two distinct campaigns, but independent clean-client and whole-stack acceptance remain open. Phase C now has source-written native candidate derivations through MIGraphX, all framework wheels and final assembly, plus a separate prospective TheRock compiler/device-library subset. None is Nix-evaluated or built. Exact historical compiler provenance, coherent SDK integration, transitive locks, native compilation and final closure qualification remain open. Phase D's source DAG and exact prospective recipe comparison are implemented, actual incremental builds/promotion/rollback open. Phase E maintainer acceptance remains external. Native fault containment is separately controlled by [physical transaction](GFX803_PHYSICAL_TRANSACTION_20261210.md#15-december--reduced-physical-max-cut-and-exact-checked-snapshot); do not repeat unchanged builds or routine TopK tests to pay that obligation. The dated tables below preserve historical evidence, not current instructions.
+
 ## Scope and ownership
 
 The product is **both a reproducible build environment and independently installable gfx803 binaries**. Consumers should not need Docker, an old Ubuntu root filesystem, or ROCm compilation; developers should be able to reconstruct accepted packages from exact sources, patches, compiler and package graph.
@@ -906,3 +912,7 @@ TopK-dispatch versus KFD-recovery attribution are tracked in
 [TopK/KFD parallel workboard](GFX803_TOPK_KFD_PARALLEL_WORKBOARD_20261114.md).
 No hardware rerun or causal driver patch is claimed by this
 documentation update.
+
+## 15 December — reuse-first native continuation
+
+[Current continuation](GFX803_REUSE_FIRST_NATIVE_CONTINUATION_20261215.md) records the published reviewed candidate, corrected component DAG, distinct-suite evidence fix and first source-native SGEMM shim derivation against the imported coherent SDK. Native Nix build and full modular SDK remain unqualified. No routine restart or repeat of the delivered TopK benchmark.

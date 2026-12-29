@@ -1,0 +1,51 @@
+{
+  "schema": "gfx803.operator-lila-workload-lane-reconciliation.v1",
+  "operator_report": {
+    "current_boot": "08e9edb3-8686-4b94-8880-25f11377af74",
+    "source_head": "ec5c9037f7150fbb7be63a0ff37ee260d6f19a9c",
+    "error": "one shot only; preserve interrupted diagnostic, no retry",
+    "gpu_children_started": 0,
+    "lease_status": "complete",
+    "lease_stage": "cold_boot_operational_candidate",
+    "prior_output_preserved": true
+  },
+  "repository_evidence": {
+    "repo": "chboishabba/LeechTransformer",
+    "evidence_head": "0f56e73ff5035be58205e2c795ae44cca829dba8",
+    "old_attempt": {
+      "run_start_blob": "b1bb70c2c21888a43cb6445a0383c8fcfe229482",
+      "trace_blob": "8f88c5a6ee440ef822cb668c9d0bf39579d884b8",
+      "fault_blob": "afc11b3a6cf538b8deedac3d17f1a0a86d76a5d3",
+      "boot": "83ccf744-b114-4c42-8627-195dae4abf52",
+      "pid": 7132,
+      "programs": 222,
+      "vulkan_allocated_bytes": 787575664,
+      "last_stage": "snapshot.hip.verify_after_vulkan_close",
+      "timeout_seconds": 90
+    },
+    "serial_isolation": {
+      "head": "b3e5d0fcb06fcc8a38b610007c9f7cf4674e7785",
+      "result_blob": "4a36ec5308752dc4690801931b68962756ea8edf",
+      "passed": true,
+      "gpu_children_started": 3,
+      "vulkan_submissions": 0,
+      "vulkan_dispatches": 0
+    },
+    "persistent": {
+      "head": "be88b5dd18be7a3be36ec7520c31d1d52d12621d",
+      "core": "2fce981d1a8f872a94d898d766fd5b7e1d2663a0",
+      "operator_report_blob": "464266096bdc97a40c0f93673e791eabb6689caf",
+      "prior_output": "/mnt/truenas/comet-net/experiments/x369_native_translation_20261126/step8_persistent_be88b5dd_2fce981d",
+      "prior_plan_sha256": "a8c51d3c4a0345134b3e1604b44d1b571d7f0556dd513b224316070bd814652c",
+      "cpu_tests_reported": 95,
+      "shaders_reported": 17,
+      "gpu_children_started": 0,
+      "prior_boot_admission": false,
+      "runner_blob": "5603dc9c32814a1efa018011132659b1200a96d2"
+    }
+  },
+  "next": "Use existing PR9 persistent prepare --admitted-new-boot, with previous exact source and historical score predecessor inputs, new output directory, no GPU run requested. Preserve old plans. Never replay PR7 same-process setup or replace evidence.",
+  "physical_retirement_certified": false,
+  "deployment_authorized": false,
+  "gpu_executed": false
+}

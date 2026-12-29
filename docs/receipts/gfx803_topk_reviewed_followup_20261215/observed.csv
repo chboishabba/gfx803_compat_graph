@@ -1,0 +1,5 @@
+case,shape,k,dtype,status,median_ms,min_ms,values_ok,indices_ok,torch,hip,arch,error
+0,2x4,2,float32,ok,0.0816,0.0565,True,True,2.14.0+gitd70fd61,7.16.26385,gfx803,
+1,2048x64,8,float32,ok,0.1197,0.1166,True,True,2.14.0+gitd70fd61,7.16.26385,gfx803,
+5,32x151936,50,float16,ok,3.2123,3.1221,True,True,2.14.0+gitd70fd61,7.16.26385,gfx803,
+4,32x151936,50,float32,ok,5.6047,5.3109,True,True,2.14.0+gitd70fd61,7.16.26385,gfx803,

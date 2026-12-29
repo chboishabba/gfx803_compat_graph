@@ -1,0 +1,367 @@
+Subject: [RFC CANDIDATE, NOT FOR DEPLOYMENT] drm/amdgpu: acquire PT parent before TTM init and retain live failed PT ownership
+
+Apply after six separate DRM candidates. Reuse existing KFD TLB retention concept on this isolated DRM qualification profile (not stacked with the KFD candidate). Preserve native parent references across allocation failure and avoid dangling tree entries on clear failure. Do not detach VI child page tables on unqualified translation retirement. Live VM containment only; terminal close/TTM physical release remain unresolved.
+
+diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_object.c b/drivers/gpu/drm/amd/amdgpu/amdgpu_object.c
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu_object.c
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_object.c
+@@ -631,9 +631,10 @@
+  * Returns:
+  * 0 for success or a negative error code on failure.
+  */
+-int amdgpu_bo_create(struct amdgpu_device *adev,
+-			       struct amdgpu_bo_param *bp,
+-			       struct amdgpu_bo **bo_ptr)
++static int amdgpu_bo_create_owned(struct amdgpu_device *adev,
++				  struct amdgpu_bo_param *bp,
++				  struct amdgpu_bo **bo_ptr,
++				  struct amdgpu_bo *parent)
+ {
+ 	struct ttm_operation_ctx ctx = {
+ 		.interruptible = (bp->type != ttm_bo_type_kernel),
+@@ -663,8 +664,13 @@
+ 		size = ALIGN(size, PAGE_SIZE);
+ 	}
+ 
+-	if (!amdgpu_bo_validate_size(adev, size, bp->domain))
+-		return -ENOMEM;
++	/* A borrowed reservation must have a live owner before TTM can
++	 * publish backing or enter its error/delayed destruction paths. */
++	if (parent && (bp->resv != parent->tbo.base.resv ||
++		       bp->type != ttm_bo_type_kernel || bp->destroy))
++		return -EINVAL;
++	if (!amdgpu_bo_validate_size(adev, size, bp->domain))
++		return -ENOMEM;
+ 
+ 	BUG_ON(bp->bo_ptr_size < sizeof(struct amdgpu_bo));
+ 
+@@ -672,8 +678,9 @@
+ 	bo = kvzalloc(bp->bo_ptr_size, GFP_KERNEL);
+ 	if (bo == NULL)
+ 		return -ENOMEM;
+-	bo->retirement_cookie = dma_fence_context_alloc(1);
+-	drm_gem_private_object_init(adev_to_drm(adev), &bo->tbo.base, size);
++	bo->parent = amdgpu_bo_ref(parent);
++	bo->retirement_cookie = dma_fence_context_alloc(1);
++	drm_gem_private_object_init(adev_to_drm(adev), &bo->tbo.base, size);
+ 	bo->tbo.base.funcs = &amdgpu_gem_object_funcs;
+ 	bo->vm_bo = NULL;
+ 	bo->preferred_domains = bp->preferred_domain ? bp->preferred_domain :
+@@ -761,8 +768,14 @@
+ 	return r;
+ }
+ 
+-/**
+- * amdgpu_bo_create_user - create an &amdgpu_bo_user buffer object
++int amdgpu_bo_create(struct amdgpu_device *adev,
++		     struct amdgpu_bo_param *bp, struct amdgpu_bo **bo_ptr)
++{
++	return amdgpu_bo_create_owned(adev, bp, bo_ptr, NULL);
++}
++
++/**
++ * amdgpu_bo_create_user - create an &amdgpu_bo_user buffer object
+  * @adev: amdgpu device object
+  * @bp: parameters to be used for the buffer object
+  * @ubo_ptr: pointer to the buffer object pointer
+@@ -802,9 +815,10 @@
+  * 0 for success or a negative error code on failure.
+  */
+ 
+-int amdgpu_bo_create_vm(struct amdgpu_device *adev,
+-			struct amdgpu_bo_param *bp,
+-			struct amdgpu_bo_vm **vmbo_ptr)
++int amdgpu_bo_create_vm_owned(struct amdgpu_device *adev,
++			      struct amdgpu_bo_param *bp,
++			      struct amdgpu_bo_vm **vmbo_ptr,
++			      struct amdgpu_bo *parent)
+ {
+ 	struct amdgpu_bo *bo_ptr;
+ 	int r;
+@@ -812,8 +826,8 @@
+ 	/* bo_ptr_size will be determined by the caller and it depends on
+ 	 * num of amdgpu_vm_pt entries.
+ 	 */
+-	BUG_ON(bp->bo_ptr_size < sizeof(struct amdgpu_bo_vm));
+-	r = amdgpu_bo_create(adev, bp, &bo_ptr);
++	BUG_ON(bp->bo_ptr_size < sizeof(struct amdgpu_bo_vm));
++	r = amdgpu_bo_create_owned(adev, bp, &bo_ptr, parent);
+ 	if (r)
+ 		return r;
+ 
+@@ -821,8 +835,15 @@
+ 	return r;
+ }
+ 
+-/**
+- * amdgpu_bo_kmap - map an &amdgpu_bo buffer object
++int amdgpu_bo_create_vm(struct amdgpu_device *adev,
++			struct amdgpu_bo_param *bp,
++			struct amdgpu_bo_vm **vmbo_ptr)
++{
++	return amdgpu_bo_create_vm_owned(adev, bp, vmbo_ptr, NULL);
++}
++
++/**
++ * amdgpu_bo_kmap - map an &amdgpu_bo buffer object
+  * @bo: &amdgpu_bo buffer object to be mapped
+  * @ptr: kernel virtual address to be returned
+  *
+diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_object.h b/drivers/gpu/drm/amd/amdgpu/amdgpu_object.h
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu_object.h
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_object.h
+@@ -277,7 +277,11 @@
+ int amdgpu_bo_create_vm(struct amdgpu_device *adev,
+ 			struct amdgpu_bo_param *bp,
+ 			struct amdgpu_bo_vm **ubo_ptr);
+-void amdgpu_bo_free_kernel(struct amdgpu_bo **bo, u64 *gpu_addr,
++int amdgpu_bo_create_vm_owned(struct amdgpu_device *adev,
++			      struct amdgpu_bo_param *bp,
++			      struct amdgpu_bo_vm **vmbo_ptr,
++			      struct amdgpu_bo *parent);
++void amdgpu_bo_free_kernel(struct amdgpu_bo **bo, u64 *gpu_addr,
+ 			   void **cpu_addr);
+ void amdgpu_bo_free_isp_user(struct amdgpu_bo *bo);
+ int amdgpu_bo_kmap(struct amdgpu_bo *bo, void **ptr);
+diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_vm.h b/drivers/gpu/drm/amd/amdgpu/amdgpu_vm.h
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu_vm.h
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_vm.h
+@@ -391,7 +391,12 @@
+ 	 * This list contains amdgpu_bo_va_mapping objects which have been freed
+ 	 * but not updated in the PTs
+ 	 */
+-	struct list_head	freed;
++	struct list_head	freed;
++	/* Reuse the KFD retirement disposition on this isolated DRM stack.
++	 * Pending PTs remain tree-owned; no later live publication on error.
++	 */
++	struct list_head	tlb_retained_pt;
++	int			tlb_retirement_error;
+ 
+ 	/* contains the page directory */
+ 	struct amdgpu_vm_bo_base     root;
+diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_vm_pt.c b/drivers/gpu/drm/amd/amdgpu/amdgpu_vm_pt.c
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu_vm_pt.c
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_vm_pt.c
+@@ -438,9 +438,10 @@
+  * @vmbo: pointer to the buffer object pointer
+  * @xcp_id: GPU partition id
+  */
+-int amdgpu_vm_pt_create(struct amdgpu_device *adev, struct amdgpu_vm *vm,
+-			int level, bool immediate, struct amdgpu_bo_vm **vmbo,
+-			int32_t xcp_id)
++static int amdgpu_vm_pt_create_owned(struct amdgpu_device *adev,
++				     struct amdgpu_vm *vm, int level,
++				     bool immediate, struct amdgpu_bo_vm **vmbo,
++				     int32_t xcp_id, struct amdgpu_bo *parent)
+ {
+ 	struct amdgpu_bo_param bp;
+ 	unsigned int num_entries;
+@@ -473,11 +474,16 @@
+ 	bp.no_wait_gpu = immediate;
+ 	bp.xcp_id_plus1 = xcp_id + 1;
+ 
+-	if (vm->root.bo)
+-		bp.resv = vm->root.bo->tbo.base.resv;
+-
+-	{
+-		int r = amdgpu_bo_create_vm(adev, &bp, vmbo);
++	if (vm->root.bo) {
++		if (!parent || parent->tbo.base.resv != vm->root.bo->tbo.base.resv)
++			return -EINVAL;
++		bp.resv = vm->root.bo->tbo.base.resv;
++	} else if (parent) {
++		return -EINVAL;
++	}
++
++	{
++		int r = amdgpu_bo_create_vm_owned(adev, &bp, vmbo, parent);
+ 
+ 		if (!r)
+ 			trace_amdgpu_retirement_backing_observe(adev, "pt_attach",
+@@ -488,8 +494,16 @@
+ 	}
+ }
+ 
+-/**
+- * amdgpu_vm_pt_alloc - Allocate a specific page table
++int amdgpu_vm_pt_create(struct amdgpu_device *adev, struct amdgpu_vm *vm,
++			int level, bool immediate, struct amdgpu_bo_vm **vmbo,
++			int32_t xcp_id)
++{
++	return amdgpu_vm_pt_create_owned(adev, vm, level, immediate, vmbo,
++					 xcp_id, NULL);
++}
++
++/**
++ * amdgpu_vm_pt_alloc - Allocate a specific page table
+  *
+  * @adev: amdgpu_device pointer
+  * @vm: VM to allocate page tables for
+@@ -508,35 +522,37 @@
+ 			      bool immediate)
+ {
+ 	struct amdgpu_vm_bo_base *entry = cursor->entry;
+-	struct amdgpu_bo *pt_bo;
+-	struct amdgpu_bo_vm *pt;
++	struct amdgpu_bo *pt_bo, *parent;
++	struct amdgpu_bo_vm *pt;
+ 	int r;
+ 
+ 	if (entry->bo)
+ 		return 0;
+ 
+-	amdgpu_vm_eviction_unlock(vm);
+-	r = amdgpu_vm_pt_create(adev, vm, cursor->level, immediate, &pt,
+-				vm->root.bo->xcp_id);
+-	amdgpu_vm_eviction_lock(vm);
+-	if (r)
+-		return r;
+-
+-	/* Keep a reference to the root directory to avoid
+-	 * freeing them up in the wrong order.
+-	 */
+-	pt_bo = &pt->bo;
+-	pt_bo->parent = amdgpu_bo_ref(cursor->parent->bo);
+-	amdgpu_vm_bo_base_init(entry, vm, pt_bo);
+-	r = amdgpu_vm_pt_clear(adev, vm, pt, immediate);
+-	if (r)
+-		goto error_free_pt;
+-
+-	return 0;
+-
+-error_free_pt:
+-	amdgpu_bo_unref(&pt_bo);
+-	return r;
++	/* Keep a reference across the unlocked allocation interval, and
++	 * transfer independent ownership into the child before TTM init. */
++	parent = amdgpu_bo_ref(cursor->parent->bo);
++	amdgpu_vm_eviction_unlock(vm);
++	r = amdgpu_vm_pt_create_owned(adev, vm, cursor->level, immediate, &pt,
++				      vm->root.bo->xcp_id, parent);
++	amdgpu_vm_eviction_lock(vm);
++	amdgpu_bo_unref(&parent);
++	if (r)
++		return r;
++
++	pt_bo = &pt->bo;
++	amdgpu_vm_bo_base_init(entry, vm, pt_bo);
++	r = amdgpu_vm_pt_clear(adev, vm, pt, immediate);
++	if (r) {
++		/* base_init installed the tree owner and BO backlinks. A
++		 * local unref would leave a stale entry and may free backing
++		 * after partial publication. Retain it in the actual tree. */
++		if (!vm->tlb_retirement_error)
++			WRITE_ONCE(vm->tlb_retirement_error, r);
++		return r;
++	}
++
++	return 0;
+ }
+ 
+ /**
+diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_vm.c b/drivers/gpu/drm/amd/amdgpu/amdgpu_vm.c
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu_vm.c
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_vm.c
+@@ -591,8 +591,11 @@
+ 	struct amdgpu_vm_bo_base *bo_base, *tmp;
+ 	int r;
+ 
+-	dma_resv_assert_held(vm->root.bo->tbo.base.resv);
+-	if (vm->generation != new_vm_generation) {
++	dma_resv_assert_held(vm->root.bo->tbo.base.resv);
++	r = READ_ONCE(vm->tlb_retirement_error);
++	if (r)
++		return r;
++	if (vm->generation != new_vm_generation) {
+ 		vm->generation = new_vm_generation;
+ 		amdgpu_vm_bo_reset_state_machine(vm);
+ 		amdgpu_vm_fini_entities(vm);
+@@ -678,7 +681,7 @@
+ 	amdgpu_vm_assert_locked(vm);
+ 
+ 	amdgpu_vm_eviction_lock(vm);
+-	ret = !vm->evicting;
++	ret = !vm->evicting && !READ_ONCE(vm->tlb_retirement_error);
+ 	amdgpu_vm_eviction_unlock(vm);
+ 
+ 	ret &= list_empty(&vm->kernel.evicted);
+@@ -1000,9 +1003,12 @@
+ 	bool flush_tlb_needed = false;
+ 	int r, idx;
+ 
+-	amdgpu_vm_assert_locked(vm);
+-
+-	if (list_empty(&vm->kernel.needs_update))
++	amdgpu_vm_assert_locked(vm);
++
++	r = READ_ONCE(vm->tlb_retirement_error);
++	if (r)
++		return r;
++	if (list_empty(&vm->kernel.needs_update))
+ 		return 0;
+ 
+ 	if (!drm_dev_enter(adev_to_drm(adev), &idx))
+@@ -1168,10 +1174,13 @@
+ 	params.unlocked = unlocked;
+ 	params.needs_flush = flush_tlb;
+ 	params.override_pte = allow_override && adev->gmc.override_pte;
+-	INIT_LIST_HEAD(&params.tlb_flush_waitlist);
+-
+-	amdgpu_vm_eviction_lock(vm);
+-	if (vm->evicting) {
++	INIT_LIST_HEAD(&params.tlb_flush_waitlist);
++
++	amdgpu_vm_eviction_lock(vm);
++	r = READ_ONCE(vm->tlb_retirement_error);
++	if (r)
++		goto error_free;
++	if (vm->evicting) {
+ 		r = -EBUSY;
+ 		goto error_free;
+ 	}
+@@ -1252,10 +1261,27 @@
+ 		tlb_cb = NULL;
+ 	}
+ 
+-	amdgpu_vm_pt_free_list(adev, &params);
+-
+-error_free:
+-	kfree(tlb_cb);
++	/* VI has no qualified checked translation retirement producer.
++	 * Do not detach/release collapsed child PTs on a void request.
++	 * This qualification-only branch deliberately refuses the update
++	 * after retaining native ownership; not a production release path. */
++	if (adev->family == AMDGPU_FAMILY_VI &&
++	    !list_empty(&params.tlb_flush_waitlist)) {
++		r = -EOPNOTSUPP;
++		goto error_free;
++	}
++	amdgpu_vm_pt_free_list(adev, &params);
++
++error_free:
++	/* Never leave intrusive links in a returned stack-local list. The
++	 * original tree still owns the PT BOs and parent references. */
++	if (r && !list_empty(&params.tlb_flush_waitlist)) {
++		list_splice_tail_init(&params.tlb_flush_waitlist,
++				      &vm->tlb_retained_pt);
++		if (!vm->tlb_retirement_error)
++			WRITE_ONCE(vm->tlb_retirement_error, r);
++	}
++	kfree(tlb_cb);
+ 	amdgpu_vm_eviction_unlock(vm);
+ 	drm_dev_exit(idx);
+ 	return r;
+@@ -2606,8 +2632,10 @@
+ 	amdgpu_vm_bo_status_init(&vm->always_valid);
+ 	spin_lock_init(&vm->individual_lock);
+ 	amdgpu_vm_bo_status_init(&vm->individual);
+-	INIT_LIST_HEAD(&vm->freed);
+-	INIT_KFIFO(vm->faults);
++	INIT_LIST_HEAD(&vm->freed);
++	INIT_LIST_HEAD(&vm->tlb_retained_pt);
++	vm->tlb_retirement_error = 0;
++	INIT_KFIFO(vm->faults);
+ 	spin_lock_init(&vm->stats_lock);
+ 
+ 	r = amdgpu_vm_init_entities(adev, vm);

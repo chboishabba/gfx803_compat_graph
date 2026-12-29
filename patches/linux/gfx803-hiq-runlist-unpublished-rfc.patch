@@ -1,0 +1,33 @@
+Subject: [RFC ONLY] drm/amdkfd: release new unpublished runlist after submit rejection
+
+Requires gfx803-hiq-fed-rollback-rfc.patch. The audited v7.3 submit error
+is FED before pointer publication. Only release the newly constructed IB.
+Refuse a new runlist if one already exists, instead of entering the common
+failure cleanup and freeing the existing IB. DQM serialization required.
+
+diff --git a/drivers/gpu/drm/amd/amdkfd/kfd_packet_manager.c b/drivers/gpu/drm/amd/amdkfd/kfd_packet_manager.c
+--- a/drivers/gpu/drm/amd/amdkfd/kfd_packet_manager.c
++++ b/drivers/gpu/drm/amd/amdkfd/kfd_packet_manager.c
+@@ -375,6 +375,10 @@ int pm_send_runlist(struct packet_manager *pm, struct list_head *dqm_queues)
+ 	size_t rl_ib_size, packet_size_dwords;
+ 	int retval;
+ 
++	/* Do not release an earlier runlist on a new allocation failure. */
++	if (WARN_ON(pm->allocated))
++		return -EINVAL;
++
+ 	retval = pm_create_runlist_ib(pm, dqm_queues, &rl_gpu_ib_addr,
+ 					&rl_ib_size);
+ 	if (retval)
+@@ -394,9 +398,11 @@ int pm_send_runlist(struct packet_manager *pm, struct list_head *dqm_queues)
+ 		goto fail_create_runlist;
+ 
+ 	retval = kq_submit_packet(pm->priv_queue);
++	if (retval)
++		goto fail_acquire_packet_buffer;
+ 
+ 	mutex_unlock(&pm->lock);
+ 
+ 	return retval;
+ 
+ fail_create_runlist:

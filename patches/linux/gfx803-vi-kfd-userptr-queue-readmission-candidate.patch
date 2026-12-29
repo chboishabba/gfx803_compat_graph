@@ -1,0 +1,266 @@
+Subject: [RFC CANDIDATE, NOT FOR DEPLOYMENT] KFD: halt all userptr queue readmission after VI cross-writer fault
+
+After gfx803-vi-kfd-userptr-cs-refusal-candidate.patch. The shared
+KFD process now carries a sticky refuse flag when a VI userptr attachment
+is invalidated or a concurrent map observes invalid state. Userptr worker,
+TTM-driven process restoration, KFD queue creation/update and GPUVM map
+refuse while it is set, without repeated retry scheduling. This is
+containment only; no automatic re-enable or physical completion is claimed.
+This global process refusal is deliberately conservative across peers and
+must not be deployed until the physical retirement / restoration contract
+is qualified. Concurrent hardware queue create/eviction still needs DQM
+linearization; these ioctl prechecks are not a complete writer seal.
+
+diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.c b/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.c
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.c
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.c
+@@ -72,7 +72,15 @@
+ 
+ #define domain_string(domain) domain_bit_to_string[ffs(domain)-1]
+ 
+-static void amdgpu_amdkfd_restore_userptr_worker(struct work_struct *work);
++static void amdgpu_amdkfd_restore_userptr_worker(struct work_struct *work);
++
++/* Sticky process-side admission. Reset is not a physical retire receipt. */
++bool amdgpu_amdkfd_gpuvm_userptr_halted(void *context)
++{
++	struct amdkfd_process_info *info = context;
++
++	return info && READ_ONCE(info->retirement_userptr_halted);
++}
+ 
+ static bool kfd_mem_is_attached(struct amdgpu_vm *avm,
+ 		struct kgd_mem *mem)
+@@ -2066,9 +2074,13 @@
+ 		mutex_unlock(&mem->process_info->notifier_lock);
+ 	}
+ 
+-	mutex_lock(&mem->lock);
+-
+-	domain = mem->domain;
++	mutex_lock(&mem->lock);
++	if (amdgpu_amdkfd_gpuvm_userptr_halted(mem->process_info)) {
++		ret = -ESHUTDOWN;
++		goto out;
++	}
++
++	domain = mem->domain;
+ 	bo_size = bo->tbo.base.size;
+ 
+ 	pr_debug("Map VA 0x%llx - 0x%llx to vm %p domain %s\n",
+@@ -2124,8 +2136,9 @@
+ 		mutex_lock(&mem->process_info->notifier_lock);
+ 		if (mem->invalid && adev->family == AMDGPU_FAMILY_VI) {
+ 			mutex_lock(&adev->notifier_lock);
+-			WRITE_ONCE(avm->retirement_kfd_userptr_blocked, true);
+-			mutex_unlock(&adev->notifier_lock);
++			WRITE_ONCE(avm->retirement_kfd_userptr_blocked, true);
++			WRITE_ONCE(mem->process_info->retirement_userptr_halted, true);
++			mutex_unlock(&adev->notifier_lock);
+ 		}
+ 		entry->is_mapped = true;
+ 		mutex_unlock(&mem->process_info->notifier_lock);
+@@ -2564,8 +2577,9 @@
+ 		if (!vm)
+ 			continue;
+ 		mutex_lock(&adev->notifier_lock);
+-		WRITE_ONCE(vm->retirement_kfd_userptr_blocked, true);
+-		mutex_unlock(&adev->notifier_lock);
++		WRITE_ONCE(vm->retirement_kfd_userptr_blocked, true);
++		WRITE_ONCE(process_info->retirement_userptr_halted, true);
++		mutex_unlock(&adev->notifier_lock);
+ 	}
+ 	if (++process_info->evicted_bos == 1) {
+ 		/* First eviction, stop the queues */
+@@ -2866,9 +2880,14 @@
+ 	uint32_t evicted_bos;
+ 
+ 	mutex_lock(&process_info->notifier_lock);
+-	evicted_bos = process_info->evicted_bos;
+-	mutex_unlock(&process_info->notifier_lock);
+-	if (!evicted_bos)
++	evicted_bos = process_info->evicted_bos;
++	/* Permanent refusal without a busy requeue on an impossible restore. */
++	if (READ_ONCE(process_info->retirement_userptr_halted)) {
++		mutex_unlock(&process_info->notifier_lock);
++		return;
++	}
++	mutex_unlock(&process_info->notifier_lock);
++	if (!evicted_bos)
+ 		return;
+ 
+ 	/* Reference task and mm in case of concurrent process termination */
+@@ -2899,8 +2918,9 @@
+ 	 * reference counting inside KFD will handle this case.
+ 	 */
+ 	mutex_lock(&process_info->notifier_lock);
+-	if (process_info->evicted_bos != evicted_bos)
+-		goto unlock_notifier_out;
++	if (process_info->evicted_bos != evicted_bos ||
++	    READ_ONCE(process_info->retirement_userptr_halted))
++		goto unlock_notifier_out;
+ 
+ 	if (confirm_valid_user_pages_locked(process_info)) {
+ 		WARN(1, "User pages unexpectedly invalid");
+@@ -2922,8 +2942,9 @@
+ 	mutex_unlock(&process_info->lock);
+ 
+ 	/* If validation failed, reschedule another attempt */
+-	if (evicted_bos) {
+-		queue_delayed_work(system_freezable_wq,
++	if (evicted_bos &&
++	    !READ_ONCE(process_info->retirement_userptr_halted)) {
++		queue_delayed_work(system_freezable_wq,
+ 			&process_info->restore_userptr_work,
+ 			msecs_to_jiffies(AMDGPU_USERPTR_RESTORE_DELAY_MS));
+ 
+@@ -2980,11 +3001,15 @@
+ 	struct drm_exec exec;
+ 	int ret;
+ 
+-	INIT_LIST_HEAD(&duplicate_save);
+-
+-	mutex_lock(&process_info->lock);
+-
+-	drm_exec_init(&exec, DRM_EXEC_IGNORE_DUPLICATES, 0);
++	INIT_LIST_HEAD(&duplicate_save);
++
++	mutex_lock(&process_info->lock);
++	if (amdgpu_amdkfd_gpuvm_userptr_halted(process_info)) {
++		mutex_unlock(&process_info->lock);
++		return -ESHUTDOWN;
++	}
++
++	drm_exec_init(&exec, DRM_EXEC_IGNORE_DUPLICATES, 0);
+ 	drm_exec_until_all_locked(&exec) {
+ 		list_for_each_entry(peer_vm, &process_info->vm_list_head,
+ 				    vm_list_node) {
+diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd.h b/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd.h
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd.h
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd.h
+@@ -148,8 +148,10 @@
+ 	struct amdgpu_amdkfd_fence *eviction_fence;
+ 
+ 	/* MMU-notifier related fields */
+-	struct mutex notifier_lock;
+-	uint32_t evicted_bos;
++	struct mutex notifier_lock;
++	uint32_t evicted_bos;
++	/* Sticky VI userptr recovery refusal; never silently re-admit. */
++	bool retirement_userptr_halted;
+ 	/* kfd context id */
+ 	u16 context_id;
+ 	struct delayed_work restore_userptr_work;
+@@ -157,7 +159,17 @@
+ 	bool block_mmu_notifications;
+ };
+ 
+-int amdgpu_amdkfd_init(void);
++/* The VM CS gate is compiled even without HSA; do not leave an
++ * unresolved amdgpu_amdkfd_gpuvm reference in that configuration. */
++#if IS_ENABLED(CONFIG_HSA_AMD)
++bool amdgpu_amdkfd_gpuvm_userptr_halted(void *process_info);
++#else
++static inline bool amdgpu_amdkfd_gpuvm_userptr_halted(void *process_info)
++{
++	return false;
++}
++#endif
++int amdgpu_amdkfd_init(void);
+ void amdgpu_amdkfd_fini(void);
+ void amdgpu_amdkfd_teardown_processes(struct amdgpu_device *adev);
+ 
+diff --git a/drivers/gpu/drm/amd/amdkfd/kfd_process.c b/drivers/gpu/drm/amd/amdkfd/kfd_process.c
+--- a/drivers/gpu/drm/amd/amdkfd/kfd_process.c
++++ b/drivers/gpu/drm/amd/amdkfd/kfd_process.c
+@@ -2113,12 +2113,17 @@
+ }
+ 
+ /* kfd_process_restore_queues - Restore all user queues of a process */
+-int kfd_process_restore_queues(struct kfd_process *p)
+-{
+-	int r, ret = 0;
+-	int i;
+-
+-	for (i = 0; i < p->n_pdds; i++) {
++int kfd_process_restore_queues(struct kfd_process *p)
++{
++	int r, ret = 0;
++	int i;
++
++	/* All queue restorers, including reset and TTM eviction callers,
++	 * must refuse after ambiguous VI userptr retirement. */
++	if (amdgpu_amdkfd_gpuvm_userptr_halted(p->kgd_process_info))
++		return -ESHUTDOWN;
++
++	for (i = 0; i < p->n_pdds; i++) {
+ 		struct kfd_process_device *pdd = p->pdds[i];
+ 		struct device *dev = pdd->dev->adev->dev;
+ 
+diff --git a/drivers/gpu/drm/amd/amdkfd/kfd_chardev.c b/drivers/gpu/drm/amd/amdkfd/kfd_chardev.c
+--- a/drivers/gpu/drm/amd/amdkfd/kfd_chardev.c
++++ b/drivers/gpu/drm/amd/amdkfd/kfd_chardev.c
+@@ -397,11 +397,15 @@
+ 	if (err)
+ 		return err;
+ 
+-	pr_debug("Looking for gpu id 0x%x\n", args->gpu_id);
+-
+-	mutex_lock(&p->mutex);
+-
+-	pdd = kfd_process_device_data_by_id(p, args->gpu_id);
++	pr_debug("Looking for gpu id 0x%x\n", args->gpu_id);
++
++	mutex_lock(&p->mutex);
++	if (amdgpu_amdkfd_gpuvm_userptr_halted(p->kgd_process_info)) {
++		err = -ESHUTDOWN;
++		goto err_pdd;
++	}
++
++	pdd = kfd_process_device_data_by_id(p, args->gpu_id);
+ 	if (!pdd) {
+ 		pr_debug("Could not find gpu id 0x%x\n", args->gpu_id);
+ 		err = -EINVAL;
+@@ -435,13 +439,18 @@
+ 		}
+ 	}
+ 
+-	err = kfd_queue_acquire_buffers(pdd, &q_properties);
+-	if (err) {
+-		pr_debug("failed to acquire user queue buffers\n");
+-		goto err_acquire_queue_buf;
+-	}
+-
+-	pr_debug("Creating queue for process pid %d on gpu 0x%x\n",
++	err = kfd_queue_acquire_buffers(pdd, &q_properties);
++	if (err) {
++		pr_debug("failed to acquire user queue buffers\n");
++		goto err_acquire_queue_buf;
++	}
++	/* Recheck after potentially blocking queue-buffer acquisition. */
++	if (amdgpu_amdkfd_gpuvm_userptr_halted(p->kgd_process_info)) {
++		err = -ESHUTDOWN;
++		goto err_create_queue;
++	}
++
++	pr_debug("Creating queue for process pid %d on gpu 0x%x\n",
+ 			p->lead_thread->pid,
+ 			dev->id);
+ 
+@@ -556,9 +565,13 @@
+ 	pr_debug("Updating queue id %d for process pid %d\n",
+ 			args->queue_id, p->lead_thread->pid);
+ 
+-	mutex_lock(&p->mutex);
+-
+-	retval = pqm_update_queue_properties(&p->pqm, args->queue_id, &properties);
++	mutex_lock(&p->mutex);
++	if (amdgpu_amdkfd_gpuvm_userptr_halted(p->kgd_process_info)) {
++		mutex_unlock(&p->mutex);
++		return -ESHUTDOWN;
++	}
++
++	retval = pqm_update_queue_properties(&p->pqm, args->queue_id, &properties);
+ 
+ 	mutex_unlock(&p->mutex);
+ 

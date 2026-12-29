@@ -1,0 +1,8 @@
+host=cachy-lambo
+capture_time=2026-12-30T01:50:52+10:00
+incident_first_recorded=2026-12-30T01:48:15+10:00
+current_boot_id=206951ee6bd547a7a7b603a5c9e86110
+previous_boot_id=b5a09f909cfe4e638df2151a0c94597d
+kernel=7.3.7-2-cachyos-bore
+repo_head=f229908b846936ad422d7f8e97b43d4c18514ec9
+branch=fix/gfx803-c1b-kfd-recovery-model

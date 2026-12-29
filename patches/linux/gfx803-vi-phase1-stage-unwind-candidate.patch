@@ -1,0 +1,73 @@
+Subject: [EXCLUDED RFC, NOT FOR DEPLOYMENT] VI phase-one scoped display unwind
+
+Requires gfx803-vi-phase1-unwind-status-candidate.patch. Select only initially
+active display stages with successful suspend callbacks for local rollback.
+Do not infer rollback of the failed stage. Existing ordering and gating
+callbacks retained. Cross-IP dependency, callback atomicity, caller
+disposition and physical qualification remain open. Not an ordered profile.
+
+diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_device.c b/drivers/gpu/drm/amd/amdgpu/amdgpu_device.c
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu_device.c
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_device.c
+@@ -2,6 +2,9 @@
+ {
+ 	int i, r, rec;
+ 	int restore_error = 0;
++	bool covered = adev->family == AMDGPU_FAMILY_VI && !amdgpu_sriov_vf(adev);
++	bool completed[AMDGPU_MAX_IP_NUM] = { false };
++	bool was_active;
+ 
+ 	amdgpu_device_set_pg_state(adev, AMD_PG_STATE_UNGATE);
+ 	amdgpu_device_set_cg_state(adev, AMD_CG_STATE_UNGATE);
+@@ -22,14 +25,38 @@
+ 		if (adev->ip_blocks[i].version->type != AMD_IP_BLOCK_TYPE_DCE)
+ 			continue;
+ 
++		was_active = adev->ip_blocks[i].status.hw;
+ 		r = amdgpu_ip_block_suspend(&adev->ip_blocks[i]);
+ 		if (r)
+ 			goto unwind;
++		if (covered && was_active &&
++		    adev->ip_blocks[i].version->funcs->suspend)
++			completed[i] = true;
+ 	}
+ 
+ 	return 0;
+ unwind:
+-	rec = amdgpu_device_ip_resume_phase3(adev);
++	if (covered) {
++		/* Only the completed, initially active display stages belong to
++		 * this local unwind. Failed or unattempted stages are not
++		 * certified by the software hw flag. Preserve the original
++		 * forward resume ordering and stop at the first resume error.
++		 */
++		rec = 0;
++		for (i = 0; i < adev->num_ip_blocks; i++) {
++			if (!completed[i])
++				continue;
++			if (!adev->ip_blocks[i].version->funcs->resume) {
++				rec = -EOPNOTSUPP;
++				break;
++			}
++			rec = amdgpu_ip_block_resume(&adev->ip_blocks[i]);
++			if (rec)
++				break;
++		}
++	} else {
++		rec = amdgpu_device_ip_resume_phase3(adev);
++	}
+ 	if (rec) {
+ 		restore_error = rec;
+ 		dev_err(adev->dev,
+@@ -47,9 +74,8 @@
+ 	rec = amdgpu_device_set_cg_state(adev, AMD_CG_STATE_GATE);
+ 	if (rec && !restore_error)
+ 		restore_error = rec;
+-	if (restore_error && adev->family == AMDGPU_FAMILY_VI &&
+-	    !amdgpu_sriov_vf(adev)) {
+-		dev_err(adev->dev, "phase1 unwind failed: suspend %d restore %d\n",
++	if (covered) {
++		dev_err(adev->dev, "phase1 failed stage unresolved: suspend %d restore %d\n",
+ 			r, restore_error);
+ 		return -EIO;
+ 	}

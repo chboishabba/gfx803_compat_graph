@@ -1,0 +1,109 @@
+Subject: [RFC ONLY] KFD: preserve observed process eviction uncertainty through nested eviction and restore
+
+Apply after the four retention RFCs, v7.3. Do not deploy independently.
+No MMU isolation proof: HMM/SVM callbacks still return after failed quiesce,
+GPUVM restore workers can mutate backing before resume, and cross-device
+fault/restore races require a real process-wide transaction. No latch clear.
+
+diff --git a/drivers/gpu/drm/amd/amdkfd/kfd_device_queue_manager.c b/drivers/gpu/drm/amd/amdkfd/kfd_device_queue_manager.c
+--- a/drivers/gpu/drm/amd/amdkfd/kfd_device_queue_manager.c
++++ b/drivers/gpu/drm/amd/amdkfd/kfd_device_queue_manager.c
+@@ -1439,7 +1439,12 @@
+ 
+-	dqm_lock(dqm);
+-	if (qpd->evicted++ > 0) /* already evicted, do nothing */
+-		goto out;
+-
+-	pdd = qpd_to_pdd(qpd);
++	dqm_lock(dqm);
++	/* A software eviction count does not prove physical quiescence. */
++	if (READ_ONCE(dqm->dev->kfd->gtt_retirement_uncertain)) {
++		retval = -EIO;
++		goto out;
++	}
++	if (qpd->evicted++ > 0) /* already evicted, do nothing */
++		goto out;
++
++	pdd = qpd_to_pdd(qpd);
+ 
+@@ -1595,5 +1600,10 @@
+ 
+-	dqm_lock(dqm);
+-	if (WARN_ON_ONCE(!qpd->evicted)) /* already restored, do nothing */
+-		goto out;
++	dqm_lock(dqm);
++	/* Refuse before mutating queue state or repinning backing. */
++	if (READ_ONCE(dqm->dev->kfd->gtt_retirement_uncertain)) {
++		retval = -EIO;
++		goto out;
++	}
++	if (WARN_ON_ONCE(!qpd->evicted)) /* already restored, do nothing */
++		goto out;
+ 	if (qpd->evicted > 1) { /* ref count still > 0, decrement & quit */
+diff --git a/drivers/gpu/drm/amd/amdkfd/kfd_process.c b/drivers/gpu/drm/amd/amdkfd/kfd_process.c
+--- a/drivers/gpu/drm/amd/amdkfd/kfd_process.c
++++ b/drivers/gpu/drm/amd/amdkfd/kfd_process.c
+@@ -2061,5 +2061,5 @@
+  */
+-int kfd_process_evict_queues(struct kfd_process *p, uint32_t trigger)
+-{
+-	int r = 0;
++int kfd_process_evict_queues(struct kfd_process *p, uint32_t trigger)
++{
++	int r = 0, uncertain = 0;
+ 	int i;
+@@ -2080,12 +2080,23 @@
+ 		 */
+-		if (r && r != -EIO) {
+-			dev_err(dev, "Failed to evict process queues\n");
+-			goto fail;
+-		}
+-		n_evicted++;
+-
+-		pdd->dev->dqm->is_hws_hang = false;
+-	}
+-
+-	return r;
++		if (READ_ONCE(pdd->dev->kfd->gtt_retirement_uncertain)) {
++			/* Continue trying to close the other device owners, but
++			 * never replace an uncertain outcome with success. */
++			if (!uncertain)
++				uncertain = r ? r : -EIO;
++			dev_err(dev, "KFD retirement: process eviction uncertain, pasid=%u rc=%d\n",
++				p->pasid, uncertain);
++			continue;
++		}
++		if (r && r != -EIO) {
++			dev_err(dev, "Failed to evict process queues\n");
++			if (uncertain)
++				continue; /* do not restart already stopped queues */
++			goto fail;
++		}
++		n_evicted++;
++
++		pdd->dev->dqm->is_hws_hang = false;
++	}
++
++	return uncertain ? uncertain : r;
+ 
+@@ -2115,8 +2126,14 @@
+ /* kfd_process_restore_queues - Restore all user queues of a process */
+-int kfd_process_restore_queues(struct kfd_process *p)
+-{
+-	int r, ret = 0;
+-	int i;
+-
+-	for (i = 0; i < p->n_pdds; i++) {
++int kfd_process_restore_queues(struct kfd_process *p)
++{
++	int r, ret = 0;
++	int i;
++
++	/* Refuse the whole restore, rather than restart a subset after an
++	 * observed device failure. Per-DQM guards also check under its lock. */
++	for (i = 0; i < p->n_pdds; i++)
++		if (READ_ONCE(p->pdds[i]->dev->kfd->gtt_retirement_uncertain))
++			return -EIO;
++
++	for (i = 0; i < p->n_pdds; i++) {
+ 		struct kfd_process_device *pdd = p->pdds[i];

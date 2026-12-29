@@ -1,0 +1,352 @@
+Subject: [RFC CANDIDATE, NOT FOR DEPLOYMENT] VI: bind KFD terminal clear to actual alias and reset scope
+
+Local shared BO aliases only. Preflight the entire extant attachment list
+and its exact single/AQL double-map geometry. Seal all covered VMs before
+draining any. Bind software operations to observed reset/VRAM/VM identity;
+no reset lock is held over native fence waits or the TLB helper. Unknown
+or empty inventory is not a positive result. Constructor unwind removes
+discoverability before releasing attachment references. No physical
+retirement or notifier success is certified, no release or readmission.
+
+diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.c b/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.c
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.c
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.c
+@@ -1012,15 +1012,17 @@
+ 	for (; i >= 0; i--) {
+ 		if (!attachment[i])
+ 			continue;
+-		if (attachment[i]->bo_va) {
+-			(void)amdgpu_bo_reserve(bo[i], true);
+-			if (--attachment[i]->bo_va->ref_count == 0)
+-				amdgpu_vm_bo_del(adev, attachment[i]->bo_va);
+-			amdgpu_bo_unreserve(bo[i]);
+-			mutex_lock(&mem->process_info->notifier_lock);
+-			list_del(&attachment[i]->list);
+-			mutex_unlock(&mem->process_info->notifier_lock);
+-		}
++		if (attachment[i]->bo_va) {
++			/* Unpublish the constructor's attachment before dropping
++			 * its BO/VM references, just as normal detach does. */
++			mutex_lock(&mem->process_info->notifier_lock);
++			list_del(&attachment[i]->list);
++			mutex_unlock(&mem->process_info->notifier_lock);
++			(void)amdgpu_bo_reserve(bo[i], true);
++			if (--attachment[i]->bo_va->ref_count == 0)
++				amdgpu_vm_bo_del(adev, attachment[i]->bo_va);
++			amdgpu_bo_unreserve(bo[i]);
++		}
+ 		if (bo[i])
+ 			drm_gem_object_put(&bo[i]->tbo.base);
+ 		kfree(attachment[i]);
+@@ -2650,93 +2652,198 @@
+ }
+ 
+ /* Driver-reported CS/PT/TLB status, NOT a physical completion receipt. */
+-static int vi_kfd_clear_userptr_cs(struct kgd_mem *mem, struct amdgpu_vm *vm,
+-				  unsigned long deadline)
+-{
+-	struct amdgpu_device *adev;
+-	struct dma_fence *fence = NULL;
+-	unsigned long now, noreclaim;
+-	u64 size, start, last;
+-	long waited;
+-	int ret;
+-
+-	lockdep_assert_held(&mem->process_info->notifier_lock);
+-	if (!vm->root.bo || !vm->pasid)
+-		return -ENODEV;
+-	adev = amdgpu_ttm_adev(vm->root.bo->tbo.bdev);
+-	if (adev->family != AMDGPU_FAMILY_VI)
+-		return -EOPNOTSUPP;
+-	size = mem->bo->tbo.base.size;
+-	if (!size || size % AMDGPU_GPU_PAGE_SIZE)
+-		return -EINVAL;
+-	if (mem->aql_queue) {
+-		if (size > U64_MAX / 2)
+-			return -EOVERFLOW;
+-		size *= 2;
+-	}
+-	start = mem->va >> AMDGPU_GPU_PAGE_SHIFT;
+-	last = start + (size >> AMDGPU_GPU_PAGE_SHIFT) - 1;
+-	if (last < start)
+-		return -EOVERFLOW;
+-	if (vm->process_info != mem->process_info)
+-		return -EOPNOTSUPP;
+-	ret = amdgpu_vm_retirement_tryseal_kfd(adev, vm);
+-	if (ret)
+-		return ret;
+-	ret = vi_kfd_wait_published_cs(vm, mem->process_info, deadline);
+-	if (ret || time_after_eq(jiffies, deadline))
+-		return ret ? ret : -ETIMEDOUT;
+-	noreclaim = memalloc_noreclaim_save();
+-	ret = amdgpu_vm_retirement_clear_kfd(adev, vm, start, last, &fence);
+-	memalloc_noreclaim_restore(noreclaim);
+-	if (ret)
+-		goto out;
+-	now = jiffies;
+-	if (!fence || time_after_eq(now, deadline)) {
+-		ret = fence ? -ETIMEDOUT : -EIO;
+-		goto out;
+-	}
+-	waited = dma_fence_wait_timeout(fence, false, deadline - now);
+-	if (waited <= 0) {
+-		ret = waited < 0 ? (int)waited : -ETIMEDOUT;
+-		goto out;
+-	}
+-	ret = dma_fence_get_status(fence);
+-	if (ret <= 0) {
+-		ret = ret < 0 ? ret : -EIO;
+-		goto out;
+-	}
+-	atomic64_inc(&vm->tlb_seq);
+-	ret = amdgpu_vm_flush_compute_tlb(adev, vm,
+-					  TLB_FLUSH_HEAVYWEIGHT, 1);
+-out:
+-	dma_fence_put(fence);
+-	return ret;
+-}
+-
+-static int vi_kfd_drain_userptr_cs(struct kgd_mem *mem)
+-{
+-	struct kfd_mem_attachment *entry;
+-	struct amdkfd_process_info *pi = mem->process_info;
+-	unsigned long deadline = jiffies + msecs_to_jiffies(2000);
+-	int error = 0;
+-	lockdep_assert_held(&pi->notifier_lock);
+-	list_for_each_entry(entry, &mem->attachments, list) {
+-		struct amdgpu_vm *vm;
+-		int ret;
+-
+-		if (!entry->bo_va || entry->adev->family != AMDGPU_FAMILY_VI)
+-			continue;
+-		vm = entry->bo_va->base.vm;
+-		if (!vm)
+-			continue;
+-		ret = vi_kfd_clear_userptr_cs(mem, vm, deadline);
+-		if (ret && !error)
+-			error = ret;
+-	}
+-	return error;
+-}
+-
++static int vi_kfd_alias_range(u64 base, u64 size, bool aql, u64 va,
++			      u64 max_pfn, u64 *start, u64 *last)
++{
++	if (!base || !size || (base | size | va) % AMDGPU_GPU_PAGE_SIZE)
++		return -EINVAL;
++	if (base > U64_MAX - (size - 1))
++		return -EOVERFLOW;
++	if (aql && (base > U64_MAX - size ||
++		    base + size > U64_MAX - (size - 1)))
++		return -EOVERFLOW;
++	if (va != base && (!aql || va != base + size))
++		return -EINVAL;
++	*start = va >> AMDGPU_GPU_PAGE_SHIFT;
++	*last = (va + size - 1) >> AMDGPU_GPU_PAGE_SHIFT;
++	if (*last >= max_pfn)
++		return -ERANGE;
++	return 0;
++}
++
++struct vi_kfd_cut_epoch {
++	int reset;
++	int lost;
++	u64 vm;
++};
++
++static int vi_kfd_cut_epoch_read(struct amdgpu_device *adev,
++				struct amdgpu_vm *vm, struct vi_kfd_cut_epoch *epoch)
++{
++	int ret = 0;
++
++	if (!adev->reset_domain || !down_read_trylock(&adev->reset_domain->sem))
++		return -EAGAIN;
++	if (amdgpu_reset_pending(adev->reset_domain)) {
++		ret = -EAGAIN;
++		goto out;
++	}
++	epoch->reset = atomic_read(&adev->gpu_reset_counter);
++	epoch->lost = atomic_read(&adev->vram_lost_counter);
++	epoch->vm = vm ? amdgpu_vm_generation(adev, vm) : 0;
++out:
++	up_read(&adev->reset_domain->sem);
++	return ret;
++}
++
++static int vi_kfd_cut_epoch_check(struct amdgpu_device *adev,
++				 struct amdgpu_vm *vm, const struct vi_kfd_cut_epoch *epoch)
++{
++	struct vi_kfd_cut_epoch current_epoch;
++	int ret = vi_kfd_cut_epoch_read(adev, vm, &current_epoch);
++
++	if (ret)
++		return ret;
++	if (current_epoch.reset != epoch->reset ||
++	    current_epoch.lost != epoch->lost ||
++	    (vm && current_epoch.vm != epoch->vm))
++		return -ESTALE;
++	return 0;
++}
++
++static int vi_kfd_validate_alias(struct kgd_mem *mem,
++				 struct kfd_mem_attachment *entry,
++				 struct amdgpu_device *adev, u64 *start, u64 *last)
++{
++	struct amdgpu_vm *vm;
++
++	/* This proof scope is local, not a peer/SG/export retirement. */
++	if (entry->adev != adev || entry->type != KFD_MEM_ATT_SHARED ||
++	    !entry->bo_va || entry->bo_va->base.bo != mem->bo)
++		return -EOPNOTSUPP;
++	vm = entry->bo_va->base.vm;
++	if (!vm || !vm->root.bo || !vm->pasid || vm->process_info != mem->process_info ||
++	    amdgpu_ttm_adev(vm->root.bo->tbo.bdev) != adev)
++		return -EOPNOTSUPP;
++	return vi_kfd_alias_range(mem->va, mem->bo->tbo.base.size, mem->aql_queue,
++				  entry->va, adev->vm_manager.max_pfn, start, last);
++}
++
++static int vi_kfd_clear_userptr_cs(struct kgd_mem *mem,
++				  struct kfd_mem_attachment *entry,
++				  struct amdgpu_device *adev,
++				  const struct vi_kfd_cut_epoch *device_epoch,
++				  unsigned long deadline)
++{
++	struct amdgpu_vm *vm = entry->bo_va->base.vm;
++	struct vi_kfd_cut_epoch epoch;
++	struct dma_fence *fence = NULL;
++	unsigned long now, noreclaim;
++	u64 start, last;
++	long waited;
++	int ret;
++
++	lockdep_assert_held(&mem->process_info->notifier_lock);
++	ret = vi_kfd_validate_alias(mem, entry, adev, &start, &last);
++	if (ret)
++		return ret;
++	ret = vi_kfd_cut_epoch_read(adev, vm, &epoch);
++	if (ret)
++		return ret;
++	if (epoch.reset != device_epoch->reset || epoch.lost != device_epoch->lost)
++		return -ESTALE;
++	ret = vi_kfd_wait_published_cs(vm, mem->process_info, deadline);
++	if (ret || time_after_eq(jiffies, deadline))
++		return ret ? ret : -ETIMEDOUT;
++	ret = vi_kfd_cut_epoch_check(adev, vm, &epoch);
++	if (ret)
++		return ret;
++	noreclaim = memalloc_noreclaim_save();
++	ret = amdgpu_vm_retirement_clear_kfd(adev, vm, start, last, &fence);
++	memalloc_noreclaim_restore(noreclaim);
++	if (ret)
++		goto out;
++	now = jiffies;
++	if (!fence || time_after_eq(now, deadline)) {
++		ret = fence ? -ETIMEDOUT : -EIO;
++		goto out;
++	}
++	waited = dma_fence_wait_timeout(fence, false, deadline - now);
++	if (waited <= 0) {
++		ret = waited < 0 ? (int)waited : -ETIMEDOUT;
++		goto out;
++	}
++	ret = dma_fence_get_status(fence);
++	if (ret <= 0) {
++		ret = ret < 0 ? ret : -EIO;
++		goto out;
++	}
++	ret = vi_kfd_cut_epoch_check(adev, vm, &epoch);
++	if (ret)
++		goto out;
++	atomic64_inc(&vm->tlb_seq);
++	ret = amdgpu_vm_flush_compute_tlb(adev, vm, TLB_FLUSH_HEAVYWEIGHT, 1);
++	if (!ret)
++		ret = vi_kfd_cut_epoch_check(adev, vm, &epoch);
++out:
++	dma_fence_put(fence);
++	return ret;
++}
++
++static int vi_kfd_drain_userptr_cs(struct kgd_mem *mem)
++{
++	struct kfd_mem_attachment *entry, *peer;
++	struct amdkfd_process_info *pi = mem->process_info;
++	struct amdgpu_device *adev = amdgpu_ttm_adev(mem->bo->tbo.bdev);
++	struct vi_kfd_cut_epoch device_epoch;
++	unsigned long deadline = jiffies + msecs_to_jiffies(2000);
++	unsigned int count = 0, aliases;
++	u64 start, last;
++	int ret;
++
++	lockdep_assert_held(&pi->notifier_lock);
++	if (adev->family != AMDGPU_FAMILY_VI || mem->dmabuf || mem->is_imported)
++		return -EOPNOTSUPP;
++	ret = vi_kfd_cut_epoch_read(adev, NULL, &device_epoch);
++	if (ret)
++		return ret;
++	/* Validate the entire current attachment inventory before any PTE
++	 * clear. Absence is not proof that no stale attachment ever existed. */
++	list_for_each_entry(entry, &mem->attachments, list) {
++		if (++count > 64)
++			return -E2BIG;
++		ret = vi_kfd_validate_alias(mem, entry, adev, &start, &last);
++		if (ret)
++			return ret;
++	}
++	if (!count)
++		return -ENODATA;
++	list_for_each_entry(entry, &mem->attachments, list) {
++		aliases = 0;
++		list_for_each_entry(peer, &mem->attachments, list) {
++			if (peer->bo_va->base.vm != entry->bo_va->base.vm)
++				continue;
++			if (peer != entry && peer->va == entry->va)
++				return -EINVAL;
++			aliases++;
++		}
++		if (aliases != (mem->aql_queue ? 2 : 1))
++			return -EINVAL;
++	}
++	/* Close all covered writers before collecting any of their fences. */
++	list_for_each_entry(entry, &mem->attachments, list) {
++		ret = amdgpu_vm_retirement_tryseal_kfd(adev, entry->bo_va->base.vm);
++		if (ret)
++			return ret;
++	}
++	list_for_each_entry(entry, &mem->attachments, list) {
++		ret = vi_kfd_clear_userptr_cs(mem, entry, adev, &device_epoch, deadline);
++		if (ret)
++			return ret;
++	}
++	return vi_kfd_cut_epoch_check(adev, NULL, &device_epoch);
++}
++
+ /* Evict a userptr BO by stopping the queues if necessary
+  *
+  * Runs in MMU notifier, may be in RECLAIM_FS context. This means it
+@@ -2776,8 +2883,12 @@
+ 		struct amdgpu_vm *vm;
+ 
+ 		/* is_mapped is bookkeeping, not a GPU translation lifetime. */
+-		if (!attachment->bo_va || adev->family != AMDGPU_FAMILY_VI)
+-			continue;
++		if (!adev || !attachment->bo_va) {
++			WRITE_ONCE(process_info->retirement_userptr_halted, true);
++			continue;
++		}
++		if (adev->family != AMDGPU_FAMILY_VI)
++			continue;
+ 		vm = attachment->bo_va->base.vm;
+ 		if (!vm)
+ 			continue;
+@@ -2803,8 +2914,8 @@
+ 	/* Retain the process permanently regardless of software drain
+ 	 * success; physical invalidation and other writers remain unqualified.
+ 	 */
+-	if (amdgpu_ttm_adev(mem->bo->tbo.bdev)->family == AMDGPU_FAMILY_VI) {
+-		int drain = READ_ONCE(process_info->retirement_cs_drain_error);
++	if (READ_ONCE(process_info->retirement_userptr_halted)) {
++		int drain = READ_ONCE(process_info->retirement_cs_drain_error);
+ 
+ 		/* Missing process or earlier failed quiescence is not a
+ 		 * certificate that the old hardware writers disappeared. */

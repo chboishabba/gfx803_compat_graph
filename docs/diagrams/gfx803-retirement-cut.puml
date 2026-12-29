@@ -1,0 +1,23 @@
+@startuml
+skinparam monochrome true
+skinparam defaultFontName SansSerif
+skinparam shadowing false
+start
+:Retain original memory, mapping and identifier owners;
+:Stop new publication for the exact scope;
+fork
+  :Collect exact existing fence dependencies;
+  :Wait and check each execution status;
+fork again
+  :Require actual local writer and translation cessation;
+fork again
+  :Require covered host DMA completion\nwhile original domain and DID still exist;
+end fork
+if (All required physical completion facts\nAND mandatory MMU postcondition?) then (yes)
+  :Release old owners in original dependency order;
+  :Establish fresh generation separately;
+else (no)
+  :Do not grant release authority;\nmandatory failure path remains open;
+endif
+stop
+@enduml

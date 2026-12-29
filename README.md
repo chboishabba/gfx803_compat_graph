@@ -1,5 +1,9 @@
 # gfx803 / Polaris compatibility workspace
 
+> **Latest delivery scope (15 December):** [Schaka reuse-first handoff](docs/GFX803_SCHAKA_REUSE_DELIVERY_20261215.md) and [controlling cut](docs/GFX803_EVIDENCE_FIRST_DELIVERY_CUT_20261215.md) supersede earlier mandatory native-source acquisition/build instructions. The full native factory is deferred; preserve it and its checkpoints. Use the existing published reviewed candidate first. No new admission or kernel hardening.
+
+**Current delivery priorities (15 December):** [evidence-first controlling cut](docs/GFX803_EVIDENCE_FIRST_DELIVERY_CUT_20261215.md). Speculative kernel hardening is frozen; native runtime, original compatibility, reviewed Schaka delivery and practical process-scoped recovery are P0.
+
 This repository is the working area for getting AMD Polaris cards such as the RX 580 usable with modern ROCm-era ML tooling, then recording what actually works in a graph and repeatable test outputs.
 
 If you are new here, start with [docs/USER_GUIDE.md](/home/c/Documents/code/__OTHER/gfx803_compat_graph/docs/USER_GUIDE.md). If you want the shorter repo-orientation version after that, read [docs/START_HERE.md](/home/c/Documents/code/__OTHER/gfx803_compat_graph/docs/START_HERE.md).

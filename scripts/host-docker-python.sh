@@ -7,6 +7,7 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(dirname "$SCRIPT_DIR")"
+source "$SCRIPT_DIR/gfx803_native_hip_prepare.sh"
 ARTIFACT_DIR="${EXTRACTED_OUTDIR:-$REPO_ROOT}"
 COMPAT_DIR="$ARTIFACT_DIR/lib-compat"
 VENV_DIR="$ARTIFACT_DIR/docker-venv"
@@ -69,6 +70,11 @@ if [ -z "${AMDGPU_ASIC_ID_TABLE_PATHS:-}" ]; then
     export AMDGPU_ASIC_ID_TABLE_PATHS="/usr/share/libdrm/amdgpu.ids"
   fi
 fi
+
+# Mandatory native HIP/ROCr admission for GPU PyTorch launches. Set GFX803_CPU_ONLY=1
+# for an explicitly CPU-only invocation.
+gfx803_native_hip_prepare pytorch
+
 export MIOPEN_DEBUG_CONV_WINOGRAD="${MIOPEN_DEBUG_CONV_WINOGRAD:-0}"
 export MIOPEN_DEBUG_CONV_FFT="${MIOPEN_DEBUG_CONV_FFT:-0}"
 export MIOPEN_DEBUG_CONV_DIRECT="${MIOPEN_DEBUG_CONV_DIRECT:-1}"

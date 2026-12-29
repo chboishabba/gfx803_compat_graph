@@ -1,0 +1,437 @@
+Subject: [RFC CANDIDATE] FMM locked owner retirement
+
+Preserve the lookup lock across retirement, consume successful handles once, retain VA on uncertainty, stop scratch parent release on failure. Candidate requires native build and remaining FMM/runtime caller audit.
+
+diff --git a/projects/rocr-runtime/libhsakmt/src/fmm.c b/projects/rocr-runtime/libhsakmt/src/fmm.c
+--- a/projects/rocr-runtime/libhsakmt/src/fmm.c
++++ b/projects/rocr-runtime/libhsakmt/src/fmm.c
+@@ -124,7 +124,8 @@
+ 	int mmap_fd;
+ 	off_t mmap_offset;
+ #endif
+-	uint32_t handle_num; /* number of handles */
++	int retirement_error; /* sticky failed release, protected by aperture lock */
++	uint32_t handle_num; /* number of handles */
+ 	uint64_t handles[]; /* kfd handles array */
+ };
+ typedef struct vm_object vm_object_t;
+@@ -373,7 +374,9 @@
+ 	return (HsaSharedMemoryHandle *)SharedMemoryStruct;
+ }
+ 
+-static int __fmm_release(HsaKFDContext *ctx, vm_object_t *object, manageable_aperture_t *aperture);
++static int __fmm_release(HsaKFDContext *ctx, vm_object_t *object, manageable_aperture_t *aperture);
++static int fmm_release_locked(HsaKFDContext *ctx, vm_object_t *object,
++			      manageable_aperture_t *aperture);
+ static int _fmm_unmap_from_gpu_scratch(HsaKFDContext *ctx, uint32_t gpu_id,
+ 				       manageable_aperture_t *aperture, void *address);
+ static void print_device_id_array(uint32_t *device_id_array, uint32_t device_id_array_size);
+@@ -412,7 +415,8 @@
+ 		object->userptr_size = 0;
+ 		object->size = size;
+ 		object->handles[0] = handle;
+-		object->handle_num = 1;
++		object->handle_num = 1;
++		object->retirement_error = 0;
+ 		object->registered_device_id_array_size = 0;
+ 		object->mapped_device_id_array_size = 0;
+ 		object->registered_device_id_array = NULL;
+@@ -1469,20 +1473,21 @@
+ 	return sum;
+ }
+ 
+-static void fmm_release_scratch(HsaKFDContext *ctx, uint32_t gpu_id)
+-{
+-	int32_t gpu_mem_id;
+-	uint64_t size;
++static int fmm_release_scratch(HsaKFDContext *ctx, uint32_t gpu_id)
++{
++	int32_t gpu_mem_id;
++	int ret;
++	uint64_t size;
+ 	vm_object_t *obj;
+ 	manageable_aperture_t *aperture;
+ 	rbtree_node_t *n;
+ 	struct hsa_kfd_fmm_context *fmm_ctx = ctx->fmm_context;
+ 
+-	gpu_mem_id = gpu_mem_find_by_gpu_id(fmm_ctx, gpu_id);
+-	if (gpu_mem_id < 0)
+-		return;
+-
+-	aperture = &fmm_ctx->gpu_mem[gpu_mem_id].scratch_physical;
++	gpu_mem_id = gpu_mem_find_by_gpu_id(fmm_ctx, gpu_id);
++	if (gpu_mem_id < 0)
++		return -EINVAL;
++
++	aperture = &fmm_ctx->gpu_mem[gpu_mem_id].scratch_physical;
+ 
+ 	size = VOID_PTRS_SUB(aperture->limit, aperture->base) + 1;
+ 
+@@ -1496,9 +1501,10 @@
+ 
+ 			pthread_mutex_unlock(&aperture->fmm_mutex);
+ 
+-			_fmm_unmap_from_gpu_scratch(ctx, gpu_id, aperture, obj_addr);
+-
+-			pthread_mutex_lock(&aperture->fmm_mutex);
++			ret = _fmm_unmap_from_gpu_scratch(ctx, gpu_id, aperture, obj_addr);
++			if (ret)
++				return ret;
++			pthread_mutex_lock(&aperture->fmm_mutex);
+ 		}
+ 		pthread_mutex_unlock(&aperture->fmm_mutex);
+ 
+@@ -1514,8 +1520,9 @@
+ 
+ 	/* invalidate scratch backing aperture */
+ 	fmm_ctx->gpu_mem[gpu_mem_id].scratch_physical.base = NULL;
+-	fmm_ctx->gpu_mem[gpu_mem_id].scratch_physical.limit = NULL;
+-}
++	fmm_ctx->gpu_mem[gpu_mem_id].scratch_physical.limit = NULL;
++	return 0;
++}
+ 
+ static uint32_t fmm_translate_hsa_to_ioc_flags(HsaMemFlags flags)
+ {
+@@ -2210,49 +2217,52 @@
+ 	return fmm_allocate_host_cpu(ctx, address, MemorySizeInBytes, mflags);
+ }
+ 
+-static int __fmm_release(HsaKFDContext *ctx,
+-			vm_object_t *object, manageable_aperture_t *aperture)
+-{
+-	struct kfd_ioctl_free_memory_of_gpu_args args = {0};
+-	int ret = 0;
+-	uint32_t i;
+-
+-	if (!object)
+-		return -EINVAL;
+-
+-	pthread_mutex_lock(&aperture->fmm_mutex);
+-
+-	if (object->userptr) {
+-		object->registration_count--;
+-		if (object->registration_count > 0) {
+-			pthread_mutex_unlock(&aperture->fmm_mutex);
+-			return 0;
+-		}
+-	}
+-
+-	/* If memory is user memory and it's still GPU mapped, munmap
+-	 * would cause an eviction. If the restore happens quickly
+-	 * enough, restore would also fail with an error message. So
+-	 * free the BO before unmapping the pages.
+-	 */
+-	for (i = 0; i < object->handle_num; i++) {
+-		args.handle = object->handles[i];
+-		if (args.handle == 0)
+-			continue;
+-		if (hsakmt_ioctl(ctx->fd, AMDKFD_IOC_FREE_MEMORY_OF_GPU, &args))
+-			ret = -errno;
+-	}
+-
+-	if (ret)
+-		goto err_free_mem_failed;
+-
+-	aperture_release_area(aperture, object->start, object->size);
+-	vm_remove_object(aperture, object);
+-
+-err_free_mem_failed:
+-	pthread_mutex_unlock(&aperture->fmm_mutex);
+-	return ret;
+-}
++/* Keep lookup lock through disposition. A successful kernel free
++ * consumes one handle; failure retains the aperture and blocks reuse.
++ * This is not a physical DMA fence. */
++static int fmm_release_locked(HsaKFDContext *ctx,
++			vm_object_t *object, manageable_aperture_t *aperture)
++{
++	struct kfd_ioctl_free_memory_of_gpu_args args = {0};
++	uint32_t i;
++
++	if (!object)
++		return -EINVAL;
++	if (object->retirement_error)
++		return object->retirement_error;
++	if (object->userptr) {
++		if (!object->registration_count)
++			return -EINVAL;
++		if (object->registration_count > 1) {
++			--object->registration_count;
++			return 0;
++		}
++	}
++	for (i = 0; i < object->handle_num; i++) {
++		args.handle = object->handles[i];
++		if (!args.handle)
++			continue;
++		if (hsakmt_ioctl(ctx->fd, AMDKFD_IOC_FREE_MEMORY_OF_GPU, &args)) {
++			object->retirement_error = errno ? -errno : -EIO;
++			return object->retirement_error;
++		}
++		object->handles[i] = 0;
++	}
++	aperture_release_area(aperture, object->start, object->size);
++	vm_remove_object(aperture, object);
++	return 0;
++}
++
++/* Caller-owned allocation rollback only. */
++static int __fmm_release(HsaKFDContext *ctx,
++			vm_object_t *object, manageable_aperture_t *aperture)
++{
++	int ret;
++	pthread_mutex_lock(&aperture->fmm_mutex);
++	ret = fmm_release_locked(ctx, object, aperture);
++	pthread_mutex_unlock(&aperture->fmm_mutex);
++	return ret;
++}
+ 
+ HSAKMT_STATUS hsakmt_fmm_release(HsaKFDContext *ctx, void *address)
+ {
+@@ -2264,8 +2274,8 @@
+ 	/* Special handling for scratch memory */
+ 	gpu_mem_ptr = fmm_is_scratch_aperture(fmm_ctx, address);
+ 	if (gpu_mem_ptr) {
+-		fmm_release_scratch(ctx, gpu_mem_ptr->gpu_id);
+-		return HSAKMT_STATUS_SUCCESS;
++		return fmm_release_scratch(ctx, gpu_mem_ptr->gpu_id) ?
++			HSAKMT_STATUS_ERROR : HSAKMT_STATUS_SUCCESS;
+ 	}
+ 
+ 	object = vm_find_object(fmm_ctx, address, 0, &aperture);
+@@ -2283,12 +2293,12 @@
+ 		vm_remove_object(&fmm_ctx->cpuvm_aperture, object);
+ 		pthread_mutex_unlock(&aperture->fmm_mutex);
+ 		munmap(address, size);
+-	} else {
+-		pthread_mutex_unlock(&aperture->fmm_mutex);
+-
+-		if (__fmm_release(ctx, object, aperture))
+-			return HSAKMT_STATUS_ERROR;
+-	}
++	} else {
++		int ret = fmm_release_locked(ctx, object, aperture);
++		pthread_mutex_unlock(&aperture->fmm_mutex);
++		if (ret)
++			return HSAKMT_STATUS_ERROR;
++	}
+ 
+ 	return HSAKMT_STATUS_SUCCESS;
+ }
+@@ -3405,7 +3415,12 @@
+ 		}
+ 	}
+ 
+-	/* For a memory region that is registered by user pointer, changing
++	if (object->retirement_error) {
++		ret = HSAKMT_STATUS_ERROR;
++		goto err_object_not_found;
++	}
++
++	/* For a memory region that is registered by user pointer, changing
+ 	 * mapping nodes is not allowed, so we don't need to check the mapping
+ 	 * nodes or map if it's already mapped. Just increase the reference.
+ 	 */
+@@ -3426,9 +3441,9 @@
+ 			sizeof(uint32_t);
+ 	} else {
+ 	/* not specified, not registered: map all GPUs */
+-		int32_t gpu_mem_id = gpu_mem_find_by_node_id(fmm_ctx, obj->node_id);
+-
+-		if (!obj->userptr && hsakmt_get_device_id_by_node_id(ctx, obj->node_id) &&
++		int32_t gpu_mem_id = gpu_mem_find_by_node_id(fmm_ctx, object->node_id);
++
++		if (!object->userptr && hsakmt_get_device_id_by_node_id(ctx, object->node_id) &&
+ 		    gpu_mem_id >= 0) {
+ 			args.device_ids_array_ptr = (uint64_t)
+ 				fmm_ctx->gpu_mem[gpu_mem_id].usable_peer_id_array;
+@@ -3605,7 +3620,11 @@
+ 	/* Successful vm_find_object returns with the aperture locked */
+ 
+ 	/* allocate VA only */
+-	if (object && object->handles[0] == 0) {
++	if (object && object->retirement_error) {
++		pthread_mutex_unlock(&aperture->fmm_mutex);
++		return HSAKMT_STATUS_ERROR;
++	}
++	if (object && object->handles[0] == 0) {
+ 		pthread_mutex_unlock(&aperture->fmm_mutex);
+ 		return HSAKMT_STATUS_INVALID_PARAMETER;
+ 	}
+@@ -3673,7 +3692,11 @@
+ 		}
+ 	}
+ 
+-	if (object->userptr && object->mapping_count > 1) {
++	if (object->retirement_error) {
++		ret = object->retirement_error;
++		goto out;
++	}
++	if (object->userptr && object->mapping_count > 1) {
+ 		--object->mapping_count;
+ 		goto out;
+ 	}
+@@ -3751,23 +3774,34 @@
+ 		goto err;
+ 	}
+ 
+-	if (!object->mapped_device_id_array ||
+-			object->mapped_device_id_array_size == 0) {
+-		pthread_mutex_unlock(&aperture->fmm_mutex);
+-		return 0;
+-	}
++	if (object->retirement_error) {
++		ret = object->retirement_error;
++		goto err;
++	}
++	if (!object->mapped_device_id_array ||
++			object->mapped_device_id_array_size == 0) {
++		ret = fmm_release_locked(ctx, object, aperture);
++		goto err;
++	}
+ 
+ 	/* unmap from GPU */
+ 	args.handle = object->handles[0];
+ 	args.device_ids_array_ptr = (uint64_t)object->mapped_device_id_array;
+ 	args.n_devices = object->mapped_device_id_array_size / sizeof(uint32_t);
+ 	args.n_success = 0;
+-	ret = hsakmt_ioctl(ctx->fd, AMDKFD_IOC_UNMAP_MEMORY_FROM_GPU, &args);
+-
+-	/* unmap from CPU while keeping the address space reserved */
+-	mmap(address, object->size, PROT_NONE,
+-	     MAP_ANONYMOUS | MAP_NORESERVE | MAP_PRIVATE | MAP_FIXED,
+-	     -1, 0);
++	ret = hsakmt_ioctl(ctx->fd, AMDKFD_IOC_UNMAP_MEMORY_FROM_GPU, &args);
++	if (ret || args.n_success != args.n_devices) {
++		ret = ret ? (errno ? -errno : -EIO) : -EIO;
++		object->retirement_error = ret;
++		goto err;
++	}
++	if (mmap(address, object->size, PROT_NONE,
++		 MAP_ANONYMOUS | MAP_NORESERVE | MAP_PRIVATE | MAP_FIXED,
++		 -1, 0) == MAP_FAILED) {
++		ret = errno ? -errno : -EIO;
++		object->retirement_error = ret;
++		goto err;
++	}
+ 
+ 	remove_device_ids_from_mapped_array(object,
+ 			(uint32_t *)args.device_ids_array_ptr,
+@@ -3777,13 +3811,7 @@
+ 		free(object->mapped_node_id_array);
+ 	object->mapped_node_id_array = NULL;
+ 
+-	if (ret)
+-		goto err;
+-
+-	pthread_mutex_unlock(&aperture->fmm_mutex);
+-
+-	/* free object in scratch backing aperture */
+-	return __fmm_release(ctx, object, aperture);
++	ret = fmm_release_locked(ctx, object, aperture);
+ 
+ err:
+ 	pthread_mutex_unlock(&aperture->fmm_mutex);
+@@ -3874,8 +3902,8 @@
+ 		object = vm_find_object_by_address(aperture, address, 0);
+ 	else
+ 		object = vm_find_object_by_address_range(aperture, address);
+-	if (object && handle) {
+-		*handle = object->handles[0];
++	if (object && handle && !object->retirement_error) {
++		*handle = object->handles[0];
+ 		found = true;
+ 		if (size_offset) {
+ 			/* If size_offset is set, then validate if address + size
+@@ -3942,9 +3970,15 @@
+ 	 * object already after the vm_find_object.
+ 	 */
+ 	exist_obj = vm_find_object_by_userptr(aperture, addr, size);
+-	if (exist_obj) {
+-		++exist_obj->registration_count;
+-	} else {
++	if (exist_obj) {
++		int ret = fmm_release_locked(ctx, obj, aperture);
++		if (ret || exist_obj->retirement_error ||
++		    exist_obj->registration_count == UINT32_MAX) {
++			pthread_mutex_unlock(&aperture->fmm_mutex);
++			return HSAKMT_STATUS_ERROR;
++		}
++		++exist_obj->registration_count;
++	} else {
+ 		obj->userptr = addr;
+ 		hsakmt_gpuid_to_nodeid(ctx, gpu_id, &obj->node_id);
+ 		obj->userptr_size = size;
+@@ -3952,13 +3986,11 @@
+ 		obj->user_node.key = rbtree_key((unsigned long)addr, size);
+ 		hsakmt_rbtree_insert(&aperture->user_tree, &obj->user_node);
+ 	}
+-	pthread_mutex_unlock(&aperture->fmm_mutex);
+-
+-	if (exist_obj)
+-		__fmm_release(ctx, obj, aperture);
+-
+-	if (obj_ret)
+-		*obj_ret = exist_obj ? exist_obj : obj;
++	/* Return the retained owner with the lookup lock held. */
++	if (obj_ret)
++		*obj_ret = exist_obj ? exist_obj : obj;
++	else
++		pthread_mutex_unlock(&aperture->fmm_mutex);
+ 	return HSAKMT_STATUS_SUCCESS;
+ }
+ 
+@@ -3996,14 +4028,19 @@
+ 
+ 		if (ret != HSAKMT_STATUS_SUCCESS)
+ 			return ret;
+-		if (gpu_id_array_size == 0)
+-			return HSAKMT_STATUS_SUCCESS;
+-		aperture = fmm_ctx->svm.dgpu_aperture;
+-		pthread_mutex_lock(&aperture->fmm_mutex);
++		aperture = fmm_ctx->svm.dgpu_aperture;
++		if (gpu_id_array_size == 0) {
++			pthread_mutex_unlock(&aperture->fmm_mutex);
++			return HSAKMT_STATUS_SUCCESS;
++		}
++		/* Registration returns with aperture locked. */
+ 		/* fall through for registered device ID array setup */
+-	} else if (object->userptr) {
+-		/* Update an existing userptr */
+-		++object->registration_count;
++	} else if (object->userptr) {
++		if (object->retirement_error || object->registration_count == UINT32_MAX) {
++			pthread_mutex_unlock(&aperture->fmm_mutex);
++			return HSAKMT_STATUS_ERROR;
++		}
++		++object->registration_count;
+ 	} else {
+ 		/* Not a userptr when we are expecting one */
+ 		pthread_mutex_unlock(&aperture->fmm_mutex);
+@@ -4402,9 +4439,9 @@
+ 		 * buffer. Deregistering imported graphics buffers or
+ 		 * userptrs means releasing the BO.
+ 		 */
+-		pthread_mutex_unlock(&aperture->fmm_mutex);
+-		__fmm_release(ctx, object, aperture);
+-		return HSAKMT_STATUS_SUCCESS;
++		int ret = fmm_release_locked(ctx, object, aperture);
++		pthread_mutex_unlock(&aperture->fmm_mutex);
++		return ret ? HSAKMT_STATUS_ERROR : HSAKMT_STATUS_SUCCESS;
+ 	}
+ 
+ 	if (!object->registered_device_id_array ||
+@@ -4455,7 +4492,11 @@
+ 	/* Successful vm_find_object returns with aperture locked */
+ 
+ 	/* allocates VA only */
+-	if (object && object->handles[0] == 0) {
++	if (object && object->retirement_error) {
++		pthread_mutex_unlock(&aperture->fmm_mutex);
++		return HSAKMT_STATUS_ERROR;
++	}
++	if (object && object->handles[0] == 0) {
+ 		pthread_mutex_unlock(&aperture->fmm_mutex);
+ 		return HSAKMT_STATUS_INVALID_PARAMETER;
+ 	}

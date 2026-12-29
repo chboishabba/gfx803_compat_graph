@@ -1,0 +1,16 @@
+@startuml
+skinparam monochrome true
+skinparam shadowing false
+start
+:Exact published reviewed wheel;
+:Current eligible monitored lease;
+:Run cases 0, 1, 5, 4 separately;
+if (All four observed and correct?) then (yes)
+  :Verify plan, binary, case and observer evidence;
+  :Export four measured rows in maintainer CSV format;
+  :Keep earlier five rows and historical controls separate;
+else (no)
+  :Stop and retain partial observations;
+endif
+stop
+@enduml

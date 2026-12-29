@@ -1,0 +1,40 @@
+{
+  "schema": "gfx803.reuse-first-cpu-checks.v1",
+  "evidence_class": "assistant-local CPU execution, exact Git blob checked for mirrored Python sources and test files; fixture-only operator observation fields",
+  "source_head": "f73a5c7561281ece38a00066ab45e44e716f705b",
+  "tests": {
+    "component_graph": {
+      "passed": 12,
+      "total": 12,
+      "source_blob": "b0723a1c659eeb5093a6e1673257ab3e4708983a",
+      "test_blob": "a1e02b909cd4eb6cc808f270b1e9904350527478"
+    },
+    "native_shim_recipe": {
+      "passed": 6,
+      "total": 6,
+      "source_blob": "733a7fbb61cd8fe0ca2eea126197a1058513bd09",
+      "test_blob": "d4cb21ef718aebae02119866ce8956c3c6a2396a",
+      "original_schaka_recipe_blob": "49d80d3fefdf45a27dd62b93c500865767584bf5",
+      "original_recipe_relocation_passed": true,
+      "relocated_posix_shell_syntax_passed": true
+    },
+    "operator_observations": {
+      "fixture_checks_passed": 13,
+      "fixture_checks_total": 13,
+      "source_blob": "4eb1da99133d0b13d6fb81abf0e437a7108f819a",
+      "scope": "reported field fixtures; not full raw receipts or full atlas integration tests"
+    }
+  },
+  "combined_unit_test_elapsed_seconds": 0.108,
+  "full_coverage_integration_tests_executed": false,
+  "nix_evaluated": false,
+  "native_shim_compiled": false,
+  "gpu_executed": false,
+  "release_admitted": false,
+  "limitations": [
+    "No Nix executable or selected ROCm SDK in assistant container.",
+    "GitHub network unavailable in container; exact sources mirrored and verified using Git blob identities.",
+    "The source-native build still needs local Nix evaluation and compilation against the selected SDK.",
+    "No native AMDGPU/KFD physical recovery claim."
+  ]
+}

@@ -101,3 +101,7 @@ review that lock with observed immutable provenance before promotion.
 The user is running original C2 training and fair dense-control quality
 comparison separately. No quality improvement, full training safety,
 codec compression gain or transport benchmark is asserted by this lane.
+
+## December 14 handoff
+
+The original candidate overlay was subsequently exercised on the RX580, with six scoped TopK cases passing. The 120-combination matrix is a test definition, not a 120/120 receipt in this document. The pinned image digest is now in the source lock. See the [current reproduction and reviewed-build handoff](GFX803_SCHAKA_TOPK_REPRODUCTION_AND_REVIEWED_BUILD_20261214.md).

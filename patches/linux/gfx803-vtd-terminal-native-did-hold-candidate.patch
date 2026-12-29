@@ -1,0 +1,473 @@
+Subject: [EXCLUDED RFC] VT-d: hold original DID through terminal result and guard DRHD destruction
+
+Requires checked terminal detach and generic domain failure owner.
+Native begin uses try-read on dmar_global_lock; exact attached DID
+reference is incremented before hardware mutation. Generic owner
+publication precedes native failure end. Guard root/DRHD destruction
+and fallible system suspend; no IRQ-remap/PM concurrency proof,
+no DMA unmap or GPU page backing proof, no active caller or deployment.
+Apply after existing IQE backing and terminal admission candidates.
+
+diff --git a/drivers/iommu/iommu.c b/drivers/iommu/iommu.c
+--- a/drivers/iommu/iommu.c
++++ b/drivers/iommu/iommu.c
+@@ -4192,99 +4192,112 @@
+ 	return alias != *(u16 *)data;
+ }
+ 
+-int pci_dev_terminal_dma_block(struct pci_dev *pdev)
+-{
+-	struct device *dev = &pdev->dev;
+-	struct iommu_group *group = dev->iommu_group;
+-	const struct iommu_ops *ops;
+-	struct group_device *gdev;
+-	struct iommu_terminal_failure_owner *owner;
+-	unsigned long flags;
+-	u16 command, rid = PCI_DEVID(pdev->bus->number, pdev->devfn);
+-	int ret;
+-
+-	if (!group || !dev_has_iommu(dev) || !pci_is_pcie(pdev))
+-		return -EOPNOTSUPP;
+-	guard(mutex)(&group->mutex);
+-	ops = dev_iommu_ops(dev);
+-	gdev = __dev_to_gdev(dev);
+-	if (iommu_terminal_device_retained(dev))
+-		return -EBUSY;
+-	if (!gdev || !ops || !ops->terminal_dma_drain || !ops->blocked_domain ||
+-	    ops->release_domain != ops->blocked_domain ||
+-	    dev->iommu->require_direct || dev->iommu->attach_deferred ||
+-	    list_count_nodes(&group->devices) != 1 ||
+-	    !xa_empty(&group->pasid_array) ||
+-	    pci_for_each_dma_alias(pdev, terminal_dma_alias, &rid) ||
+-	    !group->domain || group->domain != group->default_domain ||
+-	    group->domain->type != IOMMU_DOMAIN_DMA ||
+-	    group->owner || gdev->reset_depth ||
+-	    group->recovery_cnt || gdev->blocked || gdev->terminal_blocked)
+-		return -EOPNOTSUPP;
+-
+-	ret = ops->terminal_dma_drain(dev, true);
+-	if (ret)
+-		return ret;
+-	ret = __iommu_group_alloc_blocking_domain(group);
+-	if (ret)
+-		return ret;
+-
+-	/* Reserve the failure owner before the first hardware mutation. */
+-	owner = kzalloc(sizeof(*owner), GFP_KERNEL);
+-	if (!owner)
+-		return -ENOMEM;
+-	if (!try_module_get(ops->owner)) {
+-		kfree(owner);
+-		return -ENODEV;
+-	}
+-	owner->dev = get_device(dev);
+-	owner->domain = group->default_domain;
+-	owner->ops = ops;
+-	owner->native_priv = dev_iommu_priv_get(dev);
+-	owner->segment = pci_domain_nr(pdev->bus);
+-	owner->rid = rid;
+-
+-	pci_clear_master(pdev);
+-	if (pci_read_config_word(pdev, PCI_COMMAND, &command) ||
+-	    command == U16_MAX || (command & PCI_COMMAND_MASTER)) {
+-		ret = -EIO;
+-		goto retain;
+-	}
+-	/* Complete the checked drain with the original domain still attached.
+-	 * Failure cannot reach the ordinary detach in this call. */
+-	ret = ops->terminal_dma_drain(dev, false);
+-	if (ret)
+-		goto retain;
+-	/* The checked driver operation has completed its native detach.
+-	 * Do not reenter the ordinary void invalidation path. The original
+-	 * default domain remains the group's DMA-API owner for old unmaps.
+-	 */
+-	dev->iommu->attach_deferred = 0;
+-	trace_attach_device_to_domain(dev);
+-	gdev->blocked = true;
+-	gdev->terminal_blocked = true;
+-	group->recovery_cnt++;
+-	/* Refuse observed master re-enable or disappearance. This is a
+-	 * postcheck, not a lifetime guarantee beyond terminal removal. */
+-	if (pci_read_config_word(pdev, PCI_COMMAND, &command) ||
+-	    command == U16_MAX || (command & PCI_COMMAND_MASTER)) {
+-		ret = -EIO;
+-		goto retain;
+-	}
+-	put_device(owner->dev);
+-	module_put(owner->ops->owner);
+-	kfree(owner);
+-	return 0;
+-
+-retain:
+-	owner->error = ret;
+-	spin_lock_irqsave(&iommu_terminal_failures_lock, flags);
+-	list_add_tail(&owner->link, &iommu_terminal_failures);
+-	spin_unlock_irqrestore(&iommu_terminal_failures_lock, flags);
+-	dev_err(dev, "terminal DMA failure: retaining original domain and native owner: %d\n",
+-		ret);
+-	return ret;
+-}
++int pci_dev_terminal_dma_block(struct pci_dev *pdev)
++{
++	struct device *dev = &pdev->dev;
++	struct iommu_group *group = dev->iommu_group;
++	const struct iommu_ops *ops;
++	struct group_device *gdev;
++	struct iommu_terminal_failure_owner *owner;
++	void *native_hold;
++	unsigned long flags;
++	u16 command, rid = PCI_DEVID(pdev->bus->number, pdev->devfn);
++	int ret;
++
++	if (!group || !dev_has_iommu(dev) || !pci_is_pcie(pdev))
++		return -EOPNOTSUPP;
++	guard(mutex)(&group->mutex);
++	ops = dev_iommu_ops(dev);
++	gdev = __dev_to_gdev(dev);
++	if (iommu_terminal_device_retained(dev))
++		return -EBUSY;
++	if (!gdev || !ops || !ops->terminal_dma_drain || !ops->blocked_domain ||
++	    !ops->terminal_dma_begin || !ops->terminal_dma_end ||
++	    ops->release_domain != ops->blocked_domain ||
++	    dev->iommu->require_direct || dev->iommu->attach_deferred ||
++	    list_count_nodes(&group->devices) != 1 ||
++	    !xa_empty(&group->pasid_array) ||
++	    pci_for_each_dma_alias(pdev, terminal_dma_alias, &rid) ||
++	    !group->domain || group->domain != group->default_domain ||
++	    group->domain->type != IOMMU_DOMAIN_DMA ||
++	    group->owner || gdev->reset_depth ||
++	    group->recovery_cnt || gdev->blocked || gdev->terminal_blocked)
++		return -EOPNOTSUPP;
++
++	ret = __iommu_group_alloc_blocking_domain(group);
++	if (ret)
++		return ret;
++
++	/* Reserve the failure owner before the first hardware mutation. */
++	owner = kzalloc(sizeof(*owner), GFP_KERNEL);
++	if (!owner)
++		return -ENOMEM;
++	if (!try_module_get(ops->owner)) {
++		kfree(owner);
++		return -ENODEV;
++	}
++	owner->dev = get_device(dev);
++	owner->domain = group->default_domain;
++	owner->ops = ops;
++	owner->native_priv = dev_iommu_priv_get(dev);
++	owner->segment = pci_domain_nr(pdev->bus);
++	owner->rid = rid;
++
++	/* Native hold validates under the remapper lifetime lock and keeps
++	 * one additional reference on the exact original DID.
++	 */
++	native_hold = ops->terminal_dma_begin(dev);
++	if (IS_ERR(native_hold)) {
++		ret = PTR_ERR(native_hold);
++		goto free_owner;
++	}
++
++	pci_clear_master(pdev);
++	if (pci_read_config_word(pdev, PCI_COMMAND, &command) ||
++	    command == U16_MAX || (command & PCI_COMMAND_MASTER)) {
++		ret = -EIO;
++		goto retain;
++	}
++	/* Complete the checked drain with the original domain still attached.
++	 * Failure cannot reach the ordinary detach in this call. */
++	ret = ops->terminal_dma_drain(dev, false);
++	if (ret)
++		goto retain;
++	/* The checked driver operation has completed its native detach.
++	 * Do not reenter the ordinary void invalidation path. The original
++	 * default domain remains the group's DMA-API owner for old unmaps.
++	 */
++	dev->iommu->attach_deferred = 0;
++	trace_attach_device_to_domain(dev);
++	gdev->blocked = true;
++	gdev->terminal_blocked = true;
++	group->recovery_cnt++;
++	/* Refuse observed master re-enable or disappearance. This is a
++	 * postcheck, not a lifetime guarantee beyond terminal removal. */
++	if (pci_read_config_word(pdev, PCI_COMMAND, &command) ||
++	    command == U16_MAX || (command & PCI_COMMAND_MASTER)) {
++		ret = -EIO;
++		goto retain;
++	}
++	ops->terminal_dma_end(native_hold, true);
++	ret = 0;
++free_owner:
++	put_device(owner->dev);
++	module_put(owner->ops->owner);
++	kfree(owner);
++	return ret;
++
++retain:
++	owner->error = ret;
++	spin_lock_irqsave(&iommu_terminal_failures_lock, flags);
++	list_add_tail(&owner->link, &iommu_terminal_failures);
++	spin_unlock_irqrestore(&iommu_terminal_failures_lock, flags);
++	/* Publish the generic owner before dropping native hotplug exclusion. */
++	ops->terminal_dma_end(native_hold, false);
++	dev_err(dev, "terminal DMA failure: retaining original domain and native owner: %d\n",
++		ret);
++	return ret;
++}
+ EXPORT_SYMBOL_GPL(pci_dev_terminal_dma_block);
+ 
+ static int __group_device_cmp_dma_alias(struct pci_dev *dev, u16 alias,
+diff --git a/drivers/iommu/intel/iommu.c b/drivers/iommu/intel/iommu.c
+--- a/drivers/iommu/intel/iommu.c
++++ b/drivers/iommu/intel/iommu.c
+@@ -1001,9 +1001,11 @@
+ 		iommu_disable_translation(iommu);
+ }
+ 
+-static void free_dmar_iommu(struct intel_iommu *iommu)
+-{
+-	if (iommu->copied_tables) {
++static void free_dmar_iommu(struct intel_iommu *iommu)
++{
++	if (READ_ONCE(iommu->terminal_dma_retained))
++		return;
++	if (iommu->copied_tables) {
+ 		bitmap_free(iommu->copied_tables);
+ 		iommu->copied_tables = NULL;
+ 	}
+@@ -1849,11 +1851,16 @@
+ {
+ 	struct dmar_drhd_unit *drhd;
+ 	struct intel_iommu *iommu = NULL;
+-	unsigned long flag;
+-
+-	iommu_flush_all();
+-
+-	for_each_active_iommu(iommu, drhd) {
++	unsigned long flag;
++
++	/* Refuse the whole fallible suspend before changing any remapper. */
++	for_each_active_iommu(iommu, drhd)
++		if (READ_ONCE(iommu->terminal_dma_retained))
++			return -EBUSY;
++
++	iommu_flush_all();
++
++	for_each_active_iommu(iommu, drhd) {
+ 		iommu_disable_translation(iommu);
+ 
+ 		raw_spin_lock_irqsave(&iommu->register_lock, flag);
+@@ -2185,10 +2192,12 @@
+ 
+ 	if (!intel_iommu_enabled)
+ 		return 0;
+-	if (iommu == NULL)
+-		return -EINVAL;
+-
+-	if (insert) {
++	if (iommu == NULL)
++		return -EINVAL;
++	if (READ_ONCE(iommu->terminal_dma_retained))
++		return -EBUSY;
++
++	if (insert) {
+ 		ret = intel_iommu_add(dmaru);
+ 	} else {
+ 		disable_dmar_iommu(iommu);
+@@ -2936,10 +2945,81 @@
+ 	return 0;
+ }
+ 
+-static int blocking_domain_attach_dev(struct iommu_domain *domain,
+-				      struct device *dev,
+-				      struct iommu_domain *old)
+-{
++/* Hold a second reference to the exact original DID through the generic
++ * final PCI postcheck. The group mutex alone does not protect DRHD
++ * hotplug; trylock avoids waiting in the opposite lock order.
++ * System PM and IRQ-remap reinitialization are separate obligations.
++ */
++struct intel_terminal_dma_hold {
++	struct intel_iommu *iommu;
++	struct dmar_domain *domain;
++};
++
++static void *intel_terminal_dma_begin(struct device *dev)
++{
++	struct device_domain_info *info;
++	struct intel_terminal_dma_hold *hold;
++	struct iommu_domain_info *owner;
++	int ret;
++
++	if (!down_read_trylock(&dmar_global_lock))
++		return ERR_PTR(-EBUSY);
++	ret = intel_terminal_dma_drain(dev, true);
++	if (ret)
++		goto unlock;
++	info = dev_iommu_priv_get(dev);
++	if (READ_ONCE(info->iommu->terminal_dma_retained)) {
++		ret = -EBUSY;
++		goto unlock;
++	}
++	hold = kzalloc(sizeof(*hold), GFP_KERNEL);
++	if (!hold) {
++		ret = -ENOMEM;
++		goto unlock;
++	}
++	hold->iommu = info->iommu;
++	hold->domain = info->domain;
++	/* Do not allocate a substitute DID. The attached owner must exist. */
++	mutex_lock(&hold->iommu->did_lock);
++	owner = xa_load(&hold->domain->iommu_array, hold->iommu->seq_id);
++	if (!owner || owner->iommu != hold->iommu || !owner->refcnt) {
++		mutex_unlock(&hold->iommu->did_lock);
++		kfree(hold);
++		ret = -ESTALE;
++		goto unlock;
++	}
++	if (owner->refcnt == UINT_MAX) {
++		mutex_unlock(&hold->iommu->did_lock);
++		kfree(hold);
++		ret = -EOVERFLOW;
++		goto unlock;
++	}
++	owner->refcnt++;
++	mutex_unlock(&hold->iommu->did_lock);
++	return hold;
++
++unlock:
++	up_read(&dmar_global_lock);
++	return ERR_PTR(ret);
++}
++
++static void intel_terminal_dma_end(void *cookie, bool success)
++{
++	struct intel_terminal_dma_hold *hold = cookie;
++
++	if (success)
++		domain_detach_iommu(hold->domain, hold->iommu);
++	else
++		WRITE_ONCE(hold->iommu->terminal_dma_retained, true);
++	/* Failure preserves the extra native DID reference permanently. */
++	up_read(&dmar_global_lock);
++	kfree(hold);
++}
++
++static int blocking_domain_attach_dev(struct iommu_domain *domain,
++				      struct device *dev,
++				      struct iommu_domain *old)
++{
+ 	struct device_domain_info *info = dev_iommu_priv_get(dev);
+ 
+ 	iopf_for_domain_remove(info->domain ? &info->domain->domain : NULL, dev);
+@@ -4103,7 +4183,9 @@
+ };
+ 
+ const struct iommu_ops intel_iommu_ops = {
+-	.terminal_dma_drain	= intel_terminal_dma_drain,
++	.terminal_dma_drain	= intel_terminal_dma_drain,
++	.terminal_dma_begin	= intel_terminal_dma_begin,
++	.terminal_dma_end	= intel_terminal_dma_end,
+ 	.blocked_domain		= &blocking_domain,
+ 	.release_domain		= &blocking_domain,
+ 	.identity_domain	= &identity_domain,
+diff --git a/include/linux/iommu.h b/include/linux/iommu.h
+--- a/include/linux/iommu.h
++++ b/include/linux/iommu.h
+@@ -696,7 +696,12 @@
+ 	/* validate_only never changes the attachment. A successful commit
+ 	 * consumes the exact checked native attachment without ordinary attach.
+ 	 */
+-	int (*terminal_dma_drain)(struct device *dev, bool validate_only);
++	int (*terminal_dma_drain)(struct device *dev, bool validate_only);
++	/* Begin returns an exact native owner or ERR_PTR before mutation.
++	 * End consumes it exactly once, retaining hardware backing on failure.
++	 */
++	void *(*terminal_dma_begin)(struct device *dev);
++	void (*terminal_dma_end)(void *hold, bool success);
+ 	bool (*capable)(struct device *dev, enum iommu_cap);
+ 	void *(*hw_info)(struct device *dev, u32 *length,
+ 			 enum iommu_hw_info_type *type);
+diff --git a/drivers/iommu/intel/iommu.h b/drivers/iommu/intel/iommu.h
+--- a/drivers/iommu/intel/iommu.h
++++ b/drivers/iommu/intel/iommu.h
+@@ -715,7 +715,9 @@
+ 	unsigned char iopfq_name[16];
+ 	/* Synchronization between fault report and iommu device release. */
+ 	struct mutex iopf_lock;
+-	struct q_inval  *qi;            /* Queued invalidation info */
++	struct q_inval  *qi;            /* Queued invalidation info */
++	/* Sticky terminal failure: do not destroy original root/QI/DID owner. */
++	bool terminal_dma_retained;
+ 	u32 iommu_state[MAX_SR_DMAR_REGS]; /* Store iommu states between suspend and resume.*/
+ 
+ 	/* rb tree for all probed devices */
+diff --git a/drivers/iommu/intel/dmar.c b/drivers/iommu/intel/dmar.c
+--- a/drivers/iommu/intel/dmar.c
++++ b/drivers/iommu/intel/dmar.c
+@@ -455,9 +455,12 @@
+ 	return 0;
+ }
+ 
+-static void dmar_free_drhd(struct dmar_drhd_unit *dmaru)
+-{
+-	if (dmaru->devices && dmaru->devices_cnt)
++static void dmar_free_drhd(struct dmar_drhd_unit *dmaru)
++{
++	/* Keep DRHD and original MMIO/QI/IDA owner together on failure. */
++	if (dmaru->iommu && READ_ONCE(dmaru->iommu->terminal_dma_retained))
++		return;
++	if (dmaru->devices && dmaru->devices_cnt)
+ 		dmar_free_dev_scope(&dmaru->devices, &dmaru->devices_cnt);
+ 	if (dmaru->iommu)
+ 		free_iommu(dmaru->iommu);
+@@ -1866,8 +1869,9 @@
+ 
+ 	if (!ecap_qis(iommu->ecap))
+ 		return -ENOENT;
+-	if (qi_backing_quarantined(iommu->reg_phys))
+-		return -EBUSY;
++	if (READ_ONCE(iommu->terminal_dma_retained) ||
++	    qi_backing_quarantined(iommu->reg_phys))
++		return -EBUSY;
+ 
+ 	/*
+ 	 * queued invalidation is already setup and enabled.
+@@ -2271,9 +2275,10 @@
+ 	if (!iommu->qi)
+ 		return -ENOENT;
+ 
+-	/* Requires the existing PM/IRQ-remap caller serialization. */
+-	if (qi_has_unresolved_iqe(iommu))
+-		return -EBUSY;
++	/* Requires the existing PM/IRQ-remap caller serialization. */
++	if (READ_ONCE(iommu->terminal_dma_retained) ||
++	    qi_has_unresolved_iqe(iommu))
++		return -EBUSY;
+ 
+ 	/*
+ 	 * First disable queued invalidation.
+@@ -2412,8 +2417,9 @@
+ 	dmaru = dmar_find_dmaru((struct acpi_dmar_hardware_unit *)header);
+ 	if (!dmaru)
+ 		return 0;
+-	if (qi_has_unresolved_iqe(dmaru->iommu))
+-		return -EBUSY;
++	if ((dmaru->iommu && READ_ONCE(dmaru->iommu->terminal_dma_retained)) ||
++	    qi_has_unresolved_iqe(dmaru->iommu))
++		return -EBUSY;
+ 
+ 	/*
+ 	 * All PCI devices managed by this unit should have been destroyed.
+@@ -2437,8 +2443,9 @@
+ 
+ 	dmaru = dmar_find_dmaru((struct acpi_dmar_hardware_unit *)header);
+ 	if (dmaru) {
+-		if (qi_has_unresolved_iqe(dmaru->iommu))
+-			return -EBUSY;
++		if ((dmaru->iommu && READ_ONCE(dmaru->iommu->terminal_dma_retained)) ||
++		    qi_has_unresolved_iqe(dmaru->iommu))
++			return -EBUSY;
+ 		list_del_rcu(&dmaru->list);
+ 		synchronize_rcu();
+ 		dmar_free_drhd(dmaru);

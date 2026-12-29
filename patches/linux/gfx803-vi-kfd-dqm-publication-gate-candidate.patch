@@ -1,0 +1,73 @@
+Subject: [RFC CANDIDATE, NOT FOR DEPLOYMENT] KFD DQM: order queue admission and restoration with VI userptr eviction
+
+After gfx803-vi-kfd-userptr-queue-readmission-candidate.patch.
+Non-HWS checks before allocation and again after MQD allocation's DQM
+unlock. HWS checks under its DQM mutex before runlist publication. Both
+DQM restore paths refuse before modifying eviction state. The notifier's
+queue eviction takes the same DQM mutex; quiesce/error and physical
+retirement remain independent gates. No release or readmission authority.
+
+diff --git a/drivers/gpu/drm/amd/amdkfd/kfd_device_queue_manager.c b/drivers/gpu/drm/amd/amdkfd/kfd_device_queue_manager.c
+--- a/drivers/gpu/drm/amd/amdkfd/kfd_device_queue_manager.c
++++ b/drivers/gpu/drm/amd/amdkfd/kfd_device_queue_manager.c
+@@ -763,6 +763,11 @@
+ 	int retval;
+ 
+ 	dqm_lock(dqm);
++	/* Join notifier-driven DQM eviction before hardware queue setup. */
++	if (amdgpu_amdkfd_gpuvm_userptr_halted(qpd->pqm->process->kgd_process_info)) {
++		retval = -ESHUTDOWN;
++		goto out_unlock;
++	}
+ 
+ 	if (dqm->total_queue_count >= max_num_of_queues_per_device) {
+ 		pr_warn("Can't create new usermode queue because %d queues were already created\n",
+@@ -832,6 +837,11 @@
+ 		mqd_mgr->init_mqd(mqd_mgr, &q->mqd, q->mqd_mem_obj,
+ 					&q->gart_mqd_addr, &q->properties);
+ 
++	/* MQD allocation dropped the DQM lock; recheck before load. */
++	if (amdgpu_amdkfd_gpuvm_userptr_halted(qpd->pqm->process->kgd_process_info)) {
++		retval = -ESHUTDOWN;
++		goto out_free_mqd;
++	}
+ 	if (q->properties.is_active) {
+ 		if (!dqm->sched_running) {
+ 			WARN_ONCE(1, "Load non-HWS mqd while stopped\n");
+@@ -1515,6 +1525,10 @@
+ 	pd_base = amdgpu_amdkfd_gpuvm_get_process_page_dir(pdd->drm_priv);
+ 
+ 	dqm_lock(dqm);
++	if (amdgpu_amdkfd_gpuvm_userptr_halted(pdd->process->kgd_process_info)) {
++		ret = -ESHUTDOWN;
++		goto out;
++	}
+ 	if (WARN_ON_ONCE(!qpd->evicted)) /* already restored, do nothing */
+ 		goto out;
+ 	if (qpd->evicted > 1) { /* ref count still > 0, decrement & quit */
+@@ -1592,6 +1606,10 @@
+ 	pdd = qpd_to_pdd(qpd);
+ 
+ 	dqm_lock(dqm);
++	if (amdgpu_amdkfd_gpuvm_userptr_halted(pdd->process->kgd_process_info)) {
++		retval = -ESHUTDOWN;
++		goto out;
++	}
+ 	if (WARN_ON_ONCE(!qpd->evicted)) /* already restored, do nothing */
+ 		goto out;
+ 	if (qpd->evicted > 1) { /* ref count still > 0, decrement & quit */
+@@ -2307,6 +2325,14 @@
+ 		mqd_mgr->init_mqd(mqd_mgr, &q->mqd, q->mqd_mem_obj,
+ 					&q->gart_mqd_addr, &q->properties);
+ 
++	/* Notifier queue eviction uses the same DQM lock. This gate
++	 * precedes HWS runlist changes and preserves unpublished MQD cleanup. */
++	if (amdgpu_amdkfd_gpuvm_userptr_halted(qpd->pqm->process->kgd_process_info)) {
++		retval = -ESHUTDOWN;
++		mqd_mgr->free_mqd(mqd_mgr, q->mqd, q->mqd_mem_obj);
++		dqm_unlock(dqm);
++		goto out_deallocate_doorbell;
++	}
+ 	list_add(&q->list, &qpd->queues_list);
+ 	qpd->queue_count++;
+ 

@@ -1,0 +1,59 @@
+{
+  "schema": "gfx803.lila.stability12-timing-operator-report.v1",
+  "evidence_class": "operator reported offline audit, raw local files not independently retrieved",
+  "plan_sha256": "bfff56d18240f9ace388fa88af0ad7a4d2faa0e1b8738caabda77152118a5daa",
+  "source_head": "294a2d8cc12c0d70277c97b678b5751a1ba6f6c3",
+  "boot_id": "84a41ff2-4eab-4a01-8df0-8360affdc1fc",
+  "lease": {
+    "status": "complete",
+    "workload_disposition": "performance_refused",
+    "realtime_ns": "1797077659710399312",
+    "finished_ns": "1797077723657277911",
+    "exit_observed_ns": "1797077724543232053",
+    "arm_to_observed_exit_seconds_reported": 64.833
+  },
+  "timing": {
+    "charged_seconds": 58.385,
+    "setup_seconds": 13.291,
+    "close_seconds": 3.326,
+    "resident_seconds_reported": 41.767,
+    "source_guard_seconds": 21.329,
+    "learning_update_union_seconds": 41.762,
+    "native_evaluation_union_seconds": 20.103,
+    "native_segment_union_seconds": 19.478,
+    "native_segment_count": 1617,
+    "source_evaluation_union_seconds": 19.101,
+    "source_route_readback_union_seconds": 2.051,
+    "native_build_seconds": 0.745,
+    "overlap_not_additive": true
+  },
+  "step16": {
+    "parameter": "tok_emb.weight",
+    "accepted": false,
+    "seconds": 6.217,
+    "native_seconds": 4.379,
+    "native_model_calls": 3,
+    "native_executed_segments": 339,
+    "native_revision_uploads": 3,
+    "native_revision_bytes": 3932176,
+    "source_guard_seconds": 1.836,
+    "source_forward_calls": 1,
+    "source_guard_baseline_blocks": 12,
+    "existing_step_fence_host_seconds": 0.0001,
+    "actual_max_submission_fence_seconds": null
+  },
+  "next": {
+    "profile": "16 updates 8 to 24",
+    "projected_arm_to_observed_exit_seconds": 78.756,
+    "projection_not_measured_full_lifetime": true,
+    "prearm_time_unmeasured": true,
+    "screening_threshold_seconds": 80,
+    "unchanged_child_wait_seconds": 90,
+    "source_head": "3cfcecf9d58d4203523847a4f3bd3fdbceb699de",
+    "pr": 11,
+    "integrated_cpu_readiness_executed": false,
+    "gpu_run_authorized": false
+  },
+  "gpu_executed": false,
+  "lease_modified": false
+}

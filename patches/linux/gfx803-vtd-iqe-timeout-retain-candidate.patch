@@ -1,0 +1,94 @@
+Subject: [EXCLUDED RFC, NOT FOR DEPLOYMENT] VT-d: retain unresolved IQE-drain batch storage
+
+Requires exact retained upstream IQE-drain reference 754d07b9 first.
+Preserve the original ring allocation on a failed final drain; semantic
+failure remains failure. This deliberately does not provide reclamation
+after late status, queue reset/free domination, other ITE paths or a legal
+mandatory failure disposition. A retained batch can exhaust the shared
+ring; do not stage, deploy or call this an operational recovery fix.
+
+diff --git a/drivers/iommu/intel/dmar.c b/drivers/iommu/intel/dmar.c
+--- a/drivers/iommu/intel/dmar.c
++++ b/drivers/iommu/intel/dmar.c
+@@ -1387,7 +1387,8 @@
+ 	return 0;
+ }
+ 
+-static int qi_check_fault(struct intel_iommu *iommu, int index, int wait_index)
++static int qi_check_fault(struct intel_iommu *iommu, int index, int wait_index,
++			  bool *unresolved_iqe)
+ {
+ 	u32 fault;
+ 	int head, tail;
+@@ -1424,9 +1425,12 @@
+ 		if (index <= wait_index ?
+ 		    (head_idx >= index && head_idx <= wait_index) :
+ 		    (head_idx >= index || head_idx <= wait_index)) {
+-			ret = qi_drain_remaining_descs(iommu, head_idx, wait_index);
+-			if (ret)
+-				return ret;
++			ret = qi_drain_remaining_descs(iommu, head_idx, wait_index);
++			if (ret) {
++				/* No final ordered wait: preserve the actual ring slots. */
++				*unresolved_iqe = true;
++				return ret;
++			}
+ 
+ 			pr_info("Invalidation Queue Error (IQE) cleared\n");
+ 			return -EINVAL;
+@@ -1502,8 +1506,9 @@
+ 	int wait_index, index;
+ 	unsigned long flags;
+ 	int offset, shift;
+-	int rc, i;
+-	u64 type;
++	int rc, i;
++	bool unresolved_iqe;
++	u64 type;
+ 
+ 	if (!qi)
+ 		return 0;
+@@ -1522,8 +1527,9 @@
+ 	    dmar_latency_enabled(iommu, DMAR_LATENCY_INV_IEC))
+ 		iec_start_ktime = ktime_to_ns(ktime_get());
+ 
+-restart:
+-	rc = 0;
++restart:
++	rc = 0;
++	unresolved_iqe = false;
+ 
+ 	raw_spin_lock_irqsave(&qi->q_lock, flags);
+ 	/*
+@@ -1578,7 +1584,7 @@
+ 		 * a deadlock where the interrupt context can wait indefinitely
+ 		 * for free slots in the queue.
+ 		 */
+-		rc = qi_check_fault(iommu, index, wait_index);
++		rc = qi_check_fault(iommu, index, wait_index, &unresolved_iqe);
+ 		if (rc)
+ 			break;
+ 
+@@ -1595,10 +1601,18 @@
+ 	 * It is also possible that descriptors from one of the previous
+ 	 * submissions has to be reclaimed by a subsequent submission.
+ 	 */
+-	for (i = 0; i <= count; i++)
+-		qi->desc_status[(index + i) % QI_LENGTH] = QI_FREE;
+-
+-	reclaim_free_desc(qi);
++	/* A failed IQE drain has not proved that the final hardware status
++	 * write has ceased. Do not return any slot of this batch to the
++	 * contiguous allocator. A late QI_DONE is not QI_FREE. This is
++	 * ring-local retention only: reset/destruction and mandatory
++	 * failure disposition still require original-owner integration.
++	 */
++	if (!unresolved_iqe) {
++		for (i = 0; i <= count; i++)
++			qi->desc_status[(index + i) % QI_LENGTH] = QI_FREE;
++	}
++
++	reclaim_free_desc(qi);
+ 	raw_spin_unlock_irqrestore(&qi->q_lock, flags);
+ 
+ 	if (rc == -EAGAIN)

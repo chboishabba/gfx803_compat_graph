@@ -1,0 +1,148 @@
+Subject: [RFC CANDIDATE, NOT FOR DEPLOYMENT] KFD DQM: cover internal queue update, debug resume and runlist replay
+
+After gfx803-kfd-svm-fence-status-consumer-candidate.patch. Native
+process quiescence cannot be certified if alternate queue reactivation
+paths ignore the process-wide VI userptr halt. Close the DQM internal
+update_queue path under the existing DQM mutex, refuse suspended queue
+resume before changing its state, and block HWS runlist publication
+if any registered device process carries unresolved retirement debt.
+The debug resume loop now propagates failed resumes even when no queue
+ID array was provided, avoiding false success counts. Every check is
+separate from physical HW dequeue or GPU TLB completion; do not
+deploy or restore same-boot work without a new qualified producer.
+
+diff --git a/drivers/gpu/drm/amd/amdkfd/kfd_device_queue_manager.c b/drivers/gpu/drm/amd/amdkfd/kfd_device_queue_manager.c
+--- a/drivers/gpu/drm/amd/amdkfd/kfd_device_queue_manager.c
++++ b/drivers/gpu/drm/amd/amdkfd/kfd_device_queue_manager.c
+@@ -1110,10 +1110,16 @@
+ 
+ 	dqm_lock(dqm);
+ 	pdd = kfd_get_process_device_data(q->device, q->process);
+-	if (!pdd) {
+-		retval = -ENODEV;
+-		goto out_unlock;
+-	}
++	if (!pdd) {
++		retval = -ENODEV;
++		goto out_unlock;
++	}
++	/* This internal queue updater can reactivate a queue without
++	 * passing the public ioctl gate; share the DQM eviction lock. */
++	if (amdgpu_amdkfd_gpuvm_userptr_halted(pdd->process->kgd_process_info)) {
++		retval = -ESHUTDOWN;
++		goto out_unlock;
++	}
+ 	mqd_mgr = dqm->mqd_mgrs[get_mqd_type_from_queue_type(
+ 			q->properties.type)];
+ 
+@@ -1268,10 +1274,12 @@
+ {
+ 	struct kfd_process_device *pdd;
+ 
+-	if (!q->properties.is_suspended)
+-		return 0;
+-
+-	pdd = qpd_to_pdd(qpd);
++	pdd = qpd_to_pdd(qpd);
++	/* The debug resume path must not re-enable an uncertain VI queue. */
++	if (amdgpu_amdkfd_gpuvm_userptr_halted(pdd->process->kgd_process_info))
++		return -ESHUTDOWN;
++	if (!q->properties.is_suspended)
++		return 0;
+ 
+ 	pr_debug("Restoring from suspend process pid %d queue [%i]\n",
+ 			    pdd->process->lead_thread->pid,
+@@ -2424,7 +2432,21 @@
+ 	if (dqm->active_runlist)
+ 		return 0;
+ 
+-	retval = pm_send_runlist(&dqm->packet_mgr, &dqm->queues);
++	/* Hardware runlist publication is a second, device-wide gate:
++	 * a failed-eviction process must not be mapped back alongside
++	 * healthy processes when its original queues remain uncertain. */
++	{
++		struct device_process_node *node;
++
++		list_for_each_entry(node, &dqm->queues, list) {
++			struct qcm_process_device *qpd = node->qpd;
++
++			if (amdgpu_amdkfd_gpuvm_userptr_halted(
++					qpd->pqm->process->kgd_process_info))
++				return -ESHUTDOWN;
++		}
++	}
++	retval = pm_send_runlist(&dqm->packet_mgr, &dqm->queues);
+ 	pr_debug("%s sent runlist\n", __func__);
+ 	if (retval) {
+ 		dev_err(dev, "failed to execute runlist\n");
+@@ -3646,7 +3668,8 @@
+ 		uint32_t *usr_queue_id_array)
+ {
+ 	uint32_t *queue_ids = NULL;
+-	int total_resumed = 0;
++	int total_resumed = 0;
++	int first_error = 0;
+ 	int i;
+ 
+ 	if (usr_queue_id_array) {
+@@ -3665,7 +3688,7 @@
+ 		struct device *dev = dqm->dev->adev->dev;
+ 		struct qcm_process_device *qpd = &pdd->qpd;
+ 		struct queue *q;
+-		int r, per_device_resumed = 0;
++		int r, per_device_resumed = 0, resume_error = 0;
+ 
+ 		dqm_lock(dqm);
+ 
+@@ -3682,16 +3705,15 @@
+ 			if (!queue_ids || q_idx != QUEUE_NOT_FOUND) {
+ 				int err = resume_single_queue(dqm, &pdd->qpd, q);
+ 
+-				if (queue_ids) {
+-					if (!err) {
+-						queue_ids[q_idx] &=
+-							~KFD_DBG_QUEUE_INVALID_MASK;
+-					} else {
+-						queue_ids[q_idx] |=
+-							KFD_DBG_QUEUE_ERROR_MASK;
+-						break;
+-					}
+-				}
++				if (err) {
++					/* No queue_ids is not permission to ignore failure. */
++					if (queue_ids)
++						queue_ids[q_idx] |= KFD_DBG_QUEUE_ERROR_MASK;
++					resume_error = err;
++					break;
++				}
++				if (queue_ids)
++					queue_ids[q_idx] &= ~KFD_DBG_QUEUE_INVALID_MASK;
+ 
+ 				if (dqm->dev->kfd->shared_resources.enable_mes) {
+ 					wake_up_all(&dqm->destroy_wait);
+@@ -3703,10 +3725,12 @@
+ 			}
+ 		}
+ 
+-		if (!per_device_resumed) {
+-			dqm_unlock(dqm);
+-			continue;
+-		}
++		if (resume_error && !first_error)
++			first_error = resume_error;
++		if (!per_device_resumed) {
++			dqm_unlock(dqm);
++			continue;
++		}
+ 
+ 		r = execute_queues_cpsch(dqm,
+ 					KFD_UNMAP_QUEUES_FILTER_DYNAMIC_QUEUES,
+@@ -3743,7 +3767,7 @@
+ 		kfree(queue_ids);
+ 	}
+ 
+-	return total_resumed;
++	return first_error ? first_error : total_resumed;
+ }
+ 
+ int suspend_queues(struct kfd_process *p,

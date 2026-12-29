@@ -1,0 +1,73 @@
+{
+  "schema": 1,
+  "source_commit": "7d444648c3d1ea78c1d3b0f4ab4b8c44b60c14e0",
+  "source_path": "docs/receipts/gfx803_topk_pr8_review_safe_20261114/kernel-previous-boot.log",
+  "source_git_blob": "c26f8b400618dcbbd95916c2495b4848578742b6",
+  "records": 1307,
+  "counts": {
+    "host_lockup": 0,
+    "host_pressure": 0,
+    "sdma": 0,
+    "aer": 0,
+    "userptr_restore": 1,
+    "preempt": 2,
+    "kiq": 1,
+    "full_reset": 2,
+    "soft_reset": 88,
+    "vmfault": 2,
+    "gart": 2,
+    "edc": 2,
+    "smu_response": 0
+  },
+  "first": {
+    "host_lockup": null,
+    "host_pressure": null,
+    "sdma": null,
+    "aer": null,
+    "userptr_restore": {
+      "line": 17,
+      "clock": "Nov 14 12:39:28"
+    },
+    "preempt": {
+      "line": 14,
+      "clock": "Nov 14 12:39:28"
+    },
+    "kiq": {
+      "line": 18,
+      "clock": "Nov 14 12:39:29"
+    },
+    "full_reset": {
+      "line": 37,
+      "clock": "Nov 14 12:39:30"
+    },
+    "soft_reset": {
+      "line": 22,
+      "clock": "Nov 14 12:39:29"
+    },
+    "vmfault": {
+      "line": 48,
+      "clock": "Nov 14 12:39:32"
+    },
+    "gart": {
+      "line": 30,
+      "clock": "Nov 14 12:39:29"
+    },
+    "edc": {
+      "line": 34,
+      "clock": "Nov 14 12:39:29"
+    },
+    "smu_response": null
+  },
+  "ring_timeout_records": {
+    "gfx": 127,
+    "comp_1.1.1": 3,
+    "comp_1.2.0": 2,
+    "comp_1.3.0": 4,
+    "comp_1.2.1": 1,
+    "comp_1.1.0": 4,
+    "comp_1.0.1": 5
+  },
+  "execution": "connector JavaScript text scan; Python parser tests not executed",
+  "clock": "wall seconds; no authenticated boot ID",
+  "root_cause": "unresolved"
+}

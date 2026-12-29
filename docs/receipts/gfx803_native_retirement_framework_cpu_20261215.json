@@ -1,0 +1,36 @@
+{
+  "date": "2026-12-15",
+  "scope": "CPU-only fixtures; not kernel compilation, Nix evaluation or physical acceptance",
+  "source_commit": "a20147a3449368934625ac39472a875b03ec0640",
+  "source_replay": {
+    "checked_detach_candidate_hunks": 3,
+    "upstream_iqe_reference_hunks": 2,
+    "iqe_retention_candidate_hunks": 6,
+    "method": "exact original-context matching and replacement in memory, not git apply"
+  },
+  "tests": {
+    "checked_detach": {
+      "positive": 1,
+      "refusals": 9,
+      "leaf_bytes": 1459,
+      "fnv1a": "fcbc8bc0",
+      "fixture_blob": "34b3cd4597e19570f3beaefe5efc5bbedf17b3c7"
+    },
+    "iqe_retention": {
+      "controls": 129536,
+      "leaf_bytes": 472,
+      "fnv1a": "aabcd1ed",
+      "fixture_blob": "86cd87e86b264a5de07ac24199466ad123bc690b"
+    },
+    "python_closure": {
+      "passed": 8,
+      "total": 8,
+      "implementation_blob": "2b947d947b7f6478bcfd8041183275d09647f14a",
+      "test_blob": "4ed1b724b11c5a7c1d030648a7cd39c78d7f1208"
+    }
+  },
+  "execution": "C fixtures compiled and executed directly; Python closure unittest executed; C wrapper discovery and full suite not run",
+  "native_build": false,
+  "gpu_run": false,
+  "release_admission": false
+}

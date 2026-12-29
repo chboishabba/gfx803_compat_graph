@@ -1,0 +1,196 @@
+Subject: [EXCLUDED RFC] DRM/PCI: transfer original managed DRM reference on known terminal debt
+
+Apply after terminal requester seal. Retain exact devres-owned DRM
+reference and module on existing VI debt before ordinary unload.
+Do not reintroduce fallible VT-d isolation in mandatory remove.
+Successful host-only detach retains its requester seal, without
+retaining the detached native domain. No discharge, no physical
+cessation, no qualified late-debt or module-unload path.
+
+diff --git a/drivers/iommu/iommu.c b/drivers/iommu/iommu.c
+--- a/drivers/iommu/iommu.c
++++ b/drivers/iommu/iommu.c
+@@ -4310,11 +4310,15 @@
+ 		ret = -EIO;
+ 		goto retain;
+ 	}
+-	ops->terminal_dma_end(native_hold, true);
+-	raw_spin_lock_irqsave(&iommu_terminal_failures_lock, flags);
+-	list_del(&owner->link);
+-	raw_spin_unlock_irqrestore(&iommu_terminal_failures_lock, flags);
+-	ret = 0;
++	ops->terminal_dma_end(native_hold, true);
++	/* Host isolation is not restoration authority. Keep the same
++	 * requester seal, without retaining the detached native domain.
++	 */
++	raw_spin_lock_irqsave(&iommu_terminal_failures_lock, flags);
++	owner->domain = NULL;
++	owner->native_priv = NULL;
++	raw_spin_unlock_irqrestore(&iommu_terminal_failures_lock, flags);
++	return 0;
+ free_owner:
+ 	put_device(owner->dev);
+ 	module_put(owner->ops->owner);
+diff --git a/drivers/gpu/drm/drm_drv.c b/drivers/gpu/drm/drm_drv.c
+--- a/drivers/gpu/drm/drm_drv.c
++++ b/drivers/gpu/drm/drm_drv.c
+@@ -808,10 +808,20 @@
+ 	return ret;
+ }
+ 
+-static void devm_drm_dev_init_release(void *data)
+-{
+-	drm_dev_put(data);
+-}
++static void devm_drm_dev_init_release(void *data)
++{
++	drm_dev_put(data);
++}
++
++/* Transfer the original managed reference without invoking its put.
++ * Caller owns unbind serialization and driver/module lifetime.
++ * Other devres are not transferred.
++ */
++int drm_dev_take_managed_ref(struct drm_device *dev)
++{
++	return devm_remove_action_nowarn(dev->dev, devm_drm_dev_init_release, dev);
++}
++EXPORT_SYMBOL_GPL(drm_dev_take_managed_ref);
+ 
+ static int devm_drm_dev_init(struct device *parent,
+ 			     struct drm_device *dev,
+diff --git a/include/drm/drm_drv.h b/include/drm/drm_drv.h
+--- a/include/drm/drm_drv.h
++++ b/include/drm/drm_drv.h
+@@ -477,7 +477,8 @@
+ int drm_dev_register(struct drm_device *dev, unsigned long flags);
+ void drm_dev_unregister(struct drm_device *dev);
+ 
+-void drm_dev_get(struct drm_device *dev);
++int drm_dev_take_managed_ref(struct drm_device *dev);
++void drm_dev_get(struct drm_device *dev);
+ void drm_dev_put(struct drm_device *dev);
+ void drm_put_dev(struct drm_device *dev);
+ bool drm_dev_enter(struct drm_device *dev, int *idx);
+diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_drv.c b/drivers/gpu/drm/amd/amdgpu/amdgpu_drv.c
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu_drv.c
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_drv.c
+@@ -2543,8 +2543,28 @@
+ 	return ret;
+ }
+ 
+-static void
+-amdgpu_pci_remove(struct pci_dev *pdev)
++/* Narrow original-reference transfer, not a removal veto.
++ * The device lock serializes this remove callback.
++ */
++static int amdgpu_terminal_retain_drm_ref(struct amdgpu_device *adev)
++{
++	int ret;
++
++	if (adev->terminal_drm_ref_retained)
++		return 0;
++	if (!try_module_get(THIS_MODULE))
++		return -ENODEV;
++	ret = drm_dev_take_managed_ref(adev_to_drm(adev));
++	if (ret) {
++		module_put(THIS_MODULE);
++		return ret;
++	}
++	adev->terminal_drm_ref_retained = true;
++	return 0;
++}
++
++static void
++amdgpu_pci_remove(struct pci_dev *pdev)
+ {
+ 	struct drm_device *dev = pci_get_drvdata(pdev);
+ 	struct amdgpu_device *adev = drm_to_adev(dev);
+@@ -2560,9 +2580,20 @@
+ 		pm_runtime_dont_use_autosuspend(dev->dev);
+ 	}
+ 
+-	/* Mandatory removal cannot honor a failed terminal preparation.
+-	 * Do not invoke the fallible candidate from this callback. */
+-	amdgpu_driver_unload_kms(dev);
++	/* Preserve the original DRM container on known VI debt before
++	 * ordinary unload. This is not a veto of hardware teardown.
++	 */
++	if (adev->family == AMDGPU_FAMILY_VI &&
++	    amdgpu_amdkfd_terminal_dma_needed(adev)) {
++		int retain = amdgpu_terminal_retain_drm_ref(adev);
++
++		if (retain)
++			dev_err(adev->dev, "terminal DRM reference transfer failed: %d\n",
++				retain);
++	}
++	/* Mandatory removal cannot honor a failed terminal preparation.
++	 * Do not invoke the fallible candidate from this callback. */
++	amdgpu_driver_unload_kms(dev);
+ 
+ 	amdgpu_discovery_sysfs_early_fini(pdev);
+ 
+diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd.c b/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd.c
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd.c
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd.c
+@@ -237,16 +237,23 @@
+ 	}
+ }
+ 
+-/* Restricted host-DMA receipt; not permission to release retained PDDs. */
+-int amdgpu_amdkfd_terminal_dma_isolate(struct amdgpu_device *adev)
+-{
+-#if IS_ENABLED(CONFIG_HSA_AMD)
+-	if (adev->kfd.dev &&
+-	    READ_ONCE(adev->kfd.dev->gtt_retirement_uncertain))
+-		return pci_dev_terminal_dma_block(adev->pdev);
+-#endif
+-	return -ENODATA;
+-}
++bool amdgpu_amdkfd_terminal_dma_needed(struct amdgpu_device *adev)
++{
++#if IS_ENABLED(CONFIG_HSA_AMD)
++	return adev->kfd.dev &&
++		READ_ONCE(adev->kfd.dev->gtt_retirement_uncertain);
++#else
++	return false;
++#endif
++}
++
++/* Restricted host-DMA receipt; not permission to release retained PDDs. */
++int amdgpu_amdkfd_terminal_dma_isolate(struct amdgpu_device *adev)
++{
++	if (amdgpu_amdkfd_terminal_dma_needed(adev))
++		return pci_dev_terminal_dma_block(adev->pdev);
++	return -ENODATA;
++}
+ 
+ void amdgpu_amdkfd_device_fini_sw(struct amdgpu_device *adev)
+ {
+diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd.h b/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd.h
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd.h
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd.h
+@@ -170,7 +170,8 @@
+ void amdgpu_amdkfd_device_probe(struct amdgpu_device *adev);
+ void amdgpu_amdkfd_device_init(struct amdgpu_device *adev);
+ void amdgpu_amdkfd_device_fini_sw(struct amdgpu_device *adev);
+-int amdgpu_amdkfd_terminal_dma_isolate(struct amdgpu_device *adev);
++bool amdgpu_amdkfd_terminal_dma_needed(struct amdgpu_device *adev);
++int amdgpu_amdkfd_terminal_dma_isolate(struct amdgpu_device *adev);
+ int amdgpu_amdkfd_check_and_lock_kfd(struct amdgpu_device *adev);
+ void amdgpu_amdkfd_unlock_kfd(struct amdgpu_device *adev);
+ int amdgpu_amdkfd_submit_ib(struct amdgpu_device *adev,
+diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu.h b/drivers/gpu/drm/amd/amdgpu/amdgpu.h
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu.h
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu.h
+@@ -640,7 +640,9 @@
+ 	unsigned long			apu_flags;
+ 	int				usec_timeout;
+ 	const struct amdgpu_asic_funcs	*asic_funcs;
+-	bool				shutdown;
++	bool				shutdown;
++	/* Original devres DRM reference held permanently on terminal debt. */
++	bool				terminal_drm_ref_retained;
+ 	bool				need_swiotlb;
+ 	bool				accel_working;
+ 	struct notifier_block		acpi_nb;

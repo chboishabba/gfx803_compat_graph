@@ -1,0 +1,371 @@
+215:Dec 18 11:28:29.233502 cachy-lambo kernel: CPU0: Thermal monitoring enabled (TM1)
+267:Dec 18 11:28:29.234240 cachy-lambo kernel: smp: Bringing up secondary CPUs ...
+278:Dec 18 11:28:29.234394 cachy-lambo kernel: ACPI: PM: Registering ACPI NVS region [mem 0x874a6000-0x874a6fff] (4096 bytes)
+279:Dec 18 11:28:29.234420 cachy-lambo kernel: ACPI: PM: Registering ACPI NVS region [mem 0x8f125000-0x8f544fff] (4325376 bytes)
+569:Dec 18 11:28:29.260810 cachy-lambo kernel: PCI-DMA: Using software bounce buffering for IO (SWIOTLB)
+572:Dec 18 11:28:29.260835 cachy-lambo kernel: Initialise system trusted keyrings
+576:Dec 18 11:28:29.260863 cachy-lambo kernel: integrity: Platform Keyring initialized
+577:Dec 18 11:28:29.260869 cachy-lambo kernel: integrity: Machine keyring initialized
+598:Dec 18 11:28:29.261270 cachy-lambo kernel: Serial: 8250/16550 driver, 32 ports, IRQ sharing enabled
+625:Dec 18 11:28:29.263885 cachy-lambo kernel: usb usb1: New USB device strings: Mfr=3, Product=2, SerialNumber=1
+632:Dec 18 11:28:29.264713 cachy-lambo kernel: usb usb2: New USB device strings: Mfr=3, Product=2, SerialNumber=1
+644:Dec 18 11:28:29.265808 cachy-lambo kernel: rtc_cmos PNP0B00:00: alarms up to one month, y3k, 242 bytes nvram
+650:Dec 18 11:28:29.265904 cachy-lambo kernel: fbcon: Deferring console take-over
+692:Dec 18 11:28:29.266638 cachy-lambo kernel: usb 1-8: New USB device strings: Mfr=1, Product=2, SerialNumber=0
+712:Dec 18 11:28:29.267641 cachy-lambo kernel: usb 1-11: New USB device strings: Mfr=1, Product=2, SerialNumber=0
+732:Dec 18 11:28:29.269134 cachy-lambo kernel: usb 1-12: New USB device strings: Mfr=1, Product=2, SerialNumber=0
+740:Dec 18 11:28:29.269706 cachy-lambo kernel: amdgpu: unknown parameter 'debug' ignored
+741:Dec 18 11:28:29.269721 cachy-lambo kernel: amdgpu: Virtual CRAT table created for CPU
+742:Dec 18 11:28:29.269734 cachy-lambo kernel: amdgpu: Topology: Add CPU node
+743:Dec 18 11:28:29.269894 cachy-lambo kernel: amdgpu 0000:01:00.0: initializing kernel modesetting (POLARIS10 0x1002:0x67DF 0x1043:0x0519 0xE7).
+744:Dec 18 11:28:29.270055 cachy-lambo kernel: amdgpu 0000:01:00.0: register mmio base: 0xDFA00000
+745:Dec 18 11:28:29.270215 cachy-lambo kernel: amdgpu 0000:01:00.0: register mmio size: 262144
+746:Dec 18 11:28:29.270382 cachy-lambo kernel: amdgpu 0000:01:00.0: detected ip block number 0 <common_v1_0_0> (vi_common)
+747:Dec 18 11:28:29.270545 cachy-lambo kernel: amdgpu 0000:01:00.0: detected ip block number 1 <gmc_v8_1_0> (gmc_v8_0)
+748:Dec 18 11:28:29.270705 cachy-lambo kernel: amdgpu 0000:01:00.0: detected ip block number 2 <ih_v3_0_0> (tonga_ih)
+749:Dec 18 11:28:29.270872 cachy-lambo kernel: amdgpu 0000:01:00.0: detected ip block number 3 <gfx_v8_0_0> (gfx_v8_0)
+750:Dec 18 11:28:29.271040 cachy-lambo kernel: amdgpu 0000:01:00.0: detected ip block number 4 <sdma_v3_1_0> (sdma_v3_0)
+751:Dec 18 11:28:29.271203 cachy-lambo kernel: amdgpu 0000:01:00.0: detected ip block number 5 <smu_v1_0_0> (powerplay)
+752:Dec 18 11:28:29.271372 cachy-lambo kernel: amdgpu 0000:01:00.0: detected ip block number 6 <dce_v1_0_0> (dm)
+753:Dec 18 11:28:29.271517 cachy-lambo kernel: amdgpu 0000:01:00.0: detected ip block number 7 <uvd_v6_3_0> (uvd_v6_0)
+754:Dec 18 11:28:29.271646 cachy-lambo kernel: amdgpu 0000:01:00.0: detected ip block number 8 <vce_v3_4_0> (vce_v3_0)
+755:Dec 18 11:28:29.271774 cachy-lambo kernel: amdgpu 0000:01:00.0: No more images in PCI ROM
+756:Dec 18 11:28:29.271897 cachy-lambo kernel: amdgpu 0000:01:00.0: Fetched VBIOS from ROM BAR
+757:Dec 18 11:28:29.272025 cachy-lambo kernel: amdgpu 0000:01:00.0: [drm] ATOM BIOS: 115-D000PIL-100, build: 402988  , ver: 015.050.002.001.000000, 2017/11/25
+758:Dec 18 11:28:29.272154 cachy-lambo kernel: amdgpu 0000:01:00.0: [drm] UVD is enabled in VM mode
+759:Dec 18 11:28:29.272278 cachy-lambo kernel: amdgpu 0000:01:00.0: [drm] UVD ENC is enabled in VM mode
+760:Dec 18 11:28:29.272456 cachy-lambo kernel: amdgpu 0000:01:00.0: Found VCE firmware Version: 53.26 Binary ID: 3
+761:Dec 18 11:28:29.272588 cachy-lambo kernel: amdgpu 0000:01:00.0: [drm] VCE enabled in VM mode
+762:Dec 18 11:28:29.272711 cachy-lambo kernel: amdgpu 0000:01:00.0: vgaarb: deactivate vga console
+763:Dec 18 11:28:29.272837 cachy-lambo kernel: amdgpu 0000:01:00.0: Trusted Memory Zone (TMZ) feature not supported
+764:Dec 18 11:28:29.272963 cachy-lambo kernel: amdgpu 0000:01:00.0: vm size is 128 GB, 2 levels, block size is 10-bit, fragment size is 9-bit
+765:Dec 18 11:28:29.273086 cachy-lambo kernel: amdgpu 0000:01:00.0: VRAM: 8192M 0x000000F400000000 - 0x000000F5FFFFFFFF (8192M used)
+766:Dec 18 11:28:29.273212 cachy-lambo kernel: amdgpu 0000:01:00.0: GART: 256M 0x000000FF00000000 - 0x000000FF0FFFFFFF
+767:Dec 18 11:28:29.273337 cachy-lambo kernel: amdgpu 0000:01:00.0: [drm] Detected VRAM RAM=8192M, BAR=256M
+768:Dec 18 11:28:29.273465 cachy-lambo kernel: amdgpu 0000:01:00.0: [drm] RAM width 256bits GDDR5
+769:Dec 18 11:28:29.273588 cachy-lambo kernel: amdgpu 0000:01:00.0:  8192M of VRAM memory ready
+770:Dec 18 11:28:29.273722 cachy-lambo kernel: amdgpu 0000:01:00.0:  16023M of GTT memory ready.
+771:Dec 18 11:28:29.273847 cachy-lambo kernel: amdgpu 0000:01:00.0: [drm] GART: num cpu pages 65536, num gpu pages 65536
+772:Dec 18 11:28:29.273973 cachy-lambo kernel: amdgpu 0000:01:00.0: [drm] PCIE GART of 256M enabled (table at 0x000000F400300000).
+773:Dec 18 11:28:29.274099 cachy-lambo kernel: amdgpu 0000:01:00.0: [drm] Chained IB support enabled!
+774:Dec 18 11:28:29.274108 cachy-lambo kernel: amdgpu: hwmgr_sw_init smu backed is polaris10_smu
+775:Dec 18 11:28:29.274234 cachy-lambo kernel: amdgpu 0000:01:00.0: [drm] Found UVD firmware Version: 1.130 Family ID: 16
+780:Dec 18 11:28:29.274434 cachy-lambo kernel: amdgpu: Failed to populate edc leakage registers!
+781:Dec 18 11:28:29.274557 cachy-lambo kernel: amdgpu 0000:01:00.0: [drm] Display Core v3.2.392 initialized on DCE 11.2
+782:Dec 18 11:28:29.274679 cachy-lambo kernel: amdgpu 0000:01:00.0: [drm] UVD and UVD ENC initialized successfully.
+783:Dec 18 11:28:29.274802 cachy-lambo kernel: amdgpu 0000:01:00.0: [drm] VCE initialized successfully.
+784:Dec 18 11:28:29.274905 cachy-lambo kernel: kfd kfd: Allocated 3969056 bytes on gart
+785:Dec 18 11:28:29.275038 cachy-lambo kernel: kfd kfd: Total number of KFD nodes to be created: 1
+786:Dec 18 11:28:29.275057 cachy-lambo kernel: amdgpu: Virtual CRAT table created for GPU
+787:Dec 18 11:28:29.275064 cachy-lambo kernel: amdgpu: Topology: Add GPU node [0x1002:0x67df]
+788:Dec 18 11:28:29.275161 cachy-lambo kernel: kfd kfd: added device 1002:67df
+789:Dec 18 11:28:29.275292 cachy-lambo kernel: amdgpu 0000:01:00.0: SE 4, SH per SE 1, CU per SH 9, active_cu_number 36
+790:Dec 18 11:28:29.275428 cachy-lambo kernel: amdgpu 0000:01:00.0: runtime pm is manually disabled
+791:Dec 18 11:28:29.275553 cachy-lambo kernel: amdgpu 0000:01:00.0: Runtime PM not available
+792:Dec 18 11:28:29.275676 cachy-lambo kernel: amdgpu 0000:01:00.0: [drm] Registered 6 planes with drm panic
+793:Dec 18 11:28:29.275686 cachy-lambo kernel: [drm] Initialized amdgpu 3.64.0 for 0000:01:00.0 on minor 1
+794:Dec 18 11:28:29.275696 cachy-lambo kernel: fbcon: amdgpudrmfb (fb0) is primary device
+795:Dec 18 11:28:29.275702 cachy-lambo kernel: fbcon: Deferring console take-over
+796:Dec 18 11:28:29.275824 cachy-lambo kernel: amdgpu 0000:01:00.0: [drm] fb0: amdgpudrmfb frame buffer device
+802:Dec 18 11:28:29.275882 cachy-lambo systemd[1]: /etc/systemd/system/mount-warmup.service:13: Ignoring unknown escape sequences: "for d in /mnt/truenas/comet-net /mnt/truenas/gem-net /mnt/truenas/comet-iscsi; do    if [ -d "$d" ]; then      echo '→ warming' \$d;      ls "\$d" >/dev/null 2>&1 &    fi;  done"
+835:Dec 18 11:28:29.276137 cachy-lambo systemd[1]: Listening on Factory Reset Management.
+857:Dec 18 11:28:29.276304 cachy-lambo systemd[1]: Starting Monitoring of LVM2 mirrors, snapshots etc. using dmeventd or progress polling...
+899:Dec 18 11:28:29.276684 cachy-lambo systemd[1]: Finished Monitoring of LVM2 mirrors, snapshots etc. using dmeventd or progress polling.
+934:Dec 18 11:28:30.000358 cachy-lambo kernel: snd_hda_intel 0000:01:00.1: bound 0000:01:00.0 (ops amdgpu_dm_audio_component_bind_ops [amdgpu])
+993:Dec 18 11:28:37.059360 cachy-lambo kernel: bridge: filtering via arp/ip/ip6tables is no longer available by default. Update your scripts to load br_netfilter if you need this.
+1010:Dec 18 11:30:20.447401 cachy-lambo kernel: NFS: Registering the id_resolver key type
+2086:Dec 23 11:34:56.915710 cachy-lambo kernel: usb 1-11: New USB device strings: Mfr=1, Product=2, SerialNumber=0
+2098:Dec 23 12:04:31.399170 cachy-lambo kernel: usb 1-11: New USB device strings: Mfr=1, Product=2, SerialNumber=0
+2169:Dec 23 19:50:29.011365 cachy-lambo kernel: usb 1-6: New USB device strings: Mfr=1, Product=2, SerialNumber=3
+2180:Dec 23 19:50:46.347100 cachy-lambo kernel: usb 1-11: New USB device strings: Mfr=1, Product=2, SerialNumber=0
+2192:Dec 23 20:52:06.936415 cachy-lambo kernel: usb 1-11: New USB device strings: Mfr=1, Product=2, SerialNumber=0
+2387:Dec 25 00:10:20.412107 cachy-lambo kernel:  ? schedule_timeout+0xab/0x120
+2477:Dec 25 00:10:20.418704 cachy-lambo kernel: [   1928]  1000  1928    41610     1478        0     1478         0   167936      524           200 kwin_wayland_wr
+2478:Dec 25 00:10:20.418739 cachy-lambo kernel: [   1960]  1000  1960   494235    17566    13212     4354         0  1765376    24561           200 kwin_wayland
+2481:Dec 25 00:10:20.418852 cachy-lambo kernel: [   2033]  1000  2033   810011    54657    47988     6399       270  3239936    55400           200 plasmashell
+2690:Dec 25 00:10:20.427317 cachy-lambo kernel: [ 903387]  1000 903387     1694      452        0      452         0    53248       29           300 timeout
+3334:Dec 29 07:48:45.616708 cachy-lambo kernel: usb 1-11: New USB device strings: Mfr=1, Product=2, SerialNumber=0
+3357:Dec 29 11:26:15.805829 cachy-lambo kernel:  ? schedule_timeout+0xab/0x120
+3447:Dec 29 11:26:15.848012 cachy-lambo kernel: [   1928]  1000  1928    41610     1448        0     1448         0   167936      524           200 kwin_wayland_wr
+3448:Dec 29 11:26:15.848053 cachy-lambo kernel: [   1960]  1000  1960   479048     4569     1494     3075         0  1761280    33009           200 kwin_wayland
+3451:Dec 29 11:26:15.848258 cachy-lambo kernel: [   2033]  1000  2033   814100    35083    31059     4024         0  3321856    78558           200 plasmashell
+3690:Dec 29 12:02:49.444356 cachy-lambo kernel: usb 1-11: New USB device strings: Mfr=1, Product=2, SerialNumber=0
+3712:Dec 29 12:35:05.098763 cachy-lambo kernel:  ? schedule_timeout+0xab/0x120
+3801:Dec 29 12:35:05.123654 cachy-lambo kernel: [   1928]  1000  1928    41610     1434        0     1434         0   167936      524           200 kwin_wayland_wr
+3802:Dec 29 12:35:05.124355 cachy-lambo kernel: [   1960]  1000  1960   479629     8605     3275     4118      1212  1769472    31277           200 kwin_wayland
+3805:Dec 29 12:35:05.124958 cachy-lambo kernel: [   2033]  1000  2033   803242    41218    34138     6807       273  3239936    73649           200 plasmashell
+4039:Dec 29 12:36:30.564642 cachy-lambo kernel:  ? schedule_timeout+0xab/0x120
+4128:Dec 29 12:36:30.588226 cachy-lambo kernel: [   1928]  1000  1928    41610     1435        1     1434         0   167936      523           200 kwin_wayland_wr
+4129:Dec 29 12:36:30.588269 cachy-lambo kernel: [   1960]  1000  1960   483238    15533     4107     4639      6787  1789952    30523           200 kwin_wayland
+4132:Dec 29 12:36:30.588945 cachy-lambo kernel: [   2033]  1000  2033   801705    47975    40394     7309       272  3239936    65030           200 plasmashell
+4394:Dec 29 16:27:33.044919 cachy-lambo kernel:  ? schedule_timeout+0xab/0x120
+4484:Dec 29 16:27:33.345810 cachy-lambo kernel: [   1928]  1000  1928    41610     1431        1     1430         0   167936      523           200 kwin_wayland_wr
+4485:Dec 29 16:27:33.350635 cachy-lambo kernel: [   1960]  1000  1960   480019     8484     4685     3799         0  1769472    29720           200 kwin_wayland
+4488:Dec 29 16:27:33.362206 cachy-lambo kernel: [   2033]  1000  2033   805291    51629    45958     5399       272  3231744    57875           200 plasmashell
+4810:Dec 29 23:38:47.179362 cachy-lambo kernel: amdgpu 0000:01:00.0: Disabling VM faults because of PRT request!
+4825:Dec 30 01:24:20.582541 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x200 failed: response is 65535
+4826:Dec 30 01:24:20.594275 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x201 failed: response is 65535
+4827:Dec 30 01:24:20.624365 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x282 failed: response is 65535
+4828:Dec 30 01:24:20.625762 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x170 failed: response is 65535
+4829:Dec 30 01:24:21.125416 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x171 failed: response is 65535
+4830:Dec 30 01:24:21.129031 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x200 failed: response is 65535
+4831:Dec 30 01:24:21.130838 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x200 failed: response is 65535
+4832:Dec 30 01:24:21.132209 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x201 failed: response is 65535
+4833:Dec 30 01:24:21.133355 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x200 failed: response is 65535
+4834:Dec 30 01:24:21.134806 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x201 failed: response is 65535
+4835:Dec 30 01:24:21.136426 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x201 failed: response is 65535
+4836:Dec 30 01:24:21.137228 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x282 failed: response is 65535
+4837:Dec 30 01:24:21.139782 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x170 failed: response is 65535
+4838:Dec 30 01:24:21.637359 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x171 failed: response is 65535
+4839:Dec 30 01:24:21.687252 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x200 failed: response is 65535
+4840:Dec 30 01:24:21.928397 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x282 failed: response is 65535
+4841:Dec 30 01:24:21.931589 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x170 failed: response is 65535
+4842:Dec 30 01:24:22.141359 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x171 failed: response is 65535
+4843:Dec 30 01:24:22.221511 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x201 failed: response is 65535
+4844:Dec 30 01:24:22.225242 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x200 failed: response is 65535
+4845:Dec 30 01:24:22.226280 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x201 failed: response is 65535
+4846:Dec 30 01:24:22.226620 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x200 failed: response is 65535
+4847:Dec 30 01:24:22.227317 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x201 failed: response is 65535
+4848:Dec 30 01:24:22.231838 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x282 failed: response is 65535
+4849:Dec 30 01:24:22.232512 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x170 failed: response is 65535
+4850:Dec 30 01:24:22.645367 cachy-lambo kernel: amdgpu 0000:01:00.0: Dumping IP State
+4851:Dec 30 01:24:22.666481 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x171 failed: response is 65535
+4852:Dec 30 01:24:22.667825 cachy-lambo kernel: amdgpu 0000:01:00.0: Dumping IP State Completed
+4853:Dec 30 01:24:22.668623 cachy-lambo kernel: amdgpu 0000:01:00.0: [drm] AMDGPU device coredump file has been created
+4854:Dec 30 01:24:22.672040 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x200 failed: response is 65535
+4855:Dec 30 01:24:22.687475 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x201 failed: response is 65535
+4856:Dec 30 01:24:22.823915 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x282 failed: response is 65535
+4857:Dec 30 01:24:22.851522 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x170 failed: response is 65535
+4858:Dec 30 01:24:22.890297 cachy-lambo kernel: amdgpu 0000:01:00.0: [drm] Check your /sys/class/drm/card1/device/devcoredump/data
+4859:Dec 30 01:24:22.893858 cachy-lambo kernel: amdgpu 0000:01:00.0: ring gfx timeout, signaled seq=169325797, emitted seq=169325800
+4860:Dec 30 01:24:22.895448 cachy-lambo kernel: amdgpu 0000:01:00.0:  Process plasmashell pid 2033 thread plasmashel:cs0 pid 3220
+4861:Dec 30 01:24:22.896150 cachy-lambo kernel: amdgpu 0000:01:00.0: Starting gfx_v8_0 IP block soft reset
+4862:Dec 30 01:24:23.149445 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x171 failed: response is 65535
+4863:Dec 30 01:24:23.152586 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x200 failed: response is 65535
+4864:Dec 30 01:24:23.155770 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x201 failed: response is 65535
+4865:Dec 30 01:24:23.693366 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x261 failed: response is 65535
+4866:Dec 30 01:24:23.697960 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x261 failed: response is 65535
+4867:Dec 30 01:24:23.704962 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x261 failed: response is 65535
+4868:Dec 30 01:24:23.710429 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x261 failed: response is 65535
+4869:Dec 30 01:24:23.780906 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x261 failed: response is 65535
+4870:Dec 30 01:24:23.830371 cachy-lambo kernel: amdgpu 0000:01:00.0: [drm:amdgpu_ring_test_helper [amdgpu]] *ERROR* ring kiq_0.2.1.0 test failed (-110)
+4871:Dec 30 01:24:23.830781 cachy-lambo kernel: [drm:gfx_v8_0_hw_fini [amdgpu]] *ERROR* KCQ disable failed
+4872:Dec 30 01:24:24.083388 cachy-lambo kernel: amdgpu 0000:01:00.0: [drm] Timeout wait for RLC serdes 0,0
+4873:Dec 30 01:24:24.207367 cachy-lambo kernel: amdgpu 0000:01:00.0: GRBM_SOFT_RESET=0xFFFFFFFF
+4874:Dec 30 01:24:24.207779 cachy-lambo kernel: amdgpu 0000:01:00.0: SRBM_SOFT_RESET=0xFFFFFFFF
+4875:Dec 30 01:24:24.325413 cachy-lambo kernel: amdgpu 0000:01:00.0: [drm] Timeout wait for RLC serdes 0,0
+4876:Dec 30 01:24:24.442361 cachy-lambo kernel: amdgpu 0000:01:00.0: [drm:amdgpu_ring_test_helper [amdgpu]] *ERROR* ring gfx test failed (-110)
+4877:Dec 30 01:24:24.443310 cachy-lambo kernel: amdgpu 0000:01:00.0: Failed gfx_v8_0 IP block soft reset: -110
+4878:Dec 30 01:24:24.445956 cachy-lambo kernel: amdgpu 0000:01:00.0: GPU reset begin!. Source:  1
+4879:Dec 30 01:24:24.446671 cachy-lambo kernel: amdgpu 0000:01:00.0: device lost from bus!
+4880:Dec 30 01:24:24.447774 cachy-lambo kernel: amdgpu 0000:01:00.0: GPU reset end with ret = -19
+4881:Dec 30 01:24:24.448444 cachy-lambo kernel: amdgpu 0000:01:00.0: GPU Recovery Failed: -19
+4882:Dec 30 01:24:24.449835 cachy-lambo kernel: amdgpu 0000:01:00.0: Dumping IP State
+4883:Dec 30 01:24:24.450139 cachy-lambo kernel: amdgpu 0000:01:00.0: Dumping IP State Completed
+4884:Dec 30 01:24:24.450410 cachy-lambo kernel: amdgpu 0000:01:00.0: [drm] AMDGPU device coredump file has been created
+4885:Dec 30 01:24:24.450978 cachy-lambo kernel: amdgpu 0000:01:00.0: [drm] Check your /sys/class/drm/card1/device/devcoredump/data
+4886:Dec 30 01:24:24.452363 cachy-lambo kernel: amdgpu 0000:01:00.0: ring comp_1.2.0 timeout, signaled seq=140440, emitted seq=140441
+4887:Dec 30 01:24:24.453016 cachy-lambo kernel: amdgpu 0000:01:00.0:  Process llama-server pid 3434476 thread llama-server pid 3434476
+4888:Dec 30 01:24:24.453321 cachy-lambo kernel: amdgpu 0000:01:00.0: Starting gfx_v8_0 IP block soft reset
+4889:Dec 30 01:24:25.450422 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x261 failed: response is 65535
+4890:Dec 30 01:24:25.451121 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x261 failed: response is 65535
+4891:Dec 30 01:24:25.451409 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x261 failed: response is 65535
+4892:Dec 30 01:24:25.452011 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x261 failed: response is 65535
+4893:Dec 30 01:24:25.452931 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x261 failed: response is 65535
+4894:Dec 30 01:24:25.561363 cachy-lambo kernel: amdgpu 0000:01:00.0: [drm:amdgpu_ring_test_helper [amdgpu]] *ERROR* ring kiq_0.2.1.0 test failed (-110)
+4895:Dec 30 01:24:25.562095 cachy-lambo kernel: [drm:gfx_v8_0_hw_fini [amdgpu]] *ERROR* KCQ disable failed
+4896:Dec 30 01:24:25.782389 cachy-lambo kernel: amdgpu 0000:01:00.0: [drm] Timeout wait for RLC serdes 0,0
+4897:Dec 30 01:24:25.892362 cachy-lambo kernel: amdgpu 0000:01:00.0: GRBM_SOFT_RESET=0xFFFFFFFF
+4898:Dec 30 01:24:25.892722 cachy-lambo kernel: amdgpu 0000:01:00.0: SRBM_SOFT_RESET=0xFFFFFFFF
+4899:Dec 30 01:24:26.003355 cachy-lambo kernel: amdgpu 0000:01:00.0: [drm] Timeout wait for RLC serdes 0,0
+4900:Dec 30 01:24:26.115418 cachy-lambo kernel: amdgpu 0000:01:00.0: [drm:amdgpu_ring_test_helper [amdgpu]] *ERROR* ring gfx test failed (-110)
+4901:Dec 30 01:24:26.115777 cachy-lambo kernel: amdgpu 0000:01:00.0: Failed gfx_v8_0 IP block soft reset: -110
+4902:Dec 30 01:24:26.116037 cachy-lambo kernel: amdgpu 0000:01:00.0: GPU reset begin!. Source:  1
+4903:Dec 30 01:24:26.116641 cachy-lambo kernel: amdgpu 0000:01:00.0: device lost from bus!
+4904:Dec 30 01:24:26.117561 cachy-lambo kernel: amdgpu 0000:01:00.0: GPU reset end with ret = -19
+4905:Dec 30 01:24:26.117835 cachy-lambo kernel: amdgpu 0000:01:00.0: GPU Recovery Failed: -19
+4906:Dec 30 01:24:26.118088 cachy-lambo kernel: amdgpu 0000:01:00.0: Dumping IP State
+4907:Dec 30 01:24:26.118337 cachy-lambo kernel: amdgpu 0000:01:00.0: Dumping IP State Completed
+4908:Dec 30 01:24:26.118591 cachy-lambo kernel: amdgpu 0000:01:00.0: [drm] AMDGPU device coredump file has been created
+4909:Dec 30 01:24:26.120001 cachy-lambo kernel: amdgpu 0000:01:00.0: [drm] Check your /sys/class/drm/card1/device/devcoredump/data
+4910:Dec 30 01:24:26.120279 cachy-lambo kernel: amdgpu 0000:01:00.0: ring sdma0 timeout, signaled seq=3572549, emitted seq=3572551
+4911:Dec 30 01:24:26.120538 cachy-lambo kernel: amdgpu 0000:01:00.0: GPU reset begin!. Source:  1
+4912:Dec 30 01:24:26.120780 cachy-lambo kernel: amdgpu 0000:01:00.0: device lost from bus!
+4913:Dec 30 01:24:26.121288 cachy-lambo kernel: amdgpu 0000:01:00.0: GPU reset end with ret = -19
+4914:Dec 30 01:24:26.121527 cachy-lambo kernel: amdgpu 0000:01:00.0: GPU Recovery Failed: -19
+4915:Dec 30 01:24:26.181363 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x200 failed: response is 65535
+4916:Dec 30 01:24:26.181700 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x201 failed: response is 65535
+4917:Dec 30 01:24:26.216390 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x282 failed: response is 65535
+4918:Dec 30 01:24:26.216667 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x170 failed: response is 65535
+4919:Dec 30 01:24:26.229359 cachy-lambo kernel: amdgpu 0000:01:00.0: Dumping IP State
+4920:Dec 30 01:24:26.230068 cachy-lambo kernel: amdgpu 0000:01:00.0: Dumping IP State Completed
+4921:Dec 30 01:24:26.231109 cachy-lambo kernel: amdgpu 0000:01:00.0: [drm] AMDGPU device coredump file has been created
+4922:Dec 30 01:24:26.231428 cachy-lambo kernel: amdgpu 0000:01:00.0: [drm] Check your /sys/class/drm/card1/device/devcoredump/data
+4923:Dec 30 01:24:26.231691 cachy-lambo kernel: amdgpu 0000:01:00.0: ring sdma1 timeout, signaled seq=1312524, emitted seq=1312526
+4924:Dec 30 01:24:26.232658 cachy-lambo kernel: amdgpu 0000:01:00.0: GPU reset begin!. Source:  1
+4925:Dec 30 01:24:26.232968 cachy-lambo kernel: amdgpu 0000:01:00.0: device lost from bus!
+4926:Dec 30 01:24:26.233204 cachy-lambo kernel: amdgpu 0000:01:00.0: GPU reset end with ret = -19
+4927:Dec 30 01:24:26.233526 cachy-lambo kernel: amdgpu 0000:01:00.0: GPU Recovery Failed: -19
+4928:Dec 30 01:24:26.485414 cachy-lambo kernel: amdgpu 0000:01:00.0: Dumping IP State
+4929:Dec 30 01:24:26.485697 cachy-lambo kernel: amdgpu 0000:01:00.0: Dumping IP State Completed
+4930:Dec 30 01:24:26.577582 cachy-lambo kernel: amdgpu 0000:01:00.0: [drm] AMDGPU device coredump file has been created
+4931:Dec 30 01:24:26.649952 cachy-lambo kernel: amdgpu 0000:01:00.0: [drm] Check your /sys/class/drm/card1/device/devcoredump/data
+4932:Dec 30 01:24:26.650205 cachy-lambo kernel: amdgpu 0000:01:00.0: ring gfx timeout, signaled seq=169325797, emitted seq=169325800
+4933:Dec 30 01:24:26.650429 cachy-lambo kernel: amdgpu 0000:01:00.0:  Process plasmashell pid 2033 thread plasmashel:cs0 pid 3220
+4934:Dec 30 01:24:26.650732 cachy-lambo kernel: amdgpu 0000:01:00.0: Starting gfx_v8_0 IP block soft reset
+4935:Dec 30 01:24:26.717364 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x171 failed: response is 65535
+4936:Dec 30 01:24:26.763235 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x200 failed: response is 65535
+4937:Dec 30 01:24:26.798898 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x201 failed: response is 65535
+4938:Dec 30 01:24:27.482405 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x261 failed: response is 65535
+4939:Dec 30 01:24:27.482758 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x261 failed: response is 65535
+4940:Dec 30 01:24:27.482990 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x261 failed: response is 65535
+4941:Dec 30 01:24:27.483211 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x261 failed: response is 65535
+4942:Dec 30 01:24:27.483458 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x261 failed: response is 65535
+4943:Dec 30 01:24:27.593539 cachy-lambo kernel: amdgpu 0000:01:00.0: [drm:amdgpu_ring_test_helper [amdgpu]] *ERROR* ring kiq_0.2.1.0 test failed (-110)
+4944:Dec 30 01:24:27.593898 cachy-lambo kernel: [drm:gfx_v8_0_hw_fini [amdgpu]] *ERROR* KCQ disable failed
+4945:Dec 30 01:24:27.816390 cachy-lambo kernel: amdgpu 0000:01:00.0: [drm] Timeout wait for RLC serdes 0,0
+4946:Dec 30 01:24:27.927363 cachy-lambo kernel: amdgpu 0000:01:00.0: GRBM_SOFT_RESET=0xFFFFFFFF
+4947:Dec 30 01:24:27.927730 cachy-lambo kernel: amdgpu 0000:01:00.0: SRBM_SOFT_RESET=0xFFFFFFFF
+4948:Dec 30 01:24:28.090996 cachy-lambo kernel: amdgpu 0000:01:00.0: [drm] Timeout wait for RLC serdes 0,0
+4949:Dec 30 01:24:28.215587 cachy-lambo kernel: amdgpu 0000:01:00.0: [drm:amdgpu_ring_test_helper [amdgpu]] *ERROR* ring gfx test failed (-110)
+4950:Dec 30 01:24:28.216390 cachy-lambo kernel: amdgpu 0000:01:00.0: Failed gfx_v8_0 IP block soft reset: -110
+4951:Dec 30 01:24:28.216649 cachy-lambo kernel: amdgpu 0000:01:00.0: GPU reset begin!. Source:  1
+4952:Dec 30 01:24:28.216884 cachy-lambo kernel: amdgpu 0000:01:00.0: device lost from bus!
+4953:Dec 30 01:24:28.217457 cachy-lambo kernel: amdgpu 0000:01:00.0: GPU reset end with ret = -19
+4954:Dec 30 01:24:28.217735 cachy-lambo kernel: amdgpu 0000:01:00.0: GPU Recovery Failed: -19
+4955:Dec 30 01:24:28.219173 cachy-lambo kernel: amdgpu 0000:01:00.0: Dumping IP State
+4956:Dec 30 01:24:28.219458 cachy-lambo kernel: amdgpu 0000:01:00.0: Dumping IP State Completed
+4957:Dec 30 01:24:28.220329 cachy-lambo kernel: amdgpu 0000:01:00.0: [drm] AMDGPU device coredump file has been created
+4958:Dec 30 01:24:28.220592 cachy-lambo kernel: amdgpu 0000:01:00.0: [drm] Check your /sys/class/drm/card1/device/devcoredump/data
+4959:Dec 30 01:24:28.221309 cachy-lambo kernel: amdgpu 0000:01:00.0: ring sdma0 timeout, signaled seq=3572549, emitted seq=3572551
+4960:Dec 30 01:24:28.221789 cachy-lambo kernel: amdgpu 0000:01:00.0: GPU reset begin!. Source:  1
+4961:Dec 30 01:24:28.222304 cachy-lambo kernel: amdgpu 0000:01:00.0: device lost from bus!
+4962:Dec 30 01:24:28.222670 cachy-lambo kernel: amdgpu 0000:01:00.0: GPU reset end with ret = -19
+4963:Dec 30 01:24:28.222902 cachy-lambo kernel: amdgpu 0000:01:00.0: GPU Recovery Failed: -19
+4964:Dec 30 01:24:28.223916 cachy-lambo kernel: amdgpu 0000:01:00.0: Dumping IP State
+4965:Dec 30 01:24:28.224590 cachy-lambo kernel: amdgpu 0000:01:00.0: Dumping IP State Completed
+4966:Dec 30 01:24:28.225224 cachy-lambo kernel: amdgpu 0000:01:00.0: ring comp_1.2.0 timeout, signaled seq=140440, emitted seq=140441
+4967:Dec 30 01:24:28.225504 cachy-lambo kernel: amdgpu 0000:01:00.0:  Process llama-server pid 3434476 thread llama-server pid 3434476
+4968:Dec 30 01:24:28.226050 cachy-lambo kernel: amdgpu 0000:01:00.0: Starting gfx_v8_0 IP block soft reset
+4969:Dec 30 01:24:29.147357 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x261 failed: response is 65535
+4970:Dec 30 01:24:29.162079 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x261 failed: response is 65535
+4971:Dec 30 01:24:29.162514 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x261 failed: response is 65535
+4972:Dec 30 01:24:29.162692 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x261 failed: response is 65535
+4973:Dec 30 01:24:29.190510 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x261 failed: response is 65535
+4974:Dec 30 01:24:29.258598 cachy-lambo kernel: amdgpu 0000:01:00.0: [drm:amdgpu_ring_test_helper [amdgpu]] *ERROR* ring kiq_0.2.1.0 test failed (-110)
+4975:Dec 30 01:24:29.258955 cachy-lambo kernel: [drm:gfx_v8_0_hw_fini [amdgpu]] *ERROR* KCQ disable failed
+4976:Dec 30 01:24:29.480422 cachy-lambo kernel: amdgpu 0000:01:00.0: [drm] Timeout wait for RLC serdes 0,0
+4977:Dec 30 01:24:29.592360 cachy-lambo kernel: amdgpu 0000:01:00.0: GRBM_SOFT_RESET=0xFFFFFFFF
+4978:Dec 30 01:24:29.592697 cachy-lambo kernel: amdgpu 0000:01:00.0: SRBM_SOFT_RESET=0xFFFFFFFF
+4979:Dec 30 01:24:29.704385 cachy-lambo kernel: amdgpu 0000:01:00.0: [drm] Timeout wait for RLC serdes 0,0
+4980:Dec 30 01:24:29.817378 cachy-lambo kernel: amdgpu 0000:01:00.0: [drm:amdgpu_ring_test_helper [amdgpu]] *ERROR* ring gfx test failed (-110)
+4981:Dec 30 01:24:29.817725 cachy-lambo kernel: amdgpu 0000:01:00.0: Failed gfx_v8_0 IP block soft reset: -110
+4982:Dec 30 01:24:29.817939 cachy-lambo kernel: amdgpu 0000:01:00.0: GPU reset begin!. Source:  1
+4983:Dec 30 01:24:29.818265 cachy-lambo kernel: amdgpu 0000:01:00.0: device lost from bus!
+4984:Dec 30 01:24:29.818479 cachy-lambo kernel: amdgpu 0000:01:00.0: GPU reset end with ret = -19
+4985:Dec 30 01:24:29.818948 cachy-lambo kernel: amdgpu 0000:01:00.0: GPU Recovery Failed: -19
+4986:Dec 30 01:24:29.819440 cachy-lambo kernel: amdgpu 0000:01:00.0: Dumping IP State
+4987:Dec 30 01:24:29.819713 cachy-lambo kernel: amdgpu 0000:01:00.0: Dumping IP State Completed
+4988:Dec 30 01:24:29.820257 cachy-lambo kernel: amdgpu 0000:01:00.0: [drm] AMDGPU device coredump file has been created
+4989:Dec 30 01:24:29.820549 cachy-lambo kernel: amdgpu 0000:01:00.0: [drm] Check your /sys/class/drm/card1/device/devcoredump/data
+4990:Dec 30 01:24:29.820990 cachy-lambo kernel: amdgpu 0000:01:00.0: ring sdma1 timeout, signaled seq=1312524, emitted seq=1312526
+4991:Dec 30 01:24:29.821880 cachy-lambo kernel: amdgpu 0000:01:00.0: GPU reset begin!. Source:  1
+4992:Dec 30 01:24:29.822114 cachy-lambo kernel: amdgpu 0000:01:00.0: device lost from bus!
+4993:Dec 30 01:24:29.822626 cachy-lambo kernel: amdgpu 0000:01:00.0: GPU reset end with ret = -19
+4994:Dec 30 01:24:29.822822 cachy-lambo kernel: amdgpu 0000:01:00.0: GPU Recovery Failed: -19
+4995:Dec 30 01:24:29.915365 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x282 failed: response is 65535
+4996:Dec 30 01:24:29.915745 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x170 failed: response is 65535
+4997:Dec 30 01:24:30.197360 cachy-lambo kernel: amdgpu 0000:01:00.0: Dumping IP State
+4998:Dec 30 01:24:30.202197 cachy-lambo kernel: amdgpu 0000:01:00.0: Dumping IP State Completed
+4999:Dec 30 01:24:30.202479 cachy-lambo kernel: amdgpu 0000:01:00.0: [drm] AMDGPU device coredump file has been created
+5000:Dec 30 01:24:30.203387 cachy-lambo kernel: amdgpu 0000:01:00.0: [drm] Check your /sys/class/drm/card1/device/devcoredump/data
+5001:Dec 30 01:24:30.203615 cachy-lambo kernel: amdgpu 0000:01:00.0: ring sdma0 timeout, signaled seq=3572549, emitted seq=3572551
+5002:Dec 30 01:24:30.204206 cachy-lambo kernel: amdgpu 0000:01:00.0: GPU reset begin!. Source:  1
+5003:Dec 30 01:24:30.204410 cachy-lambo kernel: amdgpu 0000:01:00.0: device lost from bus!
+5004:Dec 30 01:24:30.205234 cachy-lambo kernel: amdgpu 0000:01:00.0: GPU reset end with ret = -19
+5005:Dec 30 01:24:30.205473 cachy-lambo kernel: amdgpu 0000:01:00.0: GPU Recovery Failed: -19
+5006:Dec 30 01:24:30.205817 cachy-lambo kernel: amdgpu 0000:01:00.0: Dumping IP State
+5007:Dec 30 01:24:30.206336 cachy-lambo kernel: amdgpu 0000:01:00.0: Dumping IP State Completed
+5008:Dec 30 01:24:30.206639 cachy-lambo kernel: amdgpu 0000:01:00.0: ring gfx timeout, signaled seq=169325797, emitted seq=169325800
+5009:Dec 30 01:24:30.206875 cachy-lambo kernel: amdgpu 0000:01:00.0:  Process plasmashell pid 2033 thread plasmashel:cs0 pid 3220
+5010:Dec 30 01:24:30.207806 cachy-lambo kernel: amdgpu 0000:01:00.0: Starting gfx_v8_0 IP block soft reset
+5011:Dec 30 01:24:30.422366 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x171 failed: response is 65535
+5012:Dec 30 01:24:30.422738 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x200 failed: response is 65535
+5013:Dec 30 01:24:30.436221 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x201 failed: response is 65535
+5014:Dec 30 01:24:31.199359 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x261 failed: response is 65535
+5015:Dec 30 01:24:31.204009 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x261 failed: response is 65535
+5016:Dec 30 01:24:31.204343 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x261 failed: response is 65535
+5017:Dec 30 01:24:31.204607 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x261 failed: response is 65535
+5018:Dec 30 01:24:31.204856 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x261 failed: response is 65535
+5019:Dec 30 01:24:31.309621 cachy-lambo kernel: amdgpu 0000:01:00.0: [drm:amdgpu_ring_test_helper [amdgpu]] *ERROR* ring kiq_0.2.1.0 test failed (-110)
+5020:Dec 30 01:24:31.310748 cachy-lambo kernel: [drm:gfx_v8_0_hw_fini [amdgpu]] *ERROR* KCQ disable failed
+5021:Dec 30 01:24:31.532401 cachy-lambo kernel: amdgpu 0000:01:00.0: [drm] Timeout wait for RLC serdes 0,0
+5022:Dec 30 01:24:31.642406 cachy-lambo kernel: amdgpu 0000:01:00.0: GRBM_SOFT_RESET=0xFFFFFFFF
+5023:Dec 30 01:24:31.642842 cachy-lambo kernel: amdgpu 0000:01:00.0: SRBM_SOFT_RESET=0xFFFFFFFF
+5024:Dec 30 01:24:31.754383 cachy-lambo kernel: amdgpu 0000:01:00.0: [drm] Timeout wait for RLC serdes 0,0
+5025:Dec 30 01:24:31.866362 cachy-lambo kernel: amdgpu 0000:01:00.0: [drm:amdgpu_ring_test_helper [amdgpu]] *ERROR* ring gfx test failed (-110)
+5026:Dec 30 01:24:31.866721 cachy-lambo kernel: amdgpu 0000:01:00.0: Failed gfx_v8_0 IP block soft reset: -110
+5027:Dec 30 01:24:31.866976 cachy-lambo kernel: amdgpu 0000:01:00.0: GPU reset begin!. Source:  1
+5028:Dec 30 01:24:31.867242 cachy-lambo kernel: amdgpu 0000:01:00.0: device lost from bus!
+5029:Dec 30 01:24:31.867534 cachy-lambo kernel: amdgpu 0000:01:00.0: GPU reset end with ret = -19
+5030:Dec 30 01:24:31.867843 cachy-lambo kernel: amdgpu 0000:01:00.0: GPU Recovery Failed: -19
+5031:Dec 30 01:24:31.876234 cachy-lambo kernel: amdgpu 0000:01:00.0: Dumping IP State
+5032:Dec 30 01:24:31.909877 cachy-lambo kernel: amdgpu 0000:01:00.0: Dumping IP State Completed
+5033:Dec 30 01:24:31.940651 cachy-lambo kernel: amdgpu 0000:01:00.0: [drm] AMDGPU device coredump file has been created
+5034:Dec 30 01:24:31.940969 cachy-lambo kernel: amdgpu 0000:01:00.0: [drm] Check your /sys/class/drm/card1/device/devcoredump/data
+5035:Dec 30 01:24:31.941365 cachy-lambo kernel: amdgpu 0000:01:00.0: ring sdma1 timeout, signaled seq=1312524, emitted seq=1312526
+5036:Dec 30 01:24:32.003355 cachy-lambo kernel: amdgpu 0000:01:00.0: GPU reset begin!. Source:  1
+5037:Dec 30 01:24:32.003734 cachy-lambo kernel: amdgpu 0000:01:00.0: device lost from bus!
+5038:Dec 30 01:24:32.004047 cachy-lambo kernel: amdgpu 0000:01:00.0: GPU reset end with ret = -19
+5039:Dec 30 01:24:32.082965 cachy-lambo kernel: amdgpu 0000:01:00.0: GPU Recovery Failed: -19
+5040:Dec 30 01:24:32.147392 cachy-lambo kernel: amdgpu 0000:01:00.0: Dumping IP State
+5041:Dec 30 01:24:32.399796 cachy-lambo kernel: amdgpu 0000:01:00.0: Dumping IP State Completed
+5042:Dec 30 01:24:32.496710 cachy-lambo kernel: amdgpu 0000:01:00.0: ring comp_1.2.0 timeout, signaled seq=140440, emitted seq=140441
+5043:Dec 30 01:24:32.590128 cachy-lambo kernel: amdgpu 0000:01:00.0:  Process llama-server pid 3434476 thread llama-server pid 3434476
+5044:Dec 30 01:24:32.590408 cachy-lambo kernel: amdgpu 0000:01:00.0: Starting gfx_v8_0 IP block soft reset
+5045:Dec 30 01:24:32.862384 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x261 failed: response is 65535
+5046:Dec 30 01:24:32.862646 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x261 failed: response is 65535
+5047:Dec 30 01:24:32.862819 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x261 failed: response is 65535
+5048:Dec 30 01:24:32.862984 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x261 failed: response is 65535
+5049:Dec 30 01:24:32.883372 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x261 failed: response is 65535
+5050:Dec 30 01:24:32.973398 cachy-lambo kernel: amdgpu 0000:01:00.0: [drm:amdgpu_ring_test_helper [amdgpu]] *ERROR* ring kiq_0.2.1.0 test failed (-110)
+5051:Dec 30 01:24:32.973823 cachy-lambo kernel: [drm:gfx_v8_0_hw_fini [amdgpu]] *ERROR* KCQ disable failed
+5052:Dec 30 01:24:33.176271 cachy-lambo kernel: amdgpu 0000:01:00.0: [drm] *ERROR* [CRTC:86:crtc-0] flip_done timed out
+5053:Dec 30 01:24:33.212644 cachy-lambo kernel: amdgpu 0000:01:00.0: [drm] Timeout wait for RLC serdes 0,0
+5054:Dec 30 01:24:33.309421 cachy-lambo kernel: amdgpu 0000:01:00.0: GRBM_SOFT_RESET=0xFFFFFFFF
+5055:Dec 30 01:24:33.310060 cachy-lambo kernel: amdgpu 0000:01:00.0: SRBM_SOFT_RESET=0xFFFFFFFF
+5056:Dec 30 01:24:33.421369 cachy-lambo kernel: amdgpu 0000:01:00.0: [drm] Timeout wait for RLC serdes 0,0
+5057:Dec 30 01:24:33.535363 cachy-lambo kernel: amdgpu 0000:01:00.0: [drm:amdgpu_ring_test_helper [amdgpu]] *ERROR* ring gfx test failed (-110)
+5058:Dec 30 01:24:33.536502 cachy-lambo kernel: amdgpu 0000:01:00.0: Failed gfx_v8_0 IP block soft reset: -110
+5059:Dec 30 01:24:33.536689 cachy-lambo kernel: amdgpu 0000:01:00.0: GPU reset begin!. Source:  1
+5060:Dec 30 01:24:33.537017 cachy-lambo kernel: amdgpu 0000:01:00.0: device lost from bus!
+5061:Dec 30 01:24:33.537297 cachy-lambo kernel: amdgpu 0000:01:00.0: GPU reset end with ret = -19
+5062:Dec 30 01:24:33.537479 cachy-lambo kernel: amdgpu 0000:01:00.0: GPU Recovery Failed: -19
+5063:Dec 30 01:24:33.537634 cachy-lambo kernel: amdgpu 0000:01:00.0: Dumping IP State
+5064:Dec 30 01:24:33.538141 cachy-lambo kernel: amdgpu 0000:01:00.0: Dumping IP State Completed
+5065:Dec 30 01:24:33.538647 cachy-lambo kernel: amdgpu 0000:01:00.0: [drm] AMDGPU device coredump file has been created
+5066:Dec 30 01:24:33.538903 cachy-lambo kernel: amdgpu 0000:01:00.0: [drm] Check your /sys/class/drm/card1/device/devcoredump/data
+5067:Dec 30 01:24:33.539398 cachy-lambo kernel: amdgpu 0000:01:00.0: ring sdma0 timeout, signaled seq=3572549, emitted seq=3572551
+5068:Dec 30 01:24:33.539731 cachy-lambo kernel: amdgpu 0000:01:00.0: GPU reset begin!. Source:  1
+5069:Dec 30 01:24:33.540199 cachy-lambo kernel: amdgpu 0000:01:00.0: device lost from bus!
+5070:Dec 30 01:24:33.540731 cachy-lambo kernel: amdgpu 0000:01:00.0: GPU reset end with ret = -19
+5071:Dec 30 01:24:33.541302 cachy-lambo kernel: amdgpu 0000:01:00.0: GPU Recovery Failed: -19
+5072:Dec 30 01:24:33.633360 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x282 failed: response is 65535
+5073:Dec 30 01:24:33.633744 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x170 failed: response is 65535
+5074:Dec 30 01:24:33.909397 cachy-lambo kernel: amdgpu 0000:01:00.0: Dumping IP State
+5075:Dec 30 01:24:33.909771 cachy-lambo kernel: amdgpu 0000:01:00.0: Dumping IP State Completed
+5076:Dec 30 01:24:33.910298 cachy-lambo kernel: amdgpu 0000:01:00.0: [drm] AMDGPU device coredump file has been created
+5077:Dec 30 01:24:33.910490 cachy-lambo kernel: amdgpu 0000:01:00.0: [drm] Check your /sys/class/drm/card1/device/devcoredump/data
+5078:Dec 30 01:24:33.910648 cachy-lambo kernel: amdgpu 0000:01:00.0: ring sdma1 timeout, signaled seq=1312524, emitted seq=1312526
+5079:Dec 30 01:24:33.910833 cachy-lambo kernel: amdgpu 0000:01:00.0: GPU reset begin!. Source:  1
+5080:Dec 30 01:24:33.911015 cachy-lambo kernel: amdgpu 0000:01:00.0: device lost from bus!
+5081:Dec 30 01:24:33.911465 cachy-lambo kernel: amdgpu 0000:01:00.0: GPU reset end with ret = -19
+5082:Dec 30 01:24:33.911651 cachy-lambo kernel: amdgpu 0000:01:00.0: GPU Recovery Failed: -19
+5083:Dec 30 01:24:33.912185 cachy-lambo kernel: amdgpu 0000:01:00.0: Dumping IP State
+5084:Dec 30 01:24:33.912635 cachy-lambo kernel: amdgpu 0000:01:00.0: Dumping IP State Completed
+5085:Dec 30 01:24:33.919382 cachy-lambo kernel: amdgpu 0000:01:00.0: ring gfx timeout, signaled seq=169325797, emitted seq=169325800
+5086:Dec 30 01:24:33.919625 cachy-lambo kernel: amdgpu 0000:01:00.0:  Process plasmashell pid 2033 thread plasmashel:cs0 pid 3220
+5087:Dec 30 01:24:33.919799 cachy-lambo kernel: amdgpu 0000:01:00.0: Starting gfx_v8_0 IP block soft reset
+5088:Dec 30 01:24:34.162671 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x171 failed: response is 65535
+5089:Dec 30 01:24:34.202764 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x200 failed: response is 65535
+5090:Dec 30 01:24:34.203388 cachy-lambo kernel: amdgpu 0000:01:00.0: SMU message 0x201 failed: response is 65535

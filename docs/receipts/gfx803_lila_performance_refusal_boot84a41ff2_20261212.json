@@ -1,0 +1,80 @@
+{
+  "schema": "gfx803.lila.persistent-performance-operator-report.v1",
+  "evidence_class": "operator-reported; raw performance and stage trace receipts not independently retrieved",
+  "source_head": "be88b5dd18be7a3be36ec7520c31d1d52d12621d",
+  "core_head": "2fce981d1a8f872a94d898d766fd5b7e1d2663a0",
+  "boot_id": "84a41ff2-4eab-4a01-8df0-8360affdc1fc",
+  "plan_sha256": "9702e66ffb81ff385029dd69da242c9aa8f470fec984440783ac12170e7d681a",
+  "run": "/mnt/truenas/comet-net/experiments/x369_native_translation_20261126/step8_persistent_be88b5dd_2fce981d_boot84a41ff2",
+  "readiness": {
+    "tests_passed": 95,
+    "shaders_passed": 17,
+    "environment_preflight": true,
+    "cold_boot_check": true
+  },
+  "phases": {
+    "spv_model": {
+      "passed": true,
+      "pid": 12354,
+      "native_pid": 12572
+    },
+    "spv_local": {
+      "passed": true,
+      "pid": 13267,
+      "native_pid": 13619
+    },
+    "uninterrupted": {
+      "disposition": "performance_refused",
+      "start": 8,
+      "end": 16,
+      "updates_executed": 8,
+      "tokens": 32256,
+      "seconds": 46.035,
+      "target_tok_s_reported": 700.69,
+      "floor": 900,
+      "setup_seconds": 15.778,
+      "close_seconds": 2.023,
+      "remaining_charged_seconds": 28.234,
+      "budget_seconds": 35.84,
+      "shortfall_seconds": 10.195,
+      "setup_budget_other_costs_fixed": 5.583,
+      "step9": {
+        "seconds": 19.335,
+        "source_guard_seconds": 2.114
+      },
+      "steps10to15": {
+        "seconds_range": [
+          3.037,
+          3.383
+        ]
+      },
+      "step16": {
+        "seconds": 7.772,
+        "source_guard_seconds": 1.675
+      },
+      "hip_synchronized": true,
+      "checkpoint_written": false,
+      "exit_returncode": 0
+    },
+    "split12": {
+      "executed": false
+    },
+    "split16": {
+      "executed": false
+    }
+  },
+  "lease": {
+    "status": "complete",
+    "workload_disposition": "performance_refused",
+    "kernel_fault_lines": []
+  },
+  "physical_retirement_certified": false,
+  "deployment_authorized": false,
+  "terminal_parity_paid": false,
+  "performance_audit": {
+    "commit": "af9747ba0d20d42891015be8d5961fbb03b9fcd7",
+    "blob": "f4ed226d286b0881e84cd590fd372e502956dc91",
+    "local_controls_passed": 3,
+    "actual_log_analyzed": false
+  }
+}

@@ -1,0 +1,75 @@
+Subject: [RFC CANDIDATE, NOT FOR DEPLOYMENT] VI: separate HWS drain evidence from physical release authority
+
+Keep the earlier candidate body for review, but do not consume actual
+pins or DMA mappings on the unqualified HWS-only route. Reject the
+VI terminal close before suppressing notifier work. Existing ordinary
+nonphysical free is unchanged. This is containment-only, not a solution
+to the mandatory MMU callback or parent teardown.
+
+diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.c b/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.c
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.c
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.c
+@@ -1762,7 +1762,10 @@
+ 	unsigned long deadline;
+ 	int ret;
+ 
+-	if (!info || !vm->is_compute_context || info->n_vms != 1 ||
++	/* The observed HWS drain is not a qualified physical cut. */
++	if (adev->family == AMDGPU_FAMILY_VI)
++		return -EOPNOTSUPP;
++	if (!info || !vm->is_compute_context || info->n_vms != 1 ||
+ 	    !vm->root.bo)
+ 		return -EOPNOTSUPP;
+ 
+@@ -2139,7 +2142,8 @@
+ 
+ 	/* hws_scope is supplied only by the KFD held-eviction transaction.
+ 	 * All other callers, including uncertain process teardown, refuse. */
+-	if (physical != hws_scope)
++	/* No physical release producer is qualified in this profile. */
++	if (physical || hws_scope)
+ 		return -EOPNOTSUPP;
+ 
+ 	ret = READ_ONCE(process_info->gpuvm_retirement_error);
+diff --git a/drivers/gpu/drm/amd/amdkfd/kfd_device_queue_manager.c b/drivers/gpu/drm/amd/amdkfd/kfd_device_queue_manager.c
+--- a/drivers/gpu/drm/amd/amdkfd/kfd_device_queue_manager.c
++++ b/drivers/gpu/drm/amd/amdkfd/kfd_device_queue_manager.c
+@@ -1812,7 +1812,10 @@
+ 	struct amdgpu_device *adev = pdd->dev->adev;
+ 	int idx, ret;
+ 
+-	lockdep_assert_held(&pdd->process->mutex);
++	lockdep_assert_held(&pdd->process->mutex);
++	/* Refuse before taking reset exclusion or closing a process VM. */
++	if (adev->family == AMDGPU_FAMILY_VI)
++		return -EOPNOTSUPP;
+ 	if (pdd->process->mm || pdd->process->n_pdds != 1 ||
+ 	    !pdd->already_dequeued || !pdd->drm_priv ||
+ 	    !kfd_hws_pdd_retired(pdd))
+@@ -1842,7 +1845,10 @@
+ 	int idx, ret, restore;
+ 	bool idle;
+ 
+-	if (pdd->process->n_pdds != 1 ||
++	/* No positive physical release contract exists for pinned USERPTR. */
++	if (amdgpu_amdkfd_gpuvm_has_physical_pin(mem))
++		return -EOPNOTSUPP;
++	if (pdd->process->n_pdds != 1 ||
+ 	    KFD_GC_VERSION(pdd->dev) < IP_VERSION(8, 0, 0) ||
+ 	    KFD_GC_VERSION(pdd->dev) >= IP_VERSION(9, 0, 0) ||
+ 	    dqm->sched_policy == KFD_SCHED_POLICY_NO_HWS ||
+diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_ttm.c b/drivers/gpu/drm/amd/amdgpu/amdgpu_ttm.c
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu_ttm.c
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_ttm.c
+@@ -825,7 +825,10 @@
+ 	struct drm_device *drm = gtt->gobj->dev;
+ 	int ret;
+ 
+-	dma_resv_assert_held(bo->tbo.base.resv);
++	dma_resv_assert_held(bo->tbo.base.resv);
++	/* Do not consume an actual DMA mapping from HWS evidence alone. */
++	if (gtt->physical_pin)
++		return -EOPNOTSUPP;
+ 	if (!gtt->physical_pin || !gtt->physical_owner ||
+ 	    !gtt->physical_published || !gtt->userptr_dma_mapped ||
+ 	    gtt->bound || gtt->offset != AMDGPU_BO_INVALID_OFFSET ||

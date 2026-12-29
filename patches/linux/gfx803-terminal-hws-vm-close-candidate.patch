@@ -1,0 +1,535 @@
+Subject: [RFC CANDIDATE, NOT FOR DEPLOYMENT] terminal HWS GPUVM close and drain
+
+Permanently close a process VM before logical retirement without PTE writes. HWS scope must already establish retirement of all process queues; native root reservation serializes CS and PDE updates, eviction lock serializes unlocked PTE updates. No failed fence is accepted. Keep root and pending VA mappings until ordinary VM finalization. No fault-parent release is authorized.
+
+diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_vm.c b/drivers/gpu/drm/amd/amdgpu/amdgpu_vm.c
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu_vm.c
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_vm.c
+@@ -588,14 +588,16 @@
+ 		       void *param)
+ {
+ 	uint64_t new_vm_generation = amdgpu_vm_generation(adev, vm);
+-	struct amdgpu_vm_bo_base *bo_base, *tmp;
+-	int r;
+-
+-	dma_resv_assert_held(vm->root.bo->tbo.base.resv);
+-	if (vm->generation != new_vm_generation) {
+-		vm->generation = new_vm_generation;
+-		amdgpu_vm_bo_reset_state_machine(vm);
+-		amdgpu_vm_fini_entities(vm);
++	struct amdgpu_vm_bo_base *bo_base, *tmp;
++	int r;
++
++	dma_resv_assert_held(vm->root.bo->tbo.base.resv);
++	if (READ_ONCE(vm->terminal_hws_closed))
++		return -ESHUTDOWN;
++	if (vm->generation != new_vm_generation) {
++		vm->generation = new_vm_generation;
++		amdgpu_vm_bo_reset_state_machine(vm);
++		amdgpu_vm_fini_entities(vm);
+ 		r = amdgpu_vm_init_entities(adev, vm);
+ 		if (r)
+ 			return r;
+@@ -675,13 +677,14 @@
+ {
+ 	bool ret;
+ 
+-	amdgpu_vm_assert_locked(vm);
+-
+-	amdgpu_vm_eviction_lock(vm);
+-	ret = !vm->evicting && !vm->tlb_retirement_error;
+-	amdgpu_vm_eviction_unlock(vm);
+-
+-	ret &= list_empty(&vm->kernel.evicted);
++	amdgpu_vm_assert_locked(vm);
++
++	amdgpu_vm_eviction_lock(vm);
++	ret = !vm->evicting && !vm->tlb_retirement_error &&
++	      !vm->terminal_hws_closed;
++	amdgpu_vm_eviction_unlock(vm);
++
++	ret &= list_empty(&vm->kernel.evicted);
+ 
+ 	spin_lock(&vm->immediate.lock);
+ 	ret &= !vm->immediate.stopped;
+@@ -997,15 +1000,17 @@
+ {
+ 	struct amdgpu_vm_update_params params;
+ 	struct amdgpu_vm_bo_base *entry, *tmp;
+-	bool flush_tlb_needed = false;
+-	int r, idx;
+-
+-	amdgpu_vm_assert_locked(vm);
+-
+-	if (list_empty(&vm->kernel.needs_update))
+-		return 0;
+-
+-	if (!drm_dev_enter(adev_to_drm(adev), &idx))
++	bool flush_tlb_needed = false;
++	int r, idx;
++
++	amdgpu_vm_assert_locked(vm);
++	if (READ_ONCE(vm->terminal_hws_closed))
++		return -ESHUTDOWN;
++
++	if (list_empty(&vm->kernel.needs_update))
++		return 0;
++
++	if (!drm_dev_enter(adev_to_drm(adev), &idx))
+ 		return -ENODEV;
+ 
+ 	memset(&params, 0, sizeof(params));
+@@ -1195,14 +1200,18 @@
+ 	params.pages_addr = pages_addr;
+ 	params.unlocked = unlocked;
+ 	params.needs_flush = flush_tlb;
+-	params.override_pte = allow_override && adev->gmc.override_pte;
+-	INIT_LIST_HEAD(&params.tlb_flush_waitlist);
+-
+-	amdgpu_vm_eviction_lock(vm);
+-	if (vm->tlb_retirement_error) {
+-		r = vm->tlb_retirement_error;
+-		goto error_free;
+-	}
++	params.override_pte = allow_override && adev->gmc.override_pte;
++	INIT_LIST_HEAD(&params.tlb_flush_waitlist);
++
++	amdgpu_vm_eviction_lock(vm);
++	if (vm->terminal_hws_closed) {
++		r = -ESHUTDOWN;
++		goto error_free;
++	}
++	if (vm->tlb_retirement_error) {
++		r = vm->tlb_retirement_error;
++		goto error_free;
++	}
+ 	if (vm->evicting) {
+ 		r = -EBUSY;
+ 		goto error_free;
+@@ -1941,17 +1950,19 @@
+ 		     struct amdgpu_bo_va *bo_va,
+ 		     uint64_t saddr, uint64_t offset,
+ 		     uint64_t size, uint32_t flags)
+-{
+-	struct amdgpu_bo_va_mapping *mapping, *tmp;
+-	struct amdgpu_bo *bo = bo_va->base.bo;
+-	struct amdgpu_vm *vm = bo_va->base.vm;
+-	uint64_t eaddr;
+-	int r;
+-
+-	r = amdgpu_vm_verify_parameters(adev, bo, saddr, offset, size);
+-	if (r)
+-		return r;
+-
++{
++	struct amdgpu_bo_va_mapping *mapping, *tmp;
++	struct amdgpu_bo *bo = bo_va->base.bo;
++	struct amdgpu_vm *vm = bo_va->base.vm;
++	uint64_t eaddr;
++	int r;
++
++	if (READ_ONCE(vm->terminal_hws_closed))
++		return -ESHUTDOWN;
++	r = amdgpu_vm_verify_parameters(adev, bo, saddr, offset, size);
++	if (r)
++		return r;
++
+ 	saddr /= AMDGPU_GPU_PAGE_SIZE;
+ 	eaddr = saddr + (size - 1) / AMDGPU_GPU_PAGE_SIZE;
+ 
+@@ -1999,17 +2010,19 @@
+ int amdgpu_vm_bo_replace_map(struct amdgpu_device *adev,
+ 			     struct amdgpu_bo_va *bo_va,
+ 			     uint64_t saddr, uint64_t offset,
+-			     uint64_t size, uint32_t flags)
+-{
+-	struct amdgpu_bo_va_mapping *mapping;
+-	struct amdgpu_bo *bo = bo_va->base.bo;
+-	uint64_t eaddr;
+-	int r;
+-
+-	r = amdgpu_vm_verify_parameters(adev, bo, saddr, offset, size);
+-	if (r)
+-		return r;
+-
++			     uint64_t size, uint32_t flags)
++{
++	struct amdgpu_bo_va_mapping *mapping;
++	struct amdgpu_bo *bo = bo_va->base.bo;
++	uint64_t eaddr;
++	int r;
++
++	if (READ_ONCE(bo_va->base.vm->terminal_hws_closed))
++		return -ESHUTDOWN;
++	r = amdgpu_vm_verify_parameters(adev, bo, saddr, offset, size);
++	if (r)
++		return r;
++
+ 	/* Allocate all the needed memory */
+ 	mapping = kmalloc_obj(*mapping);
+ 	if (!mapping)
+diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_vm.h b/drivers/gpu/drm/amd/amdgpu/amdgpu_vm.h
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu_vm.h
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_vm.h
+@@ -357,13 +357,16 @@
+ 	struct rb_root_cached	va;
+ 
+ 	/* Lock to prevent eviction while we are updating page tables
+-	 * use vm_eviction_lock/unlock(vm)
+-	 */
+-	struct mutex		eviction_lock;
+-	bool			evicting;
+-	unsigned int		saved_flags;
+-
+-	/* Memory statistics for this vm, protected by stats_lock */
++	 * use vm_eviction_lock/unlock(vm)
++	 */
++	struct mutex		eviction_lock;
++	bool			evicting;
++	bool terminal_hws_closed;
++	bool terminal_hws_drained;
++	int terminal_hws_reset;
++	unsigned int		saved_flags;
++
++	/* Memory statistics for this vm, protected by stats_lock */
+ 	spinlock_t		stats_lock;
+ 	struct amdgpu_mem_stats stats[__AMDGPU_PL_NUM];
+ 
+diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.c b/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.c
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.c
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.c
+@@ -1347,11 +1347,19 @@
+ 		return -EBUSY;
+ 	}
+ 
+-	ret = amdgpu_vm_bo_unmap(adev, bo_va, entry->va);
+-	if (ret)
+-		return ret;
+-
+-	/* Logical VA removal without PTE removal is not a local DMA
++	if (READ_ONCE(vm->terminal_hws_closed) &&
++	    !smp_load_acquire(&vm->terminal_hws_drained))
++		return -EIO;
++	ret = amdgpu_vm_bo_unmap(adev, bo_va, entry->va);
++	if (ret)
++		return ret;
++
++	/* No hardware user can reach this permanently closed VM.
++	 * Keep the stale PTEs and their PT tree until vm_fini. */
++	if (smp_load_acquire(&vm->terminal_hws_drained))
++		return 0;
++
++	/* Logical VA removal without PTE removal is not a local DMA
+ 	 * retirement receipt, even if the VM entity is stopped. */
+ 	if (!amdgpu_vm_ready(vm)) {
+ 		if (!amdgpu_ttm_kfd_pin_live(mem->bo))
+@@ -1715,7 +1723,98 @@
+  * GPUVM failure must stop the process release worker before it signals
+  * eviction or discards its handles. This is not a physical receipt.
+  */
+-int amdgpu_amdkfd_gpuvm_release_status(void *drm_priv)
++/* One total deadline for all known VM fences. Never interpret an error
++ * fence as successful hardware retirement. The KFD eviction fence is
++ * excluded only by exact identity after all HWS queue debt was paid. */
++static int terminal_wait_fence(struct dma_fence *f, unsigned long deadline)
++{
++	long left;
++	unsigned long now;
++	int status;
++
++	if (!f)
++		return -EINVAL;
++	status = dma_fence_get_status(f);
++	if (status)
++		return status > 0 ? 0 : status;
++	now = jiffies;
++	if (time_after_eq(now, deadline))
++		return -ETIMEDOUT;
++	left = dma_fence_wait_timeout(f, false, deadline - now);
++	if (left <= 0)
++		return left < 0 ? (int)left : -ETIMEDOUT;
++	status = dma_fence_get_status(f);
++	return status > 0 ? 0 : status ? status : -EIO;
++}
++
++/* Called only by terminal KFD process owner under DRM enter and reset
++ * read lock after the final HWS publication acknowledgement.
++ * Root reservation serializes all normal CS/PDE writers. The eviction
++ * lock closes the exceptional unlocked PTE path before taking its fence.
++ */
++int amdgpu_amdkfd_gpuvm_close_hws(struct amdgpu_device *adev, void *drm_priv)
++{
++	struct amdgpu_vm *vm = drm_priv_to_vm(drm_priv);
++	struct amdkfd_process_info *info = vm->process_info;
++	struct dma_resv *resv;
++	struct dma_resv_iter cursor;
++	struct dma_fence *f;
++	unsigned long deadline;
++	int ret;
++
++	if (!info || !vm->is_compute_context || info->n_vms != 1 ||
++	    !vm->root.bo)
++		return -EOPNOTSUPP;
++
++	/* No restore worker may republish after the terminal close. */
++	mutex_lock(&info->lock);
++	mutex_lock(&info->notifier_lock);
++	WRITE_ONCE(info->terminal_hws_closed, true);
++	mutex_unlock(&info->notifier_lock);
++	mutex_unlock(&info->lock);
++	cancel_delayed_work_sync(&info->restore_userptr_work);
++
++	ret = amdgpu_bo_reserve(vm->root.bo, false);
++	if (ret)
++		goto fail;
++	resv = vm->root.bo->tbo.base.resv;
++	amdgpu_vm_eviction_lock(vm);
++	WRITE_ONCE(vm->terminal_hws_closed, true);
++	ret = READ_ONCE(info->gpuvm_retirement_error);
++	if (!ret && (vm->tlb_retirement_error ||
++		     !list_empty(&vm->tlb_retained_pt)))
++		ret = -EIO;
++	amdgpu_vm_eviction_unlock(vm);
++	if (ret)
++		goto unlock;
++
++	deadline = jiffies + msecs_to_jiffies(2000);
++	ret = terminal_wait_fence(vm->last_unlocked, deadline);
++	if (!ret)
++		ret = terminal_wait_fence(vm->last_update, deadline);
++	if (!ret)
++		ret = terminal_wait_fence(vm->last_tlb_flush, deadline);
++	if (ret)
++		goto unlock;
++
++	dma_resv_for_each_fence(&cursor, resv, DMA_RESV_USAGE_BOOKKEEP, f) {
++		if (f == &info->eviction_fence->base)
++			continue;
++		ret = terminal_wait_fence(f, deadline);
++		if (ret)
++			goto unlock;
++	}
++	vm->terminal_hws_reset = atomic_read(&adev->gpu_reset_counter);
++	smp_store_release(&vm->terminal_hws_drained, true);
++unlock:
++	amdgpu_bo_unreserve(vm->root.bo);
++fail:
++	if (ret)
++		cmpxchg(&info->gpuvm_retirement_error, 0, ret);
++	return ret;
++}
++
++int amdgpu_amdkfd_gpuvm_release_status(void *drm_priv)
+ {
+ 	struct amdgpu_vm *vm = drm_priv_to_vm(drm_priv);
+ 	struct amdkfd_process_info *info = vm->process_info;
+@@ -2040,8 +2139,16 @@
+ 	bool is_imported = false;
+ 
+ 	bool physical = amdgpu_ttm_kfd_pin_live(mem->bo);
++	struct amdgpu_vm *terminal_vm = drm_priv ? drm_priv_to_vm(drm_priv) : NULL;
++
++	/* An unmapped handle must not bypass the terminal generation check. */
++	if (terminal_vm && READ_ONCE(terminal_vm->terminal_hws_closed) &&
++	    (!smp_load_acquire(&terminal_vm->terminal_hws_drained) ||
++	     terminal_vm->terminal_hws_reset !=
++		     atomic_read(&adev->gpu_reset_counter)))
++		return -EIO;
+ 
+ 	/* hws_scope is supplied only by the KFD held-eviction transaction.
+ 	 * All other callers, including uncertain process teardown, refuse. */
+ 	if (physical != hws_scope)
+ 		return -EOPNOTSUPP;
+@@ -2381,11 +2488,19 @@
+ 		goto unreserve_out;
+ 	}
+ 
+-	ret = vm_validate_pt_pd_bos(avm, NULL);
+-	if (unlikely(ret))
+-		goto unreserve_out;
+-
+-	pr_debug("Unmap VA 0x%llx - 0x%llx from vm %p\n",
++	if (READ_ONCE(avm->terminal_hws_closed)) {
++		if (!smp_load_acquire(&avm->terminal_hws_drained) ||
++		    avm->terminal_hws_reset != atomic_read(&adev->gpu_reset_counter)) {
++			ret = -EIO;
++			goto unreserve_out;
++		}
++	} else {
++		ret = vm_validate_pt_pd_bos(avm, NULL);
++		if (unlikely(ret))
++			goto unreserve_out;
++	}
++
++	pr_debug("Unmap VA 0x%llx - 0x%llx from vm %p\n",
+ 		mem->va,
+ 		mem->va + bo_size * (1 + mem->aql_queue),
+ 		avm);
+@@ -2733,10 +2848,12 @@
+ 	if (READ_ONCE(process_info->block_mmu_notifications))
+ 		return 0;
+ 
+-	mutex_lock(&process_info->notifier_lock);
+-	mmu_interval_set_seq(mni, cur_seq);
+-
+-	mem->invalid++;
++	mutex_lock(&process_info->notifier_lock);
++	mmu_interval_set_seq(mni, cur_seq);
++	if (process_info->terminal_hws_closed)
++		goto out_notifier;
++
++	mem->invalid++;
+ 	if (process_info->userptr_quiesce_error) {
+ 		r = process_info->userptr_quiesce_error;
+ 		goto out_notifier;
+@@ -3118,9 +3235,11 @@
+ 		return;
+ 	}
+ 
+-	mutex_lock(&process_info->lock);
+-
+-	if (update_invalid_user_pages(process_info, mm))
++	mutex_lock(&process_info->lock);
++	if (READ_ONCE(process_info->terminal_hws_closed))
++		goto unlock_out;
++
++	if (update_invalid_user_pages(process_info, mm))
+ 		goto unlock_out;
+ 	/* userptr_inval_list can be empty if all evicted userptr BOs
+ 	 * have been freed. In that case there is nothing to validate
+@@ -3222,10 +3341,14 @@
+ 	struct drm_exec exec;
+ 	int ret;
+ 
+-	INIT_LIST_HEAD(&duplicate_save);
+-
+-	mutex_lock(&process_info->lock);
+-	ret = READ_ONCE(process_info->gpuvm_retirement_error);
++	INIT_LIST_HEAD(&duplicate_save);
++
++	mutex_lock(&process_info->lock);
++	if (READ_ONCE(process_info->terminal_hws_closed)) {
++		mutex_unlock(&process_info->lock);
++		return -ESHUTDOWN;
++	}
++	ret = READ_ONCE(process_info->gpuvm_retirement_error);
+ 	if (ret) {
+ 		mutex_unlock(&process_info->lock);
+ 		return ret;
+diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd.h b/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd.h
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd.h
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd.h
+@@ -157,7 +157,8 @@
+ 	u16 context_id;
+ 	struct delayed_work restore_userptr_work;
+ 	struct pid *pid;
+-	bool block_mmu_notifications;
++	bool block_mmu_notifications;
++	bool terminal_hws_closed;
+ };
+ 
+ int amdgpu_amdkfd_init(void);
+@@ -339,7 +340,8 @@
+ int amdgpu_amdkfd_gpuvm_unmap_memory_from_gpu(
+ 		struct amdgpu_device *adev, struct kgd_mem *mem, void *drm_priv);
+ int amdgpu_amdkfd_gpuvm_dmaunmap_mem(struct kgd_mem *mem, void *drm_priv);
+-int amdgpu_amdkfd_gpuvm_release_status(void *drm_priv);
++int amdgpu_amdkfd_gpuvm_release_status(void *drm_priv);
++int amdgpu_amdkfd_gpuvm_close_hws(struct amdgpu_device *adev, void *drm_priv);
+ int amdgpu_amdkfd_gpuvm_sync_memory(
+ 		struct amdgpu_device *adev, struct kgd_mem *mem, bool intr);
+ int amdgpu_amdkfd_gpuvm_map_bo_to_kernel(struct kgd_mem *mem, void **kptr,
+diff --git a/drivers/gpu/drm/amd/amdkfd/kfd_device_queue_manager.c b/drivers/gpu/drm/amd/amdkfd/kfd_device_queue_manager.c
+--- a/drivers/gpu/drm/amd/amdkfd/kfd_device_queue_manager.c
++++ b/drivers/gpu/drm/amd/amdkfd/kfd_device_queue_manager.c
+@@ -1806,7 +1806,35 @@
+  * read side until the allocation-specific release transaction consumes it.
+  * Caller serializes KFD map/free/queue creation via process->mutex.
+  */
+-int kfd_hws_free_userptr(struct kfd_process_device *pdd, struct kgd_mem *mem,
++/* Before any process-owned allocation or PT is released. */
++int kfd_hws_close_process_vm(struct kfd_process_device *pdd)
++{
++	struct amdgpu_device *adev = pdd->dev->adev;
++	int idx, ret;
++
++	lockdep_assert_held(&pdd->process->mutex);
++	if (pdd->process->mm || pdd->process->n_pdds != 1 ||
++	    !pdd->already_dequeued || !pdd->drm_priv ||
++	    !kfd_hws_pdd_retired(pdd))
++		return -EOPNOTSUPP;
++	if (!drm_dev_enter(adev_to_drm(adev), &idx))
++		return -ENODEV;
++	if (!down_read_trylock(&adev->reset_domain->sem)) {
++		ret = -EAGAIN;
++		goto out;
++	}
++	if (READ_ONCE(adev->shutdown) || amdgpu_in_reset(adev) ||
++	    !kfd_hws_pdd_retired(pdd))
++		ret = -EIO;
++	else
++		ret = amdgpu_amdkfd_gpuvm_close_hws(adev, pdd->drm_priv);
++	up_read(&adev->reset_domain->sem);
++out:
++	drm_dev_exit(idx);
++	return ret;
++}
++
++int kfd_hws_free_userptr(struct kfd_process_device *pdd, struct kgd_mem *mem,
+ 			 u64 *size)
+ {
+ 	struct device_queue_manager *dqm = pdd->dev->dqm;
+diff --git a/drivers/gpu/drm/amd/amdkfd/kfd_priv.h b/drivers/gpu/drm/amd/amdkfd/kfd_priv.h
+--- a/drivers/gpu/drm/amd/amdkfd/kfd_priv.h
++++ b/drivers/gpu/drm/amd/amdkfd/kfd_priv.h
+@@ -1170,7 +1170,8 @@
+ int kfd_process_restore_queues(struct kfd_process *p);
+ int kfd_hws_free_userptr(struct kfd_process_device *pdd, struct kgd_mem *mem,
+ 			 u64 *size);
+-bool kfd_hws_pdd_retired(struct kfd_process_device *pdd);
++bool kfd_hws_pdd_retired(struct kfd_process_device *pdd);
++int kfd_hws_close_process_vm(struct kfd_process_device *pdd);
+ void kfd_suspend_all_processes(void);
+ int kfd_resume_all_processes(void);
+ 
+diff --git a/drivers/gpu/drm/amd/amdkfd/kfd_process.c b/drivers/gpu/drm/amd/amdkfd/kfd_process.c
+--- a/drivers/gpu/drm/amd/amdkfd/kfd_process.c
++++ b/drivers/gpu/drm/amd/amdkfd/kfd_process.c
+@@ -1370,12 +1370,31 @@
+ 	 */
+ 	kfd_debugfs_remove_process(p);
+ 	kfd_process_remove_sysfs(p);
+-	if (kfd_process_release_uncertain(p)) {
+-		ret = -EIO;
+-		goto retain;
+-	}
+-
+-	/* Signal the eviction fence after user mode queues are
++	if (kfd_process_release_uncertain(p)) {
++		ret = -EIO;
++		goto retain;
++	}
++
++	/* Close the entire local VM before dropping any allocation handle.
++	 * Only the physical-pin qualification profile needs this route. */
++	for (i = 0; i < p->n_pdds; i++) {
++		struct kfd_process_device *pdd = p->pdds[i];
++		struct kgd_mem *mem;
++		int id;
++
++		idr_for_each_entry(&pdd->alloc_idr, mem, id) {
++			if (!amdgpu_amdkfd_gpuvm_has_physical_pin(mem))
++				continue;
++			mutex_lock(&p->mutex);
++			ret = kfd_hws_close_process_vm(pdd);
++			mutex_unlock(&p->mutex);
++			if (ret)
++				goto retain;
++			break;
++		}
++	}
++
++	/* Signal the eviction fence after user mode queues are
+ 	 * destroyed. This allows any BOs to be freed without
+ 	 * triggering pointless evictions or waiting for fences.
+ 	 */

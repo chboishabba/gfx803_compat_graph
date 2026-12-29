@@ -1,0 +1,59 @@
+{
+  "schema": 1,
+  "receipt_kind": "baseline-one-shot-observation",
+  "recorded_on": "2026-11-29",
+  "case": {
+    "name": "TopK PR8 case 4",
+    "dtype": "float32",
+    "shape": [32, 151936],
+    "k": 50,
+    "warmup": 10,
+    "iterations": 50
+  },
+  "outcome": {
+    "instrumentation": "no ROCprof; KFD bpftrace return probe and journal follower only",
+    "result": "returned",
+    "returncode": 0,
+    "elapsed_monotonic_seconds": 8.884,
+    "values_ok": true,
+    "indices_ok": true,
+    "median_ms": 5.3415,
+    "min_ms": 5.1436
+  },
+  "runtime": {
+    "kernel_release": "7.3.0-2-cachyos-bore",
+    "torch_version": "2.14.0+gitd70fd61",
+    "hip_version": "7.16.26385",
+    "gpu_arch": "gfx803",
+    "libtorch_hip_sha256": "c1ad552aac76766b14ad78b993b5e3ee7a3b72c7fc48b7d72345516cf6fba7ff",
+    "libtorch_hip_build_id": "3d27b29d191725660bbc4b8a83cb2f4753a09921",
+    "original_binary_match": true,
+    "sgemm_shim_preloaded": true
+  },
+  "kfd_return_probe": {
+    "captured_return_events": 15,
+    "event_counts": {
+      "fence_wait_return": 6,
+      "unmap_return": 6,
+      "quiesce_return": 3
+    },
+    "return_codes_observed": [0],
+    "maximum_elapsed_ns": 33471
+  },
+  "artifact_hashes": {
+    "preflight_json": "e7b0abc41cac636e10256bf82d96fbd08c582847afd8c00541c28cbb85ddd4b4",
+    "child_events_jsonl": "aaebd95d4de1ca5375eb67b8948ca6a4b990d29cbd3f4c2f4abca7488983df9c",
+    "host_heartbeat_jsonl": "35b7327dd517ab9ad260b21cde5c1ff3e5f558473f8e57a7e33a392b53652594",
+    "supervisor_result_json": "764135c7b956beb2719458ae029566ea46620fdcb74d3e216edfab2fb2aa5101",
+    "kfd_return_log": "3ae98f8467495fc73e508f88cb58a0cbfa6d5ac8a429f8425da1c6718a2824b3"
+  },
+  "evidence_boundary": [
+    "This is a successful unprofiled execution of the exact pinned historical binary and benchmark case, not a reproduction of the November 14 fault.",
+    "It falsifies the narrow claim that the normal device-memory queue alone is sufficient to trigger this case's hang on every run.",
+    "It does not identify the historical first stalled kernel, prove the historical dispatch algorithm, or establish that the workload is generally stable.",
+    "No ROCprof kernel trace was collected by design, so the baseline run does not provide GPU code-object attribution.",
+    "kernel-follow.log and child-output.log were empty; the retained KFD probe contains only successful returns and no SVM-range/PASID events.",
+    "No post-fault recovery was tested because no fault occurred."
+  ],
+  "raw_artifacts_location": "/mnt/truenas/comet-net/experiments/gfx803_case4_baseline_20261129-110303"
+}

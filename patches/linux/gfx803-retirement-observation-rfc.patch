@@ -1,0 +1,97 @@
+Subject: [RFC ONLY] drm/amdkfd: preserve wave request failure and expose retirement uncertainty
+
+Reference Linux v7.3. Not a physical retirement gate. Existing cleanup still
+runs; do not deploy as a memory safety repair. No new reset waits or MMU
+isolation assumptions. Requires coordinated owner implementation.
+
+diff --git a/drivers/gpu/drm/amd/amdkfd/kfd_device_queue_manager.c b/drivers/gpu/drm/amd/amdkfd/kfd_device_queue_manager.c
+--- a/drivers/gpu/drm/amd/amdkfd/kfd_device_queue_manager.c
++++ b/drivers/gpu/drm/amd/amdkfd/kfd_device_queue_manager.c
+@@ -983,6 +983,10 @@
+ 
+-	for_each_inst(xcc_id, xcc_mask)
+-		dev->kfd2kgd->wave_control_execute(
+-			dev->adev, reg_gfx_index.u32All,
+-			reg_sq_cmd.u32All, xcc_id);
++	for_each_inst(xcc_id, xcc_mask) {
++		status = dev->kfd2kgd->wave_control_execute(
++			dev->adev, reg_gfx_index.u32All,
++			reg_sq_cmd.u32All, xcc_id);
++		if (status)
++			return status;
++	}
++	/* Command issue, not a wave/DMA retirement acknowledgement. */
+ 
+@@ -3149,9 +3153,16 @@
+ 
+-	if ((retval || qpd->reset_wavefronts) &&
+-	    down_read_trylock(&dqm->dev->adev->reset_domain->sem)) {
+-		pr_warn("Resetting wave fronts (cpsch) on dev %p\n", dqm->dev);
+-		dbgdev_wave_reset_wavefronts(dqm->dev, qpd->pqm->process);
+-		qpd->reset_wavefronts = false;
+-		up_read(&dqm->dev->adev->reset_domain->sem);
+-	}
++	if (retval || qpd->reset_wavefronts) {
++		int wave_rc = -EIO;
++
++		if (down_read_trylock(&dqm->dev->adev->reset_domain->sem)) {
++			pr_warn("Resetting wave fronts (cpsch) on dev %p\n", dqm->dev);
++			wave_rc = dbgdev_wave_reset_wavefronts(dqm->dev, qpd->pqm->process);
++			up_read(&dqm->dev->adev->reset_domain->sem);
++		}
++		dev_warn(dev, "KFD retirement: pasid=%u termination_rc=%d wave_issue_rc=%d (not retirement proof)\n",
++			 qpd_to_pdd(qpd)->pasid, retval, wave_rc);
++		qpd->reset_wavefronts = wave_rc != 0;
++		if (!retval && wave_rc)
++			retval = wave_rc;
++	}
+ 
+diff --git a/drivers/gpu/drm/amd/amdkfd/kfd_process_queue_manager.c b/drivers/gpu/drm/amd/amdkfd/kfd_process_queue_manager.c
+--- a/drivers/gpu/drm/amd/amdkfd/kfd_process_queue_manager.c
++++ b/drivers/gpu/drm/amd/amdkfd/kfd_process_queue_manager.c
+@@ -84,5 +84,6 @@
+ {
+-	struct kfd_node *dev = pdd->dev;
+-
+-	if (pdd->already_dequeued)
++	struct kfd_node *dev = pdd->dev;
++	int termination_rc;
++
++	if (pdd->already_dequeued)
+ 		return;
+@@ -92,3 +93,6 @@
+ 	 */
+-	dev->dqm->ops.process_termination(dev->dqm, &pdd->qpd);
++	termination_rc = dev->dqm->ops.process_termination(dev->dqm, &pdd->qpd);
++	if (termination_rc)
++		dev_err(dev->adev->dev, "KFD retirement: pasid=%u process termination failed: rc=%d; logical dequeue only, cleanup follows\n",
++			pdd->pasid, termination_rc);
+ 	if (dev->kfd->shared_resources.enable_mes && !!pdd->proc_ctx_gpu_addr &&
+diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd.c b/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd.c
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd.c
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd.c
+@@ -133,3 +133,4 @@
+ 
+ 	struct amdgpu_reset_context reset_context;
++	int ret;
+ 
+@@ -144,3 +145,7 @@
+ 
+-	amdgpu_device_gpu_recover(adev, NULL, &reset_context);
++	ret = amdgpu_device_gpu_recover(adev, NULL, &reset_context);
++	if (ret)
++		dev_err(adev->dev, "KFD retirement: GPU recovery failed: rc=%d\n", ret);
++	else
++		dev_info(adev->dev, "KFD retirement: GPU recovery returned zero; not retirement proof\n");
+ }
+@@ -322,4 +327,8 @@
+ {
+-	if (amdgpu_device_should_recover_gpu(adev))
+-		(void)amdgpu_reset_domain_schedule(adev->reset_domain, &adev->kfd.reset_work);
++	if (amdgpu_device_should_recover_gpu(adev)) {
++		(void)amdgpu_reset_domain_schedule(adev->reset_domain, &adev->kfd.reset_work);
++		dev_dbg(adev->dev, "KFD retirement: reset work requested; result not observed\n");
++	} else {
++		dev_warn(adev->dev, "KFD retirement: reset request failed to schedule by recovery policy (skipped)\n");
++	}
+ }

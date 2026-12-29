@@ -1,0 +1,52 @@
+{
+  "schema": 1,
+  "receipt_kind": "post-incident-preservation",
+  "recorded_on": "2026-12-30",
+  "incident": {
+    "host": "cachy-lambo",
+    "kernel_release": "7.3.7-2-cachyos-bore",
+    "device": "AMD Polaris / gfx803 display GPU",
+    "first_recorded_gpu_timeout": "2026-12-30T01:24:22+10:00",
+    "candidate_workload_process": {
+      "pid": 3434476,
+      "executable": "llama-server",
+      "evidence_source": "previous-boot kernel journal"
+    }
+  },
+  "observed_timeline": [
+    "AMDGPU recorded a gfx ring timeout and named plasmashell as an affected context.",
+    "AMDGPU then recorded a comp_1.2.0 timeout and named llama-server as an affected context.",
+    "KIQ ring tests and gfx ring tests failed with -110 during reset handling.",
+    "GPU reset repeatedly began, reported device lost from bus, and ended with GPU Recovery Failed: -19.",
+    "SDMA0 and SDMA1 timeouts were also recorded while recovery repeatedly failed.",
+    "SMU commands repeatedly returned response 65535 and AMDGPU devcoredumps were created."
+  ],
+  "signature_comparison": {
+    "matches": [
+      "queue/ring forward-progress failure",
+      "Ollama/llama-server GPU reset class",
+      "KIQ -110 / KCQ-gfx reset failure family",
+      "repeated post-fault reset attempts with device loss"
+    ],
+    "not_observed_in_this_capture": [
+      "init_user_pages failure",
+      "BACO reset",
+      "VRAM is lost due to GPU reset",
+      "successful GPU recovery"
+    ],
+    "classification": "known-ring-reset-family; distinct from the full March userptr/BACO/VRAM-loss signature"
+  },
+  "preserved_artifacts": {
+    "capture_directory": "out/crashlogs/2026-12-30T01-24-22",
+    "kernel_journal": "out/crashlogs/2026-12-30T01-24-22/kernel-journal-prev-boot.txt",
+    "journal_window": "out/crashlogs/2026-12-30T01-24-22/journal-window.txt",
+    "matched_signatures": "out/crashlogs/2026-12-30T01-24-22/matched-signatures.txt",
+    "devcoredump_status": "out/crashlogs/2026-12-30T01-24-22/devcoredump-status.txt"
+  },
+  "evidence_boundary": [
+    "The kernel names llama-server as an affected compute-ring process, but this does not prove it issued the first stalled GPU dispatch.",
+    "No live devcoredump data remained after reboot, so this receipt preserves journal evidence only.",
+    "The capture does not establish whether the workload used the repository compat runtime; no runtime-side launch receipt survived the previous boot.",
+    "The observed sequence is sufficient to classify the incident as the known gfx803 ring/reset family, not to identify the initiating kernel, queue, userptr or SVM fault."
+  ]
+}

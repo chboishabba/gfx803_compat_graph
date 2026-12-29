@@ -1,0 +1,687 @@
+Subject: [RFC] GFX8 KFD retirement propagation and userptr publication ordering
+
+Failure remains sticky before scheduler identity release; validate the HMM
+snapshot before publication. No physical DMA isolation or parent-free authority.
+
+diff --git a/drivers/gpu/drm/amd/amdkfd/kfd_device_queue_manager.c b/drivers/gpu/drm/amd/amdkfd/kfd_device_queue_manager.c
+--- a/drivers/gpu/drm/amd/amdkfd/kfd_device_queue_manager.c
++++ b/drivers/gpu/drm/amd/amdkfd/kfd_device_queue_manager.c
+@@ -765,6 +765,10 @@
+ 	int retval;
+ 
+ 	dqm_lock(dqm);
++	if (READ_ONCE(dqm->dev->kfd->gtt_retirement_uncertain)) {
++		dqm_unlock(dqm);
++		return -EIO;
++	}
+ 
+ 	if (dqm->total_queue_count >= max_num_of_queues_per_device) {
+ 		pr_warn("Can't create new usermode queue because %d queues were already created\n",
+@@ -1007,6 +1011,38 @@
+ 
+ 	mqd_mgr = dqm->mqd_mgrs[get_mqd_type_from_queue_type(q->properties.type)];
+ 
++	/* GFX8: retire hardware before releasing scheduler identities. */
++	if ((KFD_GC_VERSION(dqm->dev) >= IP_VERSION(8, 0, 0) && KFD_GC_VERSION(dqm->dev) < IP_VERSION(9, 0, 0))) {
++		if (q->properties.type != KFD_QUEUE_TYPE_COMPUTE &&
++		    q->properties.type != KFD_QUEUE_TYPE_SDMA &&
++		    q->properties.type != KFD_QUEUE_TYPE_SDMA_XGMI)
++			return -EINVAL;
++		if (READ_ONCE(dqm->dev->kfd->gtt_retirement_uncertain) || !dqm->sched_running ||
++		    qpd->reset_wavefronts)
++			retval = -EIO;
++		else
++			retval = mqd_mgr->destroy_mqd(mqd_mgr, q->mqd,
++				KFD_PREEMPT_TYPE_WAVEFRONT_RESET,
++				KFD_UNMAP_LATENCY_MS, q->pipe, q->queue);
++		if (retval)
++			kfd_gtt_sa_retirement_uncertain(dqm->dev, retval);
++		else {
++			if (q->properties.type == KFD_QUEUE_TYPE_COMPUTE)
++				deallocate_hqd(dqm, q);
++			else
++				deallocate_sdma_queue(dqm, q);
++			deallocate_doorbell(qpd, q);
++		}
++		list_del(&q->list);
++		dqm->total_queue_count--;
++		qpd->queue_count--;
++		if (q->properties.is_active)
++			decrement_queue_count(dqm, qpd, q);
++		if (!retval && list_empty(&qpd->queues_list))
++			deallocate_vmid(dqm, qpd, q);
++		return retval;
++	}
++
+ 	if (q->properties.type == KFD_QUEUE_TYPE_COMPUTE)
+ 		deallocate_hqd(dqm, q);
+ 	else if (q->properties.type == KFD_QUEUE_TYPE_SDMA)
+@@ -1402,35 +1438,46 @@
+ 	int retval, ret = 0;
+ 
+ 	dqm_lock(dqm);
+-	if (qpd->evicted++ > 0) /* already evicted, do nothing */
+-		goto out;
+-
+-	pdd = qpd_to_pdd(qpd);
+-	pr_debug_ratelimited("Evicting process pid %d queues\n",
+-			    pdd->process->lead_thread->pid);
+-
+-	pdd->last_evict_timestamp = get_jiffies_64();
+-	/* Mark all queues as evicted. Deactivate all active queues on
+-	 * the qpd.
+-	 */
+-	list_for_each_entry(q, &qpd->queues_list, list) {
+-		q->properties.is_evicted = true;
+-		if (!q->properties.is_active)
+-			continue;
+-
+-		mqd_mgr = dqm->mqd_mgrs[get_mqd_type_from_queue_type(
+-				q->properties.type)];
+-		q->properties.is_active = false;
+-		decrement_queue_count(dqm, qpd, q);
+-
+-		if (WARN_ONCE(!dqm->sched_running, "Evict when stopped\n"))
+-			continue;
+-
+-		retval = mqd_mgr->destroy_mqd(mqd_mgr, q->mqd,
+-				(dqm->dev->kfd->cwsr_enabled ?
+-				 KFD_PREEMPT_TYPE_WAVEFRONT_SAVE :
+-				 KFD_PREEMPT_TYPE_WAVEFRONT_DRAIN),
+-				KFD_UNMAP_LATENCY_MS, q->pipe, q->queue);
++	if (READ_ONCE(dqm->dev->kfd->gtt_retirement_uncertain)) {
++		ret = -EIO;
++		goto out;
++	}
++	if (qpd->evicted++ > 0) /* already evicted, do nothing */
++		goto out;
++
++	pdd = qpd_to_pdd(qpd);
++	pr_debug_ratelimited("Evicting process pid %d queues\n",
++			    pdd->process->lead_thread->pid);
++
++	pdd->last_evict_timestamp = get_jiffies_64();
++	/* Mark all queues as evicted. Deactivate all active queues on
++	 * the qpd.
++	 */
++	list_for_each_entry(q, &qpd->queues_list, list) {
++		q->properties.is_evicted = true;
++		if (!q->properties.is_active)
++			continue;
++
++		mqd_mgr = dqm->mqd_mgrs[get_mqd_type_from_queue_type(
++				q->properties.type)];
++		q->properties.is_active = false;
++		decrement_queue_count(dqm, qpd, q);
++
++		if (WARN_ONCE(!dqm->sched_running, "Evict when stopped\n")) {
++			if ((KFD_GC_VERSION(dqm->dev) >= IP_VERSION(8, 0, 0) && KFD_GC_VERSION(dqm->dev) < IP_VERSION(9, 0, 0))) {
++				ret = -EIO;
++				kfd_gtt_sa_retirement_uncertain(dqm->dev, ret);
++			}
++			continue;
++		}
++
++		retval = mqd_mgr->destroy_mqd(mqd_mgr, q->mqd,
++				(dqm->dev->kfd->cwsr_enabled ?
++				 KFD_PREEMPT_TYPE_WAVEFRONT_SAVE :
++				 KFD_PREEMPT_TYPE_WAVEFRONT_DRAIN),
++				KFD_UNMAP_LATENCY_MS, q->pipe, q->queue);
++		if (retval)
++			kfd_gtt_sa_retirement_uncertain(dqm->dev, retval);
+ 		if (retval && !ret)
+ 			/* Return the first error, but keep going to
+ 			 * maintain a consistent eviction state
+@@ -1536,55 +1583,65 @@
+ 	pd_base = amdgpu_amdkfd_gpuvm_get_process_page_dir(pdd->drm_priv);
+ 
+ 	dqm_lock(dqm);
+-	if (WARN_ON_ONCE(!qpd->evicted)) /* already restored, do nothing */
+-		goto out;
+-	if (qpd->evicted > 1) { /* ref count still > 0, decrement & quit */
+-		qpd->evicted--;
+-		goto out;
+-	}
+-
+-	pr_debug_ratelimited("Restoring process pid %d queues\n",
+-			    pdd->process->lead_thread->pid);
+-
+-	/* Update PD Base in QPD */
+-	qpd->page_table_base = pd_base;
+-	pr_debug("Updated PD address to 0x%llx\n", pd_base);
+-
+-	if (!list_empty(&qpd->queues_list)) {
+-		dqm->dev->kfd2kgd->set_vm_context_page_table_base(
+-				dqm->dev->adev,
+-				qpd->vmid,
+-				qpd->page_table_base);
+-		kfd_flush_tlb(pdd);
+-	}
+-
+-	/* Take a safe reference to the mm_struct, which may otherwise
+-	 * disappear even while the kfd_process is still referenced.
+-	 */
+-	mm = get_task_mm(pdd->process->lead_thread);
+-	if (!mm) {
+-		ret = -EFAULT;
+-		goto out;
+-	}
+-
+-	/* Remove the eviction flags. Activate queues that are not
+-	 * inactive for other reasons.
+-	 */
+-	list_for_each_entry(q, &qpd->queues_list, list) {
+-		q->properties.is_evicted = false;
+-		if (!QUEUE_IS_ACTIVE(q->properties))
+-			continue;
+-
+-		mqd_mgr = dqm->mqd_mgrs[get_mqd_type_from_queue_type(
+-				q->properties.type)];
+-		q->properties.is_active = true;
+-		increment_queue_count(dqm, qpd, q);
+-
+-		if (WARN_ONCE(!dqm->sched_running, "Restore when stopped\n"))
+-			continue;
+-
+-		retval = mqd_mgr->load_mqd(mqd_mgr, q->mqd, q->pipe,
+-				       q->queue, &q->properties, mm);
++	if (READ_ONCE(dqm->dev->kfd->gtt_retirement_uncertain) ||
++	    ((KFD_GC_VERSION(dqm->dev) >= IP_VERSION(8, 0, 0) && KFD_GC_VERSION(dqm->dev) < IP_VERSION(9, 0, 0)) && !dqm->sched_running)) {
++		ret = -EIO;
++		goto out;
++	}
++	if (WARN_ON_ONCE(!qpd->evicted)) /* already restored, do nothing */
++		goto out;
++	if (qpd->evicted > 1) { /* ref count still > 0, decrement & quit */
++		qpd->evicted--;
++		goto out;
++	}
++
++	pr_debug_ratelimited("Restoring process pid %d queues\n",
++			    pdd->process->lead_thread->pid);
++
++	/* Update PD Base in QPD */
++	qpd->page_table_base = pd_base;
++	pr_debug("Updated PD address to 0x%llx\n", pd_base);
++
++	if (!list_empty(&qpd->queues_list)) {
++		dqm->dev->kfd2kgd->set_vm_context_page_table_base(
++				dqm->dev->adev,
++				qpd->vmid,
++				qpd->page_table_base);
++		kfd_flush_tlb(pdd);
++	}
++
++	/* Take a safe reference to the mm_struct, which may otherwise
++	 * disappear even while the kfd_process is still referenced.
++	 */
++	mm = get_task_mm(pdd->process->lead_thread);
++	if (!mm) {
++		ret = -EFAULT;
++		goto out;
++	}
++
++	/* Remove the eviction flags. Activate queues that are not
++	 * inactive for other reasons.
++	 */
++	list_for_each_entry(q, &qpd->queues_list, list) {
++		q->properties.is_evicted = false;
++		if (!QUEUE_IS_ACTIVE(q->properties))
++			continue;
++
++		mqd_mgr = dqm->mqd_mgrs[get_mqd_type_from_queue_type(
++				q->properties.type)];
++		q->properties.is_active = true;
++		increment_queue_count(dqm, qpd, q);
++
++		if (WARN_ONCE(!dqm->sched_running, "Restore when stopped\n"))
++			continue;
++
++		retval = mqd_mgr->load_mqd(mqd_mgr, q->mqd, q->pipe,
++				       q->queue, &q->properties, mm);
++		if (retval && (KFD_GC_VERSION(dqm->dev) >= IP_VERSION(8, 0, 0) && KFD_GC_VERSION(dqm->dev) < IP_VERSION(9, 0, 0))) {
++			kfd_gtt_sa_retirement_uncertain(dqm->dev, retval);
++			ret = retval;
++			goto out;
++		}
+ 		if (retval && !ret)
+ 			/* Return the first error, but keep going to
+ 			 * maintain a consistent eviction state
+@@ -2209,8 +2266,9 @@
+ 
+ 	dqm_lock(dqm);
+ 	if (!dqm->sched_running) {
+-		dqm_unlock(dqm);
+-		return 0;
++		ret = READ_ONCE(dqm->dev->kfd->gtt_retirement_uncertain) ? -EIO : 0;
++		dqm_unlock(dqm);
++		return ret;
+ 	}
+ 
+ 	if (!dqm->dev->kfd->shared_resources.enable_mes)
+@@ -2738,6 +2796,9 @@
+ 	struct mqd_manager *mqd_mgr;
+ 	int retval;
+ 
++	/* A logical stop cannot supersede failed physical retirement. */
++	if (READ_ONCE(dqm->dev->kfd->gtt_retirement_uncertain))
++		return -EIO;
+ 	if (!dqm->sched_running)
+ 		return 0;
+ 	if (!dqm->active_runlist)
+@@ -3219,6 +3280,11 @@
+ 	if (!dqm->dev->kfd->shared_resources.enable_mes)
+ 		retval = execute_queues_cpsch(dqm, filter, 0, USE_DEFAULT_GRACE_PERIOD);
+ 
++	if ((KFD_GC_VERSION(dqm->dev) >= IP_VERSION(8, 0, 0) && KFD_GC_VERSION(dqm->dev) < IP_VERSION(9, 0, 0)) && qpd->reset_wavefronts && !retval)
++		retval = -EIO;
++	if (retval)
++		kfd_gtt_sa_retirement_uncertain(dqm->dev, retval);
++
+ 	if (retval || qpd->reset_wavefronts) {
+ 		int wave_rc = -EIO;
+ 
+@@ -3459,6 +3525,10 @@
+ void device_queue_manager_uninit(struct device_queue_manager *dqm)
+ {
+-	dqm->ops.stop(dqm);
++	int ret = dqm->ops.stop(dqm);
++
++	if (ret)
++		kfd_gtt_sa_retirement_uncertain(dqm->dev, ret);
++	/* Recording failure does not authorize physical parent free. */
+ 	dqm->ops.uninitialize(dqm);
+ 	if (!dqm->dev->kfd->shared_resources.enable_mes)
+ 		deallocate_hiq_sdma_mqd(dqm->dev, &dqm->hiq_sdma_mqd);
+diff --git a/drivers/gpu/drm/amd/amdkfd/kfd_device.c b/drivers/gpu/drm/amd/amdkfd/kfd_device.c
+--- a/drivers/gpu/drm/amd/amdkfd/kfd_device.c
++++ b/drivers/gpu/drm/amd/amdkfd/kfd_device.c
+@@ -1081,16 +1081,18 @@
+ void kgd2kfd_suspend(struct kfd_dev *kfd, bool suspend_proc)
+ {
+ 	struct kfd_node *node;
+-	int i;
+-
+-	if (!kfd->init_complete)
+-		return;
+-
+-	if (suspend_proc)
+-		kgd2kfd_suspend_process(kfd);
+-
+-	for (i = 0; i < kfd->num_nodes; i++) {
+-		node = kfd->nodes[i];
+-		node->dqm->ops.stop(node->dqm);
++	int i, ret;
++
++	if (!kfd->init_complete)
++		return;
++
++	if (suspend_proc)
++		kgd2kfd_suspend_process(kfd);
++
++	for (i = 0; i < kfd->num_nodes; i++) {
++		node = kfd->nodes[i];
++		ret = node->dqm->ops.stop(node->dqm);
++		if (ret)
++			kfd_gtt_sa_retirement_uncertain(node, ret);
+ 	}
+ }
+diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.c b/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.c
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.c
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_amdkfd_gpuvm.c
+@@ -2620,68 +2620,78 @@
+ 		if (bo->tbo.resource->mem_type != TTM_PL_SYSTEM) {
+ 			if (amdgpu_bo_reserve(bo, true))
+ 				return -EAGAIN;
+-			amdgpu_bo_placement_from_domain(bo, AMDGPU_GEM_DOMAIN_CPU);
+-			ret = ttm_bo_validate(&bo->tbo, &bo->placement, &ctx);
+-			amdgpu_bo_unreserve(bo);
+-			if (ret) {
+-				pr_err("%s: Failed to invalidate userptr BO\n",
+-				       __func__);
+-				return -EAGAIN;
+-			}
+-		}
+-
+-		mem->range = amdgpu_hmm_range_alloc(NULL);
+-		if (unlikely(!mem->range))
+-			return -ENOMEM;
+-		/* Get updated user pages */
+-		ret = amdgpu_ttm_tt_get_user_pages(bo, mem->range);
+-		if (ret) {
+-			amdgpu_hmm_range_free(mem->range);
+-			mem->range = NULL;
+-			pr_debug("Failed %d to get user pages\n", ret);
+-
+-			/* Return -EFAULT bad address error as success. It will
+-			 * fail later with a VM fault if the GPU tries to access
+-			 * it. Better than hanging indefinitely with stalled
+-			 * user mode queues.
+-			 *
+-			 * Return other error -EBUSY or -ENOMEM to retry restore
+-			 */
+-			if (ret != -EFAULT)
+-				return ret;
+-
+-			/* If applications unmap memory before destroying the userptr
+-			 * from the KFD, trigger a segmentation fault in VM debug mode.
+-			 */
+-			if (amdgpu_ttm_adev(bo->tbo.bdev)->debug_vm_userptr) {
+-				struct kfd_process *p;
+-
+-				pr_err("Pid %d unmapped memory before destroying userptr at GPU addr 0x%llx\n",
+-								pid_nr(process_info->pid), mem->va);
+-
+-				// Send GPU VM fault to user space
+-				p = kfd_lookup_process_by_pid(process_info->pid);
+-				if (p) {
+-					kfd_signal_vm_fault_event_with_userptr(p, mem->va);
+-					kfd_unref_process(p);
+-				}
+-			}
+-
+-			ret = 0;
+-		}
+-
+-		amdgpu_ttm_tt_set_user_pages(bo->tbo.ttm, mem->range);
+-
+-		mutex_lock(&process_info->notifier_lock);
+-
+-		/* Mark the BO as valid unless it was invalidated
+-		 * again concurrently.
+-		 */
+-		if (mem->invalid != invalid) {
+-			ret = -EAGAIN;
+-			goto unlock_out;
+-		}
+-		 /* set mem valid if mem has hmm range associated */
++			ret = READ_ONCE(process_info->userptr_quiesce_error);
++			if (ret) {
++				amdgpu_bo_unreserve(bo);
++				return ret;
++			}
++			amdgpu_bo_placement_from_domain(bo, AMDGPU_GEM_DOMAIN_CPU);
++			ret = ttm_bo_validate(&bo->tbo, &bo->placement, &ctx);
++			amdgpu_bo_unreserve(bo);
++			if (ret) {
++				pr_err("%s: Failed to invalidate userptr BO\n",
++				       __func__);
++				return -EAGAIN;
++			}
++		}
++
++		mem->range = amdgpu_hmm_range_alloc(NULL);
++		if (unlikely(!mem->range))
++			return -ENOMEM;
++		/* Get updated user pages */
++		ret = amdgpu_ttm_tt_get_user_pages(bo, mem->range);
++		if (ret) {
++			amdgpu_hmm_range_free(mem->range);
++			mem->range = NULL;
++			pr_debug("Failed %d to get user pages\n", ret);
++
++			/* Return -EFAULT bad address error as success. It will
++			 * fail later with a VM fault if the GPU tries to access
++			 * it. Better than hanging indefinitely with stalled
++			 * user mode queues.
++			 *
++			 * Return other error -EBUSY or -ENOMEM to retry restore
++			 */
++			if (ret != -EFAULT)
++				return ret;
++
++			/* If applications unmap memory before destroying the userptr
++			 * from the KFD, trigger a segmentation fault in VM debug mode.
++			 */
++			if (amdgpu_ttm_adev(bo->tbo.bdev)->debug_vm_userptr) {
++				struct kfd_process *p;
++
++				pr_err("Pid %d unmapped memory before destroying userptr at GPU addr 0x%llx\n",
++								pid_nr(process_info->pid), mem->va);
++
++				// Send GPU VM fault to user space
++				p = kfd_lookup_process_by_pid(process_info->pid);
++				if (p) {
++					kfd_signal_vm_fault_event_with_userptr(p, mem->va);
++					kfd_unref_process(p);
++				}
++			}
++
++			ret = 0;
++		}
++
++		mutex_lock(&process_info->notifier_lock);
++		if (process_info->userptr_quiesce_error) {
++			ret = process_info->userptr_quiesce_error;
++			goto unlock_out;
++		}
++
++		/* Mark the BO as valid unless it was invalidated
++		 * again concurrently.
++		 */
++		if (mem->invalid != invalid ||
++		    (mem->range && !amdgpu_hmm_range_valid(mem->range))) {
++			ret = -EAGAIN;
++			goto unlock_out;
++		}
++		/* Publish only the notifier-validated page snapshot. */
++		amdgpu_ttm_tt_set_user_pages(bo->tbo.ttm, mem->range);
++		/* set mem valid if mem has hmm range associated */
+ 		if (mem->range)
+ 			mem->invalid = 0;
+ 	}
+@@ -2735,52 +2745,64 @@
+ 		}
+ 	}
+ 
+-	ret = process_validate_vms(process_info, NULL);
+-	if (ret)
+-		goto unreserve_out;
+-
+-	/* Validate BOs and update GPUVM page tables */
+-	list_for_each_entry_safe(mem, tmp_mem,
+-				 &process_info->userptr_inval_list,
+-				 validate_list) {
+-		struct kfd_mem_attachment *attachment;
+-
+-		bo = mem->bo;
+-
+-		/* Validate the BO if we got user pages */
+-		if (bo->tbo.ttm->pages[0]) {
+-			amdgpu_bo_placement_from_domain(bo, mem->domain);
+-			ret = ttm_bo_validate(&bo->tbo, &bo->placement, &ctx);
+-			if (ret) {
+-				pr_err("%s: failed to validate BO\n", __func__);
+-				goto unreserve_out;
+-			}
+-		}
+-
+-		/* Update mapping. If the BO was not validated
+-		 * (because we couldn't get user pages), this will
+-		 * clear the page table entries, which will result in
+-		 * VM faults if the GPU tries to access the invalid
+-		 * memory.
+-		 */
+-		list_for_each_entry(attachment, &mem->attachments, list) {
+-			if (!attachment->is_mapped)
+-				continue;
+-
+-			kfd_mem_dmaunmap_attachment(mem, attachment);
+-			ret = update_gpuvm_pte(mem, attachment, &sync);
+-			if (ret) {
+-				pr_err("%s: update PTE failed\n", __func__);
+-				/* make sure this gets validated again */
+-				mutex_lock(&process_info->notifier_lock);
+-				mem->invalid++;
+-				mutex_unlock(&process_info->notifier_lock);
+-				goto unreserve_out;
+-			}
+-		}
+-	}
+-
+-	/* Update page directories */
++	ret = READ_ONCE(process_info->userptr_quiesce_error);
++	if (ret)
++		goto unreserve_out;
++	ret = process_validate_vms(process_info, NULL);
++	if (ret)
++		goto unreserve_out;
++
++	/* Validate BOs and update GPUVM page tables */
++	list_for_each_entry_safe(mem, tmp_mem,
++				 &process_info->userptr_inval_list,
++				 validate_list) {
++		struct kfd_mem_attachment *attachment;
++
++		ret = READ_ONCE(process_info->userptr_quiesce_error);
++		if (ret)
++			goto unreserve_out;
++		bo = mem->bo;
++
++		/* Validate the BO if we got user pages */
++		if (bo->tbo.ttm->pages[0]) {
++			amdgpu_bo_placement_from_domain(bo, mem->domain);
++			ret = ttm_bo_validate(&bo->tbo, &bo->placement, &ctx);
++			if (ret) {
++				pr_err("%s: failed to validate BO\n", __func__);
++				goto unreserve_out;
++			}
++		}
++
++		/* Update mapping. If the BO was not validated
++		 * (because we couldn't get user pages), this will
++		 * clear the page table entries, which will result in
++		 * VM faults if the GPU tries to access the invalid
++		 * memory.
++		 */
++		list_for_each_entry(attachment, &mem->attachments, list) {
++			if (!attachment->is_mapped)
++				continue;
++
++			ret = READ_ONCE(process_info->userptr_quiesce_error);
++			if (ret)
++				goto unreserve_out;
++			kfd_mem_dmaunmap_attachment(mem, attachment);
++			ret = update_gpuvm_pte(mem, attachment, &sync);
++			if (ret) {
++				pr_err("%s: update PTE failed\n", __func__);
++				/* make sure this gets validated again */
++				mutex_lock(&process_info->notifier_lock);
++				mem->invalid++;
++				mutex_unlock(&process_info->notifier_lock);
++				goto unreserve_out;
++			}
++		}
++	}
++
++	/* Update page directories */
++	ret = READ_ONCE(process_info->userptr_quiesce_error);
++	if (ret)
++		goto unreserve_out;
+ 	ret = process_update_pds(process_info, &sync);
+ 
+ unreserve_out:
+@@ -2848,53 +2870,56 @@
+ 	struct task_struct *usertask;
+ 	struct mm_struct *mm;
+ 	uint32_t evicted_bos;
+-
+-	mutex_lock(&process_info->notifier_lock);
+-	evicted_bos = process_info->userptr_quiesce_error ? 0 : process_info->evicted_bos;
+-	mutex_unlock(&process_info->notifier_lock);
+-	if (!evicted_bos)
+-		return;
+-
+-	/* Reference task and mm in case of concurrent process termination */
+-	usertask = get_pid_task(process_info->pid, PIDTYPE_PID);
+-	if (!usertask)
+-		return;
+-	mm = get_task_mm(usertask);
+-	if (!mm) {
+-		put_task_struct(usertask);
+-		return;
+-	}
+-
+-	mutex_lock(&process_info->lock);
+-
+-	if (update_invalid_user_pages(process_info, mm))
+-		goto unlock_out;
+-	/* userptr_inval_list can be empty if all evicted userptr BOs
+-	 * have been freed. In that case there is nothing to validate
+-	 * and we can just restart the queues.
+-	 */
+-	if (!list_empty(&process_info->userptr_inval_list)) {
+-		if (validate_invalid_user_pages(process_info))
+-			goto unlock_out;
+-	}
+-	/* Final check for concurrent evicton and atomic update. If
+-	 * another eviction happens after successful update, it will
+-	 * be a first eviction that calls quiesce_mm. The eviction
+-	 * reference counting inside KFD will handle this case.
+-	 */
+-	mutex_lock(&process_info->notifier_lock);
+-	if (process_info->userptr_quiesce_error ||
+-	    process_info->evicted_bos != evicted_bos)
+-		goto unlock_notifier_out;
+-
+-	if (confirm_valid_user_pages_locked(process_info)) {
+-		WARN(1, "User pages unexpectedly invalid");
+-		goto unlock_notifier_out;
+-	}
+-
+-	process_info->evicted_bos = evicted_bos = 0;
+-
+-	if (kgd2kfd_resume_mm(mm)) {
++	int ret;
++
++	mutex_lock(&process_info->notifier_lock);
++	evicted_bos = process_info->userptr_quiesce_error ? 0 : process_info->evicted_bos;
++	mutex_unlock(&process_info->notifier_lock);
++	if (!evicted_bos)
++		return;
++
++	/* Reference task and mm in case of concurrent process termination */
++	usertask = get_pid_task(process_info->pid, PIDTYPE_PID);
++	if (!usertask)
++		return;
++	mm = get_task_mm(usertask);
++	if (!mm) {
++		put_task_struct(usertask);
++		return;
++	}
++
++	mutex_lock(&process_info->lock);
++
++	if (update_invalid_user_pages(process_info, mm))
++		goto unlock_out;
++	/* userptr_inval_list can be empty if all evicted userptr BOs
++	 * have been freed. In that case there is nothing to validate
++	 * and we can just restart the queues.
++	 */
++	if (!list_empty(&process_info->userptr_inval_list)) {
++		if (validate_invalid_user_pages(process_info))
++			goto unlock_out;
++	}
++	/* Final check for concurrent evicton and atomic update. If
++	 * another eviction happens after successful update, it will
++	 * be a first eviction that calls quiesce_mm. The eviction
++	 * reference counting inside KFD will handle this case.
++	 */
++	mutex_lock(&process_info->notifier_lock);
++	if (process_info->userptr_quiesce_error ||
++	    process_info->evicted_bos != evicted_bos)
++		goto unlock_notifier_out;
++
++	if (confirm_valid_user_pages_locked(process_info)) {
++		WARN(1, "User pages unexpectedly invalid");
++		goto unlock_notifier_out;
++	}
++
++	process_info->evicted_bos = evicted_bos = 0;
++
++	ret = kgd2kfd_resume_mm(mm);
++	if (ret) {
++		WRITE_ONCE(process_info->userptr_quiesce_error, ret);
+ 		pr_err("%s: Failed to resume KFD\n", __func__);
+ 		/* No recovery from this failure. Probably the CP is
+ 		 * hanging. No point trying again.

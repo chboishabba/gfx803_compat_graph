@@ -1,0 +1,15 @@
+#!@bash@/bin/bash
+set -euo pipefail
+# Candidate runtime, not GPU admission. Preserve caller visibility and
+# workload controls, but replace inherited Python/ROCm loader selectors.
+unset PYTHONHOME PYTHONUSERBASE PYTHONSTARTUP LD_AUDIT AMDSMI_LIB_OVERRIDE
+export PYTHONNOUSERSITE=1
+export PYTHONPATH="@out@/site:@migDirs@:@prefix@/lib:@prefix@/share/amd_smi"
+export LD_LIBRARY_PATH="@prefix@/lib:@out@/site/torch/lib"
+export LD_PRELOAD="@prefix@/lib/libgfx803_sgemm_shim.so"
+export ROCM_PATH="@prefix@" HIP_PATH="@prefix@"
+export TORCH_BLAS_PREFER_HIPBLASLT=0
+if [[ -n '@amdSmiLib@' ]]; then
+    export AMDSMI_LIB_OVERRIDE='@amdSmiLib@'
+fi
+exec "@runtimePython@/bin/python" "$@"

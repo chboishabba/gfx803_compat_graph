@@ -1,0 +1,90 @@
+{
+  "schema": "gfx803.topk-display-candidate-operator-report.v1",
+  "evidence_class": "operator report from conversation; original plan, CSV, acceptance and observer bytes not independently retrieved",
+  "source_head": "88093814be52c6dce2a5d091240d714db730b1a1",
+  "lila_head": "fcaea1964e67754b61b6cc3953021cac4db744f8",
+  "reported_exit": 0,
+  "plan_sha256": "8bb89f08d911c28c5146aeb0328e04371c873d08a921bdd8040c5fdfeaa82db0",
+  "csv_sha256": "091899600e7c186f7741b0aed93c63e9c4d545e360b59851fb379c6774893ded",
+  "torch": "2.14.0+gitd70fd61",
+  "hip": "7.16.26385",
+  "arch": "gfx803",
+  "wheel_sha256": "0968548982ba69858d2dfe4ec0090ef1ce41ed610f0f9b3b9f38aebe0f0319eb",
+  "wheel_scope": "original November candidate; review source provenance unproved",
+  "reported_host_observation_complete": true,
+  "reported_kwin_progress_during_and_after_each_case": true,
+  "reported_fault_lines": 0,
+  "rows": [
+    {
+      "id": 3,
+      "median_ms": 0.4301,
+      "min_ms": 0.4064,
+      "values_ok": true,
+      "indices_ok": true,
+      "status": "ok",
+      "historical_unpatched_ms": 0.429,
+      "historical_change_percent": 0.2564102564102555
+    },
+    {
+      "id": 5,
+      "median_ms": 3.1797,
+      "min_ms": 3.1348,
+      "values_ok": true,
+      "indices_ok": true,
+      "status": "ok",
+      "historical_unpatched_ms": 3.7567,
+      "historical_change_percent": -15.359224851598475
+    },
+    {
+      "id": 6,
+      "median_ms": 1.9044,
+      "min_ms": 1.8445,
+      "values_ok": true,
+      "indices_ok": true,
+      "status": "ok",
+      "historical_unpatched_ms": 2.0603,
+      "historical_change_percent": -7.5668591952628095
+    },
+    {
+      "id": 7,
+      "median_ms": 1.8258,
+      "min_ms": 1.7986,
+      "values_ok": true,
+      "indices_ok": true,
+      "status": "ok",
+      "historical_unpatched_ms": 2.1426,
+      "historical_change_percent": -14.785774292915143
+    },
+    {
+      "id": 8,
+      "median_ms": 12.7994,
+      "min_ms": 12.1189,
+      "values_ok": true,
+      "indices_ok": true,
+      "status": "ok",
+      "historical_unpatched_ms": 15.0219,
+      "historical_change_percent": -14.795065870495739
+    },
+    {
+      "id": 2,
+      "median_ms": 0.1357,
+      "min_ms": 0.1342,
+      "values_ok": true,
+      "indices_ok": true,
+      "status": "ok",
+      "historical_unpatched_ms": 0.1456,
+      "historical_change_percent": -6.799450549450558
+    }
+  ],
+  "historical_baseline_path": "docs/receipts/gfx803_topk_pr8_review_safe_20261114/unpatched.csv",
+  "historical_comparison_scope": "descriptive cross-date comparison only, not matched A/B",
+  "withheld_cases": [
+    0,
+    1,
+    4
+  ],
+  "paired_control_completed": false,
+  "reviewed_source_proven": false,
+  "complete_schaka_benchmark": false,
+  "physical_retirement_certified": false
+}

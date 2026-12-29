@@ -1,0 +1,27 @@
+Subject: [RFC ONLY] drm/amdkfd: preserve query-status submission errno
+
+Do not mistake an unsubmitted fence query for a completion timeout.
+Unmap may already have been published; retain the runlist on this error
+path and invoke existing hang handling. This does NOT fix stop_cpsch or
+kernel queue destruction lifetime, or pending-wptr rollback. Not deployable
+in isolation; review hang callback, reset lock and cleanup first.
+
+diff --git a/drivers/gpu/drm/amd/amdkfd/kfd_device_queue_manager.c b/drivers/gpu/drm/amd/amdkfd/kfd_device_queue_manager.c
+--- a/drivers/gpu/drm/amd/amdkfd/kfd_device_queue_manager.c
++++ b/drivers/gpu/drm/amd/amdkfd/kfd_device_queue_manager.c
+@@ -2700,8 +2700,14 @@
+ 
+ 	*dqm->fence_addr = KFD_FENCE_INIT;
+ 	mb();
+-	pm_send_query_status(&dqm->packet_mgr, dqm->fence_gpu_addr,
++	retval = pm_send_query_status(&dqm->packet_mgr, dqm->fence_gpu_addr,
+ 				KFD_FENCE_COMPLETED);
++	if (retval) {
++		dev_err(dev, "Failed to submit KFD preemption query: %d\n", retval);
++		kfd_hws_hang(dqm);
++		goto out;
++	}
++
+ 	/* should be timed out */
+ 	retval = amdkfd_fence_wait_timeout(dqm, KFD_FENCE_COMPLETED,
+ 					   queue_preemption_timeout_ms);

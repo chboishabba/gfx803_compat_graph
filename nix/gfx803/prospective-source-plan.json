@@ -1,0 +1,178 @@
+{
+  "schema_version": 1,
+  "state": "prospective-source-graph-not-imported-provenance",
+  "source_repo": "Schaka/rocm-gfx803",
+  "source_revision": "8fdcf7b1305d0cfc6fc8c1fc7b1bfb5f73494e78",
+  "sources": {
+    "ROCM_SYSTEMS_REF": {
+      "repo": "ROCm/rocm-systems",
+      "rev": "7da43026e4f2ef7600433c38c820732f7a205d22",
+      "original_ref": "release/therock-10.1"
+    },
+    "ROCM_LIBRARIES_REF": {
+      "repo": "ROCm/rocm-libraries",
+      "rev": "39d8d60365d2272a5366f76ccb3bfba24b219eaf",
+      "original_ref": "release/therock-10.1"
+    },
+    "MIGRAPHX_REF": {
+      "repo": "ROCm/AMDMIGraphX",
+      "rev": "95672916ed289d4be9d230a9be732e1bbad97e8c",
+      "original_ref": "release/rocm-rel-10.1"
+    },
+    "PYTORCH_REF": {
+      "repo": "ROCm/pytorch",
+      "rev": "d70fd61bab718a3d49b053efa8058efc0566b2b0",
+      "original_ref": "release/2.14"
+    },
+    "TORCHVISION_REF": {
+      "repo": "pytorch/vision",
+      "rev": "8fb87713a24951e639c494b0f2a8a81b5f8e33a6",
+      "original_ref": "release/0.28"
+    },
+    "TORCHAUDIO_REF": {
+      "repo": "ROCm/audio",
+      "rev": "a1e6a56b128a968e3e1c02f77f31be656a831d35",
+      "original_ref": "release/2.11.0.2"
+    },
+    "ORT_VERSION": {
+      "repo": "microsoft/onnxruntime",
+      "rev": "2e2543fbe9fae542f921d47a72d21d5a4ef0b710",
+      "original_ref": "v1.29.0"
+    },
+    "TRITON_REF": {
+      "repo": "triton-lang/triton",
+      "rev": "675c59878aa2280b31f722aaf42b825fcee21de8",
+      "original_ref": "675c59878aa2280b31f722aaf42b825fcee21de8"
+    }
+  },
+  "components": {
+    "python-base": {
+      "pins": [],
+      "needs": []
+    },
+    "rocr-clr": {
+      "pins": [
+        "ROCM_SYSTEMS_REF"
+      ],
+      "needs": [
+        "python-base"
+      ]
+    },
+    "rocblas": {
+      "pins": [
+        "ROCM_LIBRARIES_REF"
+      ],
+      "needs": [
+        "python-base",
+        "rocr-clr"
+      ]
+    },
+    "miopen": {
+      "pins": [
+        "ROCM_LIBRARIES_REF"
+      ],
+      "needs": [
+        "python-base",
+        "rocr-clr"
+      ]
+    },
+    "rocsolver": {
+      "pins": [
+        "ROCM_LIBRARIES_REF"
+      ],
+      "needs": [
+        "python-base",
+        "rocblas"
+      ]
+    },
+    "sgemm-shim": {
+      "pins": [],
+      "needs": [
+        "rocblas"
+      ]
+    },
+    "migraphx": {
+      "pins": [
+        "MIGRAPHX_REF"
+      ],
+      "needs": [
+        "python-base",
+        "rocblas",
+        "miopen",
+        "rocsolver"
+      ]
+    },
+    "pytorch": {
+      "pins": [
+        "PYTORCH_REF"
+      ],
+      "needs": [
+        "python-base",
+        "migraphx"
+      ]
+    },
+    "torchvision": {
+      "pins": [
+        "TORCHVISION_REF"
+      ],
+      "needs": [
+        "pytorch"
+      ]
+    },
+    "torchaudio": {
+      "pins": [
+        "TORCHAUDIO_REF"
+      ],
+      "needs": [
+        "pytorch"
+      ]
+    },
+    "ort": {
+      "pins": [
+        "ORT_VERSION"
+      ],
+      "needs": [
+        "python-base",
+        "migraphx"
+      ]
+    },
+    "triton": {
+      "pins": [
+        "TRITON_REF"
+      ],
+      "needs": [
+        "python-base"
+      ]
+    },
+    "vllm": {
+      "pins": [],
+      "needs": [
+        "python-base",
+        "pytorch"
+      ]
+    },
+    "final": {
+      "pins": [],
+      "needs": [
+        "python-base",
+        "rocr-clr",
+        "miopen",
+        "rocsolver",
+        "sgemm-shim",
+        "migraphx",
+        "pytorch",
+        "torchvision",
+        "torchaudio",
+        "ort",
+        "triton",
+        "vllm"
+      ]
+    }
+  },
+  "historical_base_image_proven": false,
+  "prospective_base_image": null,
+  "notes": [
+    "Release branch/tag tips observed 2026-12-15 via GitHub; PyTorch retains reviewed commit, Triton retains donor exact pin.",
+    "Not the imported wheel's provenance. No source hash or build claim."
+  ]
+}

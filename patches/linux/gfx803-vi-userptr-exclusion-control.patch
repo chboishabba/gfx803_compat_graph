@@ -1,0 +1,30 @@
+Subject: [EXCLUDED DIAGNOSTIC CONTROL, NOT FOR DEPLOYMENT] VI: refuse mirrored USERPTR before native TTM publication
+
+This separately staged negative control deliberately removes DRM and KFD
+USERPTR functionality on VI. It does not prevent ordinary driver-owned
+GTT/VRAM, DMA-BUF or every independent writer, prove hardware completion,
+contain device removal, or authorize GPU execution. Do not add to the
+normal 28-candidate profile. Original Linux v7.3 preimage; the existing
+backing observation patch shifts the hunk by 28 lines.
+
+diff --git a/drivers/gpu/drm/amd/amdgpu/amdgpu_ttm.c b/drivers/gpu/drm/amd/amdgpu/amdgpu_ttm.c
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu_ttm.c
++++ b/drivers/gpu/drm/amd/amdgpu/amdgpu_ttm.c
+@@ -1365,10 +1365,17 @@
+ 			      uint64_t addr, uint32_t flags)
+ {
+ 	struct amdgpu_ttm_tt *gtt;
+ 
++	/* Qualification control only: exclude mirrored USERPTR before
++	 * allocating or modifying TTM backing. This deliberately removes
++	 * functionality; it is not physical retirement or recovery.
++	 */
++	if (amdgpu_ttm_adev(bo->bdev)->family == AMDGPU_FAMILY_VI)
++		return -EOPNOTSUPP;
++
+ 	if (!bo->ttm) {
+ 		/* TODO: We want a separate TTM object type for userptrs */
+ 		bo->ttm = amdgpu_ttm_tt_create(bo, 0);
+ 		if (bo->ttm == NULL)
+ 			return -ENOMEM;
+ 	}
